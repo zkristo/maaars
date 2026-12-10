@@ -1,0 +1,17 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+.partykit/
+coverage/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# OS & logs
+.DS_Store
+*.log
+
+# Optional local custom card artwork drop-in (never committed)
+packages/web/public/art/
