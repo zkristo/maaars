@@ -1,0 +1,202 @@
+[
+  {
+    "id": "house_printing",
+    "number": "P36",
+    "name": "House Printing",
+    "set": "prelude",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 10,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "steel": 1
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Increase your steel production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Prelude - P36 - House Printing.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Prelude - P36 - House Printing.png"
+    }
+  },
+  {
+    "id": "lava_tube_settlement",
+    "number": "P37",
+    "name": "Lava Tube Settlement",
+    "set": "prelude",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 15,
+    "tags": [
+      "building",
+      "city"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 2,
+          "energy": -1
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "city",
+        "rule": "volcanic_or_any_city"
+      }
+    ],
+    "description": "Decrease your energy production 1 step and increase your M€ production 2 steps. Place a city tile on a VOLCANIC AREA regardless of adjacent cities.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Prelude - P37 - Lava Tube Settlement.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Prelude - P37 - Lava Tube Settlement.png"
+    }
+  },
+  {
+    "id": "martian_survey",
+    "number": "P38",
+    "name": "Martian Survey",
+    "set": "prelude",
+    "type": "event",
+    "bucket": 1,
+    "cost": 9,
+    "tags": [
+      "science"
+    ],
+    "requirements": {
+      "oxygenMax": 4
+    },
+    "onPlay": [
+      {
+        "op": "draw",
+        "count": 2
+      }
+    ],
+    "vp": 1,
+    "description": "Oxygen must be 4% or lower. Draw two cards.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Prelude - P38 - Martian Survey.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Prelude - P38 - Martian Survey.png"
+    }
+  },
+  {
+    "id": "psychrophiles",
+    "number": "P39",
+    "name": "Psychrophiles",
+    "set": "prelude",
+    "type": "active",
+    "bucket": 3,
+    "cost": 2,
+    "tags": [
+      "microbe"
+    ],
+    "resourceType": "microbe",
+    "requirements": {
+      "tempMax": -20
+    },
+    "action": {
+      "effects": [
+        {
+          "op": "addCardResource",
+          "target": "self",
+          "amount": 1
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "kind": "payWithCardResource",
+        "cardTag": "plant",
+        "resourceType": "microbe",
+        "value": 2
+      }
+    ],
+    "description": "Temperature must be -20°C or lower. Action: Add 1 microbe to this card. Effect: When paying for a plant card, microbes here may be used as 2 M€ each.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Prelude - P39 - Psychrophiles.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Prelude - P39 - Psychrophiles.png"
+    }
+  },
+  {
+    "id": "research_coordination",
+    "number": "P40",
+    "name": "Research Coordination",
+    "set": "prelude",
+    "type": "automated",
+    "bucket": 4,
+    "cost": 4,
+    "tags": [
+      "wild"
+    ],
+    "modifiers": [
+      {
+        "kind": "wildTag"
+      }
+    ],
+    "description": "After being played, when you perform an action, the wild tag counts as any tag of your choice.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Prelude - P40 - Research Coordination.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Prelude - P40 - Research Coordination.png"
+    }
+  },
+  {
+    "id": "sf_memorial",
+    "number": "P41",
+    "name": "SF Memorial",
+    "set": "prelude",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 7,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "draw",
+        "count": 1
+      }
+    ],
+    "vp": 1,
+    "description": "Draw 1 card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Prelude - P41 - SF Memorial.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Prelude - P41 - SF Memorial.png"
+    }
+  },
+  {
+    "id": "space_hotels",
+    "number": "P42",
+    "name": "Space Hotels",
+    "set": "prelude",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 12,
+    "tags": [
+      "space",
+      "earth"
+    ],
+    "requirements": {
+      "tags": {
+        "earth": 2
+      }
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 4
+        }
+      }
+    ],
+    "description": "Requires 2 Earth tags. Increase M€ production 4 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Prelude - P42 - Space Hotels.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Prelude - P42 - Space Hotels.png"
+    }
+  }
+]

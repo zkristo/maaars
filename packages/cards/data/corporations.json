@@ -1,0 +1,623 @@
+[
+  {
+    "id": "beginner_corporation",
+    "number": "R00",
+    "name": "Beginner Corporation",
+    "set": "base",
+    "type": "corporation",
+    "bucket": 1,
+    "startingMegaCredits": 42,
+    "tags": [],
+    "description": "You start with 42 M€. Instead of choosing from 10 cards during setup, you get 10 cards for free.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Base - Beginner Corporation.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Base - Beginner Corporation.png"
+    }
+  },
+  {
+    "id": "saturn_systems",
+    "number": "R03",
+    "name": "Saturn Systems",
+    "set": "corpera",
+    "type": "corporation",
+    "bucket": 5,
+    "startingMegaCredits": 42,
+    "tags": [
+      "jovian"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "titanium": 1
+        }
+      }
+    ],
+    "observers": [
+      {
+        "on": "tagAdded",
+        "actor": "any",
+        "forEachMatchingTag": [
+          "jovian"
+        ],
+        "effects": [
+          {
+            "op": "production",
+            "delta": {
+              "megacredits": 1
+            }
+          }
+        ]
+      }
+    ],
+    "description": "You start with 1 titanium production and 42 M€. Effect: Each time any Jovian tag is put into play, including this, increase your M€ production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Corporate Era - Saturn Systems.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Corporate Era - Saturn Systems.png"
+    }
+  },
+  {
+    "id": "credicor",
+    "number": "R08",
+    "name": "CrediCor",
+    "set": "base",
+    "type": "corporation",
+    "bucket": 5,
+    "startingMegaCredits": 57,
+    "tags": [],
+    "observers": [
+      {
+        "on": "cardPlayed",
+        "actor": "self",
+        "where": {
+          "minBaseCost": 20
+        },
+        "effects": [
+          {
+            "op": "stock",
+            "delta": {
+              "megacredits": 4
+            }
+          }
+        ]
+      },
+      {
+        "on": "standardProjectUsed",
+        "actor": "self",
+        "where": {
+          "minBaseCost": 20
+        },
+        "effects": [
+          {
+            "op": "stock",
+            "delta": {
+              "megacredits": 4
+            }
+          }
+        ]
+      }
+    ],
+    "description": "You start with 57 M€. Effect: After you pay for a card or standard project with a basic cost of 20 M€ or more, gain 4 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Base - Credicor.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Base - Credicor.png"
+    }
+  },
+  {
+    "id": "phobolog",
+    "number": "R09",
+    "name": "PhoboLog",
+    "set": "base",
+    "type": "corporation",
+    "bucket": 4,
+    "startingMegaCredits": 23,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "titanium": 10
+        }
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "resourceValue",
+        "resource": "titanium",
+        "bonus": 1
+      }
+    ],
+    "description": "You start with 10 titanium and 23 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Base - Phobolog.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Base - Phobolog.png"
+    }
+  },
+  {
+    "id": "point_luna",
+    "number": "R10",
+    "name": "Point Luna",
+    "set": "prelude",
+    "type": "corporation",
+    "bucket": 5,
+    "startingMegaCredits": 38,
+    "tags": [
+      "space",
+      "earth"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "titanium": 1
+        }
+      }
+    ],
+    "observers": [
+      {
+        "on": "tagAdded",
+        "actor": "self",
+        "forEachMatchingTag": [
+          "earth"
+        ],
+        "effects": [
+          {
+            "op": "draw",
+            "count": 1
+          }
+        ]
+      }
+    ],
+    "description": "You start with 1 titanium production and 38 M€. Effect: When you play an Earth tag, including this, draw a card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Prelude - Point Luna.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Prelude - Point Luna.png"
+    }
+  },
+  {
+    "id": "thorgate",
+    "number": "R13",
+    "name": "ThorGate",
+    "set": "base",
+    "type": "corporation",
+    "bucket": 4,
+    "startingMegaCredits": 48,
+    "tags": [
+      "power"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 1
+        }
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "cardDiscount",
+        "amount": 3,
+        "tag": "power"
+      },
+      {
+        "kind": "standardProjectDiscount",
+        "project": "power_plant",
+        "amount": 3
+      }
+    ],
+    "description": "You start with 1 energy production and 48 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Base - Thorgate.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Base - Thorgate.png"
+    }
+  },
+  {
+    "id": "cheung_shing_mars",
+    "number": "R16",
+    "name": "Cheung Shing MARS",
+    "set": "prelude",
+    "type": "corporation",
+    "bucket": 4,
+    "startingMegaCredits": 44,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 3
+        }
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "cardDiscount",
+        "amount": 2,
+        "tag": "building"
+      }
+    ],
+    "description": "You start with 3 M€ production and 44 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Prelude - Cheung Shing Mars.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Prelude - Cheung Shing Mars.png"
+    }
+  },
+  {
+    "id": "ecoline",
+    "number": "R17",
+    "name": "Ecoline",
+    "set": "base",
+    "type": "corporation",
+    "bucket": 4,
+    "startingMegaCredits": 36,
+    "tags": [
+      "plant"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 2
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 3
+        }
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "greeneryPlantCost",
+        "value": 7
+      }
+    ],
+    "description": "You start with 2 plant production, 3 plants, and 36 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Base - Ecoline.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Base - Ecoline.png"
+    }
+  },
+  {
+    "id": "helion",
+    "number": "R18",
+    "name": "Helion",
+    "set": "base",
+    "type": "corporation",
+    "bucket": 4,
+    "startingMegaCredits": 42,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "heat": 3
+        }
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "payWithHeat"
+      }
+    ],
+    "description": "You start with 3 heat production and 42 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Base - Helion.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Base - Helion.png"
+    }
+  },
+  {
+    "id": "interplanetary_cinematics",
+    "number": "R19",
+    "name": "Interplanetary Cinematics",
+    "set": "base",
+    "type": "corporation",
+    "bucket": 5,
+    "startingMegaCredits": 30,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "steel": 20
+        }
+      }
+    ],
+    "observers": [
+      {
+        "on": "cardPlayed",
+        "actor": "self",
+        "where": {
+          "cardType": "event"
+        },
+        "effects": [
+          {
+            "op": "stock",
+            "delta": {
+              "megacredits": 2
+            }
+          }
+        ]
+      }
+    ],
+    "description": "You start with 20 steel and 30 M€. Effect: Each time you play an event, gain 2 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Base - Interplanetary Cinematics.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Base - Interplanetary Cinematics.png"
+    }
+  },
+  {
+    "id": "mining_guild",
+    "number": "R24",
+    "name": "Mining Guild",
+    "set": "base",
+    "type": "corporation",
+    "bucket": 5,
+    "startingMegaCredits": 30,
+    "tags": [
+      "building",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "steel": 1
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "steel": 5
+        }
+      }
+    ],
+    "observers": [
+      {
+        "on": "placementBonusGained",
+        "actor": "self",
+        "where": {
+          "bonusResources": [
+            "steel",
+            "titanium"
+          ]
+        },
+        "effects": [
+          {
+            "op": "production",
+            "delta": {
+              "steel": 1
+            }
+          }
+        ]
+      }
+    ],
+    "description": "You start with 30 M€, 5 steel, and 1 steel production. Effect: Each time you place a tile on an area with a steel or titanium placement bonus, increase your steel production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Base - Mining Guild.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Base - Mining Guild.png"
+    }
+  },
+  {
+    "id": "robinson_industries",
+    "number": "R27",
+    "name": "Robinson Industries",
+    "set": "prelude",
+    "type": "corporation",
+    "bucket": 6,
+    "startingMegaCredits": 47,
+    "tags": [],
+    "bespoke": "robinson_industries",
+    "description": "You start with 47 M€. Action: Spend 4 M€ to increase (one of) your LOWEST production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Prelude - Robinson Industries.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Prelude - Robinson Industries.png"
+    }
+  },
+  {
+    "id": "teractor",
+    "number": "R30",
+    "name": "Teractor",
+    "set": "corpera",
+    "type": "corporation",
+    "bucket": 4,
+    "startingMegaCredits": 60,
+    "tags": [
+      "earth"
+    ],
+    "modifiers": [
+      {
+        "kind": "cardDiscount",
+        "amount": 3,
+        "tag": "earth"
+      }
+    ],
+    "description": "You start with 60 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Corporate Era - Teractor.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Corporate Era - Teractor.png"
+    }
+  },
+  {
+    "id": "tharsis_republic",
+    "number": "R31",
+    "name": "Tharsis Republic",
+    "set": "base",
+    "type": "corporation",
+    "bucket": 5,
+    "startingMegaCredits": 40,
+    "tags": [
+      "building"
+    ],
+    "firstAction": [
+      {
+        "op": "placeTile",
+        "tile": "city",
+        "rule": "standard_city"
+      }
+    ],
+    "observers": [
+      {
+        "on": "tilePlaced",
+        "actor": "self",
+        "where": {
+          "tile": "city"
+        },
+        "effects": [
+          {
+            "op": "stock",
+            "delta": {
+              "megacredits": 3
+            }
+          }
+        ]
+      },
+      {
+        "on": "tilePlaced",
+        "actor": "any",
+        "where": {
+          "tile": "city"
+        },
+        "effects": [
+          {
+            "op": "production",
+            "delta": {
+              "megacredits": 1
+            }
+          }
+        ]
+      }
+    ],
+    "description": "You start with 40 M€. As your first action, place a city tile. Effect: When any city tile is placed, increase your M€ production 1 step. When you place a city tile, gain 3 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Base - Tharsis Republic.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Base - Tharsis Republic.png"
+    }
+  },
+  {
+    "id": "united_nations_mars_initiative",
+    "number": "R32",
+    "name": "United Nations Mars Initiative",
+    "set": "base",
+    "type": "corporation",
+    "bucket": 6,
+    "startingMegaCredits": 40,
+    "tags": [
+      "earth"
+    ],
+    "bespoke": "unmi",
+    "description": "You start with 40 M€. Action: If your Terraform Rating was raised this generation, you may pay 3 M€ to raise it 1 step more.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Base - United Nations Mars Initiative.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Base - United Nations Mars Initiative.png"
+    }
+  },
+  {
+    "id": "valley_trust",
+    "number": "R34",
+    "name": "Valley Trust",
+    "set": "prelude",
+    "type": "corporation",
+    "bucket": 4,
+    "startingMegaCredits": 37,
+    "tags": [
+      "earth"
+    ],
+    "firstAction": [
+      {
+        "op": "playPreludeFromDraw",
+        "draw": 3,
+        "keep": 1
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "cardDiscount",
+        "amount": 2,
+        "tag": "science"
+      }
+    ],
+    "description": "You start with 37 M€. As your first action, draw 3 Prelude cards, and play one of them. Discard the other two.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Prelude - Valley Trust.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Prelude - Valley Trust.png"
+    }
+  },
+  {
+    "id": "vitor",
+    "number": "R35",
+    "name": "Vitor",
+    "set": "prelude",
+    "type": "corporation",
+    "bucket": 5,
+    "startingMegaCredits": 45,
+    "tags": [
+      "earth"
+    ],
+    "firstAction": [
+      {
+        "op": "fundFreeAward"
+      }
+    ],
+    "observers": [
+      {
+        "on": "cardPlayed",
+        "actor": "self",
+        "where": {
+          "hasNonNegativeVp": true
+        },
+        "effects": [
+          {
+            "op": "stock",
+            "delta": {
+              "megacredits": 3
+            }
+          }
+        ]
+      }
+    ],
+    "vp": 0,
+    "description": "You start with 45 M€. As your first action, fund an award for free.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Prelude - Vitor.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Prelude - Vitor.png"
+    }
+  },
+  {
+    "id": "inventrix",
+    "number": "R43",
+    "name": "Inventrix",
+    "set": "base",
+    "type": "corporation",
+    "bucket": 4,
+    "startingMegaCredits": 45,
+    "tags": [
+      "science"
+    ],
+    "firstAction": [
+      {
+        "op": "draw",
+        "count": 3
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "globalRequirementOffset",
+        "amount": 2
+      }
+    ],
+    "description": "As your first action in the game, draw 3 cards. Start with 45 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Base - Inventrix.png",
+      "fullUrl": "https://cards.hadronikle.com/corporations/Base - Inventrix.png"
+    }
+  }
+]

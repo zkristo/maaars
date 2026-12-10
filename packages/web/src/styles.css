@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+:root {
+  --font-display: 'Orbitron', ui-sans-serif, system-ui, sans-serif;
+  --font-hud: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Crimson Pro', Georgia, serif;
+}
+
+body {
+  font-family: var(--font-hud);
+  margin: 0;
+  padding: 0;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-card-serif {
+  font-family: var(--font-serif);
+}
+
+/* Physical Terraforming Mars diagonal-striped brown production box */
+.tm-prod-box {
+  background: repeating-linear-gradient(
+    -45deg,
+    #7c4a27 0px,
+    #7c4a27 4px,
+    #5c3419 4px,
+    #5c3419 8px
+  );
+  border: 1.5px solid #d4b48c;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+/* Brushed metallic card body for schematic fallback */
+.tm-card-metal {
+  background: linear-gradient(
+    102deg,
+    #b6bcc5 0%,
+    #e5e8ed 24%,
+    #f6f7f9 44%,
+    #c6ccd4 72%,
+    #888f9a 94%,
+    #a1a7b2 100%
+  );
+}
+
+/* Chamfered gold M€ cost octagon */
+.tm-cost-octagon {
+  clip-path: polygon(25% 0%, 75% 0%, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0% 75%, 0% 25%);
+  background: linear-gradient(135deg, #fff35c 0%, #fbd018 55%, #d97706 100%);
+}
+
+/* Thin sci-fi scrollbars inside dock & log */
+.thin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.thin-scroll::-webkit-scrollbar-track {
+  background: rgba(24, 24, 27, 0.5);
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(161, 161, 170, 0.35);
+  border-radius: 999px;
+}
+.thin-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 158, 11, 0.6);
+}

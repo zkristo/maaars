@@ -1,0 +1,2254 @@
+[
+  {
+    "id": "asteroid_mining_consortium",
+    "number": "002",
+    "name": "Asteroid Mining Consortium",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 13,
+    "tags": [
+      "jovian"
+    ],
+    "requirements": {
+      "productionMin": {
+        "titanium": 1
+      }
+    },
+    "onPlay": [
+      {
+        "op": "targetOpponentProduction",
+        "resource": "titanium",
+        "amount": 1,
+        "mandatory": false
+      },
+      {
+        "op": "production",
+        "delta": {
+          "titanium": 1
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Requires that you have titanium production. Decrease any titanium production 1 step and increase your own 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 002 - Asteroid Mining Consortium.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 002 - Asteroid Mining Consortium.png"
+    }
+  },
+  {
+    "id": "inventors_guild",
+    "number": "006",
+    "name": "Inventors' Guild",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 3,
+    "cost": 9,
+    "tags": [
+      "science"
+    ],
+    "action": {
+      "effects": [
+        {
+          "op": "lookAndKeep",
+          "draw": 1,
+          "keep": 1,
+          "buyCost": 3
+        }
+      ]
+    },
+    "description": "Action: Look at the top card and either buy it or discard it.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 006 - Inventors' Guild.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 006 - Inventors' Guild.png"
+    }
+  },
+  {
+    "id": "space_elevator",
+    "number": "013",
+    "name": "Space Elevator",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 3,
+    "cost": 27,
+    "tags": [
+      "space",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "titanium": 1
+        }
+      }
+    ],
+    "action": {
+      "cost": {
+        "stock": {
+          "steel": 1
+        }
+      },
+      "effects": [
+        {
+          "op": "stock",
+          "delta": {
+            "megacredits": 5
+          }
+        }
+      ]
+    },
+    "vp": 2,
+    "description": "Increase your titanium production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 013 - Space Elevator.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 013 - Space Elevator.png"
+    }
+  },
+  {
+    "id": "development_center",
+    "number": "014",
+    "name": "Development Center",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 3,
+    "cost": 11,
+    "tags": [
+      "science",
+      "building"
+    ],
+    "action": {
+      "cost": {
+        "stock": {
+          "energy": 1
+        }
+      },
+      "effects": [
+        {
+          "op": "draw",
+          "count": 1
+        }
+      ]
+    },
+    "description": "Action: Spend 1 energy to draw a card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 014 - Development Center.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 014 - Development Center.png"
+    }
+  },
+  {
+    "id": "space_station",
+    "number": "025",
+    "name": "Space Station",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 4,
+    "cost": 10,
+    "tags": [
+      "space"
+    ],
+    "modifiers": [
+      {
+        "kind": "cardDiscount",
+        "amount": 2,
+        "tag": "space"
+      }
+    ],
+    "vp": 1,
+    "description": "Effect: When you play a space card, you pay 2 M€ less for it. 1 VP.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 025 - Space Station.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 025 - Space Station.png"
+    }
+  },
+  {
+    "id": "interstellar_colony_ship",
+    "number": "027",
+    "name": "Interstellar Colony Ship",
+    "set": "corpera",
+    "type": "event",
+    "bucket": 1,
+    "cost": 24,
+    "tags": [
+      "earth",
+      "space"
+    ],
+    "requirements": {
+      "tags": {
+        "science": 5
+      }
+    },
+    "vp": 4,
+    "description": "Requires that you have 5 science tags.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 027 - Interstellar Colony Ship.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 027 - Interstellar Colony Ship.png"
+    }
+  },
+  {
+    "id": "security_fleet",
+    "number": "028",
+    "name": "Security Fleet",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 3,
+    "cost": 12,
+    "tags": [
+      "space"
+    ],
+    "resourceType": "fighter",
+    "action": {
+      "cost": {
+        "stock": {
+          "titanium": 1
+        }
+      },
+      "effects": [
+        {
+          "op": "addCardResource",
+          "target": "self",
+          "amount": 1
+        }
+      ]
+    },
+    "vp": {
+      "kind": "perResourceOnSelf",
+      "multiplier": 1
+    },
+    "description": "Action: Spend 1 titanium to add 1 fighter resource to this card. 1 VP for each fighter resource on this card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 028 - Security Fleet.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 028 - Security Fleet.png"
+    }
+  },
+  {
+    "id": "lightning_harvest",
+    "number": "046",
+    "name": "Lightning Harvest",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 8,
+    "tags": [
+      "power"
+    ],
+    "requirements": {
+      "tags": {
+        "science": 3
+      }
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 1,
+          "energy": 1
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Requires 3 science tags. Increase your energy production and your M€ production one step each.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 046 - Lightning Harvest.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 046 - Lightning Harvest.png"
+    }
+  },
+  {
+    "id": "tardigrades",
+    "number": "049",
+    "name": "Tardigrades",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 3,
+    "cost": 4,
+    "tags": [
+      "microbe"
+    ],
+    "resourceType": "microbe",
+    "action": {
+      "effects": [
+        {
+          "op": "addCardResource",
+          "target": "self",
+          "amount": 1
+        }
+      ]
+    },
+    "vp": {
+      "kind": "perResourceOnSelf",
+      "multiplier": 1,
+      "divisor": 4
+    },
+    "description": "Action: Add 1 microbe to this card. 1 VP per 4 microbes on this card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 049 - Tardigrades.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 049 - Tardigrades.png"
+    }
+  },
+  {
+    "id": "virus",
+    "number": "050",
+    "name": "Virus",
+    "set": "corpera",
+    "type": "event",
+    "bucket": 2,
+    "cost": 1,
+    "tags": [
+      "microbe"
+    ],
+    "onPlay": [
+      {
+        "op": "chooseOne",
+        "title": "Virus",
+        "options": [
+          {
+            "label": "Remove up to 2 animals from any player",
+            "effects": [
+              {
+                "op": "removeCardResource",
+                "target": "anyCard",
+                "resourceType": "animal",
+                "amount": 2
+              }
+            ]
+          },
+          {
+            "label": "Remove up to 5 plants from any player",
+            "effects": [
+              {
+                "op": "targetOpponentStock",
+                "resource": "plants",
+                "maxAmount": 5
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "description": "Remove up to 2 animals or 5 plants from any player.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 050 - Virus.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 050 - Virus.png"
+    }
+  },
+  {
+    "id": "miranda_resort",
+    "number": "051",
+    "name": "Miranda Resort",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 12,
+    "tags": [
+      "jovian",
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "scaledProduction",
+        "resource": "megacredits",
+        "per": {
+          "tag": "earth",
+          "owner": "self"
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Increase your M€ production 1 step for each Earth tag you have.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 051 - Miranda Resort.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 051 - Miranda Resort.png"
+    }
+  },
+  {
+    "id": "mine",
+    "number": "056",
+    "name": "Mine",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 4,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "steel": 1
+        }
+      }
+    ],
+    "description": "Increase your steel production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 056 - Mine.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 056 - Mine.png"
+    }
+  },
+  {
+    "id": "vesta_shipyard",
+    "number": "057",
+    "name": "Vesta Shipyard",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 15,
+    "tags": [
+      "jovian",
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "titanium": 1
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Increase your titanium production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 057 - Vesta Shipyard.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 057 - Vesta Shipyard.png"
+    }
+  },
+  {
+    "id": "great_escarpment_consortium",
+    "number": "061",
+    "name": "Great Escarpment Consortium",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 6,
+    "tags": [],
+    "requirements": {
+      "productionMin": {
+        "steel": 1
+      }
+    },
+    "onPlay": [
+      {
+        "op": "targetOpponentProduction",
+        "resource": "steel",
+        "amount": 1,
+        "mandatory": false
+      },
+      {
+        "op": "production",
+        "delta": {
+          "steel": 1
+        }
+      }
+    ],
+    "description": "Requires that you have steel production. Decrease any steel production 1 step and increase your own 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 061 - Great Escarpment Consortium.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 061 - Great Escarpment Consortium.png"
+    }
+  },
+  {
+    "id": "mineral_deposit",
+    "number": "062",
+    "name": "Mineral Deposit",
+    "set": "corpera",
+    "type": "event",
+    "bucket": 1,
+    "cost": 5,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "steel": 5
+        }
+      }
+    ],
+    "description": "Gain 5 steel.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 062 - Mineral Deposit.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 062 - Mineral Deposit.png"
+    }
+  },
+  {
+    "id": "mining_area",
+    "number": "064",
+    "name": "Mining Area",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 4,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "mining_area",
+        "rule": "mining_area",
+        "grantHexBonusProduction": true
+      }
+    ],
+    "description": "Place this tile on an area with a steel or titanium placement bonus, adjacent to another of your tiles. Increase your production of that resource 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 064 - Mining Area.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 064 - Mining Area.png"
+    }
+  },
+  {
+    "id": "building_industries",
+    "number": "065",
+    "name": "Building Industries",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 6,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "steel": 2,
+          "energy": -1
+        }
+      }
+    ],
+    "description": "Decrease your energy production 1 step and increase your steel production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 065 - Building Industries.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 065 - Building Industries.png"
+    }
+  },
+  {
+    "id": "land_claim",
+    "number": "066",
+    "name": "Land Claim",
+    "set": "corpera",
+    "type": "event",
+    "bucket": 6,
+    "cost": 1,
+    "tags": [],
+    "bespoke": "land_claim",
+    "description": "Place your marker on a non-reserved area. Only you may place a tile there.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 066 - Land Claim.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 066 - Land Claim.png"
+    }
+  },
+  {
+    "id": "sponsors",
+    "number": "068",
+    "name": "Sponsors",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 6,
+    "tags": [
+      "earth"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 2
+        }
+      }
+    ],
+    "description": "Increase your M€ production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 068 - Sponsors.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 068 - Sponsors.png"
+    }
+  },
+  {
+    "id": "electro_catapult",
+    "number": "069",
+    "name": "Electro Catapult",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 3,
+    "cost": 17,
+    "tags": [
+      "building"
+    ],
+    "requirements": {
+      "oxygenMax": 8
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": -1
+        }
+      }
+    ],
+    "action": {
+      "effects": [
+        {
+          "op": "chooseOne",
+          "options": [
+            {
+              "label": "Spend 1 plant to gain 7 M€.",
+              "cost": {
+                "stock": {
+                  "plants": 1
+                }
+              },
+              "effects": [
+                {
+                  "op": "stock",
+                  "delta": {
+                    "megacredits": 7
+                  }
+                }
+              ]
+            },
+            {
+              "label": "Spend 1 steel to gain 7 M€.",
+              "cost": {
+                "stock": {
+                  "steel": 1
+                }
+              },
+              "effects": [
+                {
+                  "op": "stock",
+                  "delta": {
+                    "megacredits": 7
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "vp": 1,
+    "description": "Requires 8% oxygen or less. Decrease your energy production 1 step. Action: Spend 1 plant or 1 steel to gain 7 M€. 1 VP.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 069 - Electro Catapult.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 069 - Electro Catapult.png"
+    }
+  },
+  {
+    "id": "earth_catapult",
+    "number": "070",
+    "name": "Earth Catapult",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 4,
+    "cost": 23,
+    "tags": [
+      "earth"
+    ],
+    "modifiers": [
+      {
+        "kind": "cardDiscount",
+        "amount": 2
+      }
+    ],
+    "vp": 2,
+    "description": "Effect: When you play a card, you pay 2 M€ less for it. 2 VP.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 070 - Earth Catapult.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 070 - Earth Catapult.png"
+    }
+  },
+  {
+    "id": "advanced_alloys",
+    "number": "071",
+    "name": "Advanced Alloys",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 4,
+    "cost": 9,
+    "tags": [
+      "science"
+    ],
+    "modifiers": [
+      {
+        "kind": "resourceValue",
+        "resource": "steel",
+        "bonus": 1
+      },
+      {
+        "kind": "resourceValue",
+        "resource": "titanium",
+        "bonus": 1
+      }
+    ],
+    "description": "Effect: Each titanium you have is worth 1 M€ extra. Each steel you have is worth 1 M€ extra.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 071 - Advanced Alloys.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 071 - Advanced Alloys.png"
+    }
+  },
+  {
+    "id": "mars_university",
+    "number": "073",
+    "name": "Mars University",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 5,
+    "cost": 8,
+    "tags": [
+      "science",
+      "building"
+    ],
+    "observers": [
+      {
+        "on": "tagAdded",
+        "actor": "self",
+        "forEachMatchingTag": [
+          "science"
+        ],
+        "effects": [
+          {
+            "op": "discardAndDraw",
+            "maxDiscard": 1,
+            "optional": true
+          }
+        ]
+      }
+    ],
+    "vp": 1,
+    "description": "Effect: When you play a science tag, including this, you may discard a card from hand to draw a card. 1 VP.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 073 - Mars University.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 073 - Mars University.png"
+    }
+  },
+  {
+    "id": "viral_enhancers",
+    "number": "074",
+    "name": "Viral Enhancers",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 5,
+    "cost": 9,
+    "tags": [
+      "science",
+      "microbe"
+    ],
+    "observers": [
+      {
+        "on": "tagAdded",
+        "actor": "self",
+        "forEachMatchingTag": [
+          "plant",
+          "microbe",
+          "animal"
+        ],
+        "effects": [
+          {
+            "op": "if",
+            "test": {
+              "eventCardHoldsResource": [
+                "microbe",
+                "animal"
+              ]
+            },
+            "then": [
+              {
+                "op": "chooseOne",
+                "title": "Viral Enhancers",
+                "options": [
+                  {
+                    "label": "Add 1 resource to played card",
+                    "effects": [
+                      {
+                        "op": "addCardResource",
+                        "target": "eventCard",
+                        "amount": 1
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Gain 1 plant",
+                    "effects": [
+                      {
+                        "op": "stock",
+                        "delta": {
+                          "plants": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "else": [
+              {
+                "op": "stock",
+                "delta": {
+                  "plants": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "description": "Effect: When you play a plant, microbe, or an animal tag, including this, gain 1 plant or add 1 resource to THAT CARD.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 074 - Viral Enhancers.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 074 - Viral Enhancers.png"
+    }
+  },
+  {
+    "id": "quantum_extractor",
+    "number": "079",
+    "name": "Quantum Extractor",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 4,
+    "cost": 13,
+    "tags": [
+      "science",
+      "power"
+    ],
+    "requirements": {
+      "tags": {
+        "science": 4
+      }
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 4
+        }
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "cardDiscount",
+        "amount": 2,
+        "tag": "space"
+      }
+    ],
+    "description": "Requires 4 science tags. Increase your energy production 4 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 079 - Quantum Extractor.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 079 - Quantum Extractor.png"
+    }
+  },
+  {
+    "id": "callisto_penal_mines",
+    "number": "082",
+    "name": "Callisto Penal Mines",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 24,
+    "tags": [
+      "jovian",
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 3
+        }
+      }
+    ],
+    "vp": 2,
+    "description": "Increase your M€ production 3 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 082 - Callisto Penal Mines.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 082 - Callisto Penal Mines.png"
+    }
+  },
+  {
+    "id": "trans_neptune_probe",
+    "number": "084",
+    "name": "Trans-Neptune Probe",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 6,
+    "tags": [
+      "science",
+      "space"
+    ],
+    "vp": 1,
+    "description": "1 VP.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 084 - Trans-Neptune Probe.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 084 - Trans-Neptune Probe.png"
+    }
+  },
+  {
+    "id": "commercial_district",
+    "number": "085",
+    "name": "Commercial District",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 16,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 4,
+          "energy": -1
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "commercial_district",
+        "rule": "special_land"
+      }
+    ],
+    "vp": {
+      "kind": "perAdjacentTile",
+      "tile": "city",
+      "multiplier": 1
+    },
+    "description": "Place this tile. Decrease your energy production 1 step and increase your M€ production 4 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 085 - Commercial District.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 085 - Commercial District.png"
+    }
+  },
+  {
+    "id": "robotic_workforce",
+    "number": "086",
+    "name": "Robotic Workforce",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 6,
+    "cost": 9,
+    "tags": [
+      "science"
+    ],
+    "bespoke": "robotic_workforce",
+    "description": "Duplicate only the production box of one of your building cards.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 086 - Robotic Workforce.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 086 - Robotic Workforce.png"
+    }
+  },
+  {
+    "id": "research",
+    "number": "090",
+    "name": "Research",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 11,
+    "tags": [
+      "science",
+      "science"
+    ],
+    "onPlay": [
+      {
+        "op": "draw",
+        "count": 2
+      }
+    ],
+    "vp": 1,
+    "description": "Counts as playing 2 science cards. Draw 2 cards.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 090 - Research.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 090 - Research.png"
+    }
+  },
+  {
+    "id": "gene_repair",
+    "number": "091",
+    "name": "Gene Repair",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 12,
+    "tags": [
+      "science"
+    ],
+    "requirements": {
+      "tags": {
+        "science": 3
+      }
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 2
+        }
+      }
+    ],
+    "vp": 2,
+    "description": "Requires 3 science tags. Increase your M€ production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 091 - Gene Repair.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 091 - Gene Repair.png"
+    }
+  },
+  {
+    "id": "io_mining_industries",
+    "number": "092",
+    "name": "Io Mining Industries",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 41,
+    "tags": [
+      "jovian",
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 2,
+          "titanium": 2
+        }
+      }
+    ],
+    "vp": {
+      "kind": "perTag",
+      "tag": "jovian"
+    },
+    "description": "Increase your titanium production 2 steps and your M€ production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 092 - IO Mining Industries.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 092 - IO Mining Industries.png"
+    }
+  },
+  {
+    "id": "mass_converter",
+    "number": "094",
+    "name": "Mass Converter",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 4,
+    "cost": 8,
+    "tags": [
+      "science",
+      "power"
+    ],
+    "requirements": {
+      "tags": {
+        "science": 5
+      }
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 6
+        }
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "cardDiscount",
+        "amount": 2,
+        "tag": "space"
+      }
+    ],
+    "description": "Requires 5 science tags. Increase your energy production 6 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 094 - Mass Converter.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 094 - Mass Converter.png"
+    }
+  },
+  {
+    "id": "physics_complex",
+    "number": "095",
+    "name": "Physics Complex",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 3,
+    "cost": 12,
+    "tags": [
+      "science",
+      "building"
+    ],
+    "resourceType": "science",
+    "action": {
+      "cost": {
+        "stock": {
+          "energy": 6
+        }
+      },
+      "effects": [
+        {
+          "op": "addCardResource",
+          "target": "self",
+          "amount": 1
+        }
+      ]
+    },
+    "vp": {
+      "kind": "perResourceOnSelf",
+      "multiplier": 2
+    },
+    "description": "Action: Spend 6 energy to add a science resource to this card. 2 VP for each science resource on this card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 095 - Physics Complex.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 095 - Physics Complex.png"
+    }
+  },
+  {
+    "id": "tropical_resort",
+    "number": "098",
+    "name": "Tropical Resort",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 13,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 3,
+          "heat": -2
+        }
+      }
+    ],
+    "vp": 2,
+    "description": "Reduce your heat production 2 steps and increase your M€ production 3 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 098 - Tropical Resort.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 098 - Tropical Resort.png"
+    }
+  },
+  {
+    "id": "toll_station",
+    "number": "099",
+    "name": "Toll Station",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 12,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "scaledProduction",
+        "resource": "megacredits",
+        "per": {
+          "tag": "space",
+          "owner": "opponents"
+        }
+      }
+    ],
+    "description": "Increase your M€ production 1 step for each space tag your OPPONENTS have.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 099 - Toll Station.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 099 - Toll Station.png"
+    }
+  },
+  {
+    "id": "earth_office",
+    "number": "105",
+    "name": "Earth Office",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 4,
+    "cost": 1,
+    "tags": [
+      "earth"
+    ],
+    "modifiers": [
+      {
+        "kind": "cardDiscount",
+        "amount": 3,
+        "tag": "earth"
+      }
+    ],
+    "description": "Effect: When you play an Earth tag, you pay 3 M€ less for it.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 105 - Earth Office.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 105 - Earth Office.png"
+    }
+  },
+  {
+    "id": "acquired_company",
+    "number": "106",
+    "name": "Acquired Company",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 10,
+    "tags": [
+      "earth"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 3
+        }
+      }
+    ],
+    "description": "Increase your M€ production 3 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 106 - Acquired Company.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 106 - Acquired Company.png"
+    }
+  },
+  {
+    "id": "media_archives",
+    "number": "107",
+    "name": "Media Archives",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 8,
+    "tags": [
+      "earth"
+    ],
+    "onPlay": [
+      {
+        "op": "scaledStock",
+        "resource": "megacredits",
+        "per": {
+          "owner": "any"
+        }
+      }
+    ],
+    "description": "Gain 1 M€ for each event EVER PLAYED by all players.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 107 - Media Archives.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 107 - Media Archives.png"
+    }
+  },
+  {
+    "id": "media_group",
+    "number": "109",
+    "name": "Media Group",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 5,
+    "cost": 6,
+    "tags": [
+      "earth"
+    ],
+    "observers": [
+      {
+        "on": "cardPlayed",
+        "actor": "self",
+        "where": {
+          "cardType": "event"
+        },
+        "effects": [
+          {
+            "op": "stock",
+            "delta": {
+              "megacredits": 3
+            }
+          }
+        ]
+      }
+    ],
+    "description": "Effect: After you play an event card, gain 3 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 109 - Media Group.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 109 - Media Group.png"
+    }
+  },
+  {
+    "id": "business_network",
+    "number": "110",
+    "name": "Business Network",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 3,
+    "cost": 4,
+    "tags": [
+      "earth"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": -1
+        }
+      }
+    ],
+    "action": {
+      "effects": [
+        {
+          "op": "lookAndKeep",
+          "draw": 1,
+          "keep": 1,
+          "buyCost": 3
+        }
+      ]
+    },
+    "description": "Decrease your M€ production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 110 - Business Network.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 110 - Business Network.png"
+    }
+  },
+  {
+    "id": "business_contacts",
+    "number": "111",
+    "name": "Business Contacts",
+    "set": "corpera",
+    "type": "event",
+    "bucket": 2,
+    "cost": 7,
+    "tags": [
+      "earth"
+    ],
+    "onPlay": [
+      {
+        "op": "lookAndKeep",
+        "draw": 4,
+        "keep": 2,
+        "buyCost": 0
+      }
+    ],
+    "description": "Look at the top 4 cards from the deck. Take 2 of them into hand and discard the other 2.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 111 - Business Contacts.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 111 - Business Contacts.png"
+    }
+  },
+  {
+    "id": "bribed_committee",
+    "number": "112",
+    "name": "Bribed Committee",
+    "set": "corpera",
+    "type": "event",
+    "bucket": 1,
+    "cost": 7,
+    "tags": [
+      "earth"
+    ],
+    "onPlay": [
+      {
+        "op": "tr",
+        "steps": 2
+      }
+    ],
+    "vp": -2,
+    "description": "Raise your TR 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 112 - Bribed Committee.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 112 - Bribed Committee.png"
+    }
+  },
+  {
+    "id": "sabotage",
+    "number": "121",
+    "name": "Sabotage",
+    "set": "corpera",
+    "type": "event",
+    "bucket": 2,
+    "cost": 1,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "chooseOne",
+        "title": "Sabotage",
+        "options": [
+          {
+            "label": "Remove up to 3 titanium from any player",
+            "effects": [
+              {
+                "op": "targetOpponentStock",
+                "resource": "titanium",
+                "maxAmount": 3
+              }
+            ]
+          },
+          {
+            "label": "Remove up to 4 steel from any player",
+            "effects": [
+              {
+                "op": "targetOpponentStock",
+                "resource": "steel",
+                "maxAmount": 4
+              }
+            ]
+          },
+          {
+            "label": "Remove up to 7 M€ from any player",
+            "effects": [
+              {
+                "op": "targetOpponentStock",
+                "resource": "megacredits",
+                "maxAmount": 7
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "description": "Remove up to 3 titanium from any player, or 4 steel, or 7 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 121 - Sabotage.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 121 - Sabotage.png"
+    }
+  },
+  {
+    "id": "industrial_center",
+    "number": "123",
+    "name": "Industrial Center",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 3,
+    "cost": 4,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "industrial_center",
+        "rule": "adjacent_to_city"
+      }
+    ],
+    "action": {
+      "cost": {
+        "stock": {
+          "megacredits": 7
+        }
+      },
+      "effects": [
+        {
+          "op": "production",
+          "delta": {
+            "steel": 1
+          }
+        }
+      ]
+    },
+    "description": "Place this tile adjacent to a city tile.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 123 - Industrial Center.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 123 - Industrial Center.png"
+    }
+  },
+  {
+    "id": "hired_raiders",
+    "number": "124",
+    "name": "Hired Raiders",
+    "set": "corpera",
+    "type": "event",
+    "bucket": 2,
+    "cost": 1,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "chooseOne",
+        "title": "Hired Raiders",
+        "options": [
+          {
+            "label": "Steal up to 2 steel from a player",
+            "effects": [
+              {
+                "op": "targetOpponentStock",
+                "resource": "steel",
+                "maxAmount": 2,
+                "steal": true
+              }
+            ]
+          },
+          {
+            "label": "Steal up to 3 M€ from a player",
+            "effects": [
+              {
+                "op": "targetOpponentStock",
+                "resource": "megacredits",
+                "maxAmount": 3,
+                "steal": true
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "description": "Steal up to 2 steel, or 3 M€ from any player.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 124 - Hired Raiders.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 124 - Hired Raiders.png"
+    }
+  },
+  {
+    "id": "hackers",
+    "number": "125",
+    "name": "Hackers",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 3,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 2,
+          "energy": -1
+        }
+      },
+      {
+        "op": "targetOpponentProduction",
+        "resource": "megacredits",
+        "amount": 2,
+        "mandatory": false
+      }
+    ],
+    "vp": -1,
+    "description": "Decrease your energy production 1 step and any M€ production 2 steps. Increase your M€ production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 125 - Hackers.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 125 - Hackers.png"
+    }
+  },
+  {
+    "id": "cartel",
+    "number": "137",
+    "name": "Cartel",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 8,
+    "tags": [
+      "earth"
+    ],
+    "onPlay": [
+      {
+        "op": "scaledProduction",
+        "resource": "megacredits",
+        "per": {
+          "tag": "earth",
+          "owner": "self"
+        }
+      }
+    ],
+    "description": "Increase your M€ production 1 step for each Earth tag you have, including this.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 137 - Cartel.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 137 - Cartel.png"
+    }
+  },
+  {
+    "id": "titanium_mine",
+    "number": "144",
+    "name": "Titanium Mine",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 7,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "titanium": 1
+        }
+      }
+    ],
+    "description": "Increase your titanium production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 144 - Titanium Mine.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 144 - Titanium Mine.png"
+    }
+  },
+  {
+    "id": "ceos_favorite_project",
+    "number": "149",
+    "name": "CEO's Favorite Project",
+    "set": "corpera",
+    "type": "event",
+    "bucket": 2,
+    "cost": 1,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "addCardResource",
+        "target": "chooseOwnCard",
+        "minExisting": 1,
+        "amount": 1
+      }
+    ],
+    "description": "Add 1 resource to a card with at least 1 resource on it. 1 VP.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 149 - CEO's Favorite Project.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 149 - CEO's Favorite Project.png"
+    }
+  },
+  {
+    "id": "anti_gravity_technology",
+    "number": "150",
+    "name": "Anti-Gravity Technology",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 4,
+    "cost": 14,
+    "tags": [
+      "science"
+    ],
+    "requirements": {
+      "tags": {
+        "science": 7
+      }
+    },
+    "modifiers": [
+      {
+        "kind": "cardDiscount",
+        "amount": 2
+      }
+    ],
+    "vp": 3,
+    "description": "Requires 7 science tags.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 150 - Anti-Gravity Technology.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 150 - Anti-Gravity Technology.png"
+    }
+  },
+  {
+    "id": "investment_loan",
+    "number": "151",
+    "name": "Investment Loan",
+    "set": "corpera",
+    "type": "event",
+    "bucket": 1,
+    "cost": 3,
+    "tags": [
+      "earth"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": -1
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "megacredits": 10
+        }
+      }
+    ],
+    "description": "Decrease your M€ production 1 step. Gain 10 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 151 - Investment Loan.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 151 - Investment Loan.png"
+    }
+  },
+  {
+    "id": "caretaker_contract",
+    "number": "154",
+    "name": "Caretaker Contract",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 3,
+    "cost": 3,
+    "tags": [],
+    "requirements": {
+      "tempMin": 0
+    },
+    "action": {
+      "cost": {
+        "stock": {
+          "heat": 8
+        }
+      },
+      "effects": [
+        {
+          "op": "tr",
+          "steps": 1
+        }
+      ]
+    },
+    "description": "Requires 0° C or warmer.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 154 - Caretaker Contract.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 154 - Caretaker Contract.png"
+    }
+  },
+  {
+    "id": "standard_technology",
+    "number": "156",
+    "name": "Standard Technology",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 5,
+    "cost": 6,
+    "tags": [
+      "science"
+    ],
+    "observers": [
+      {
+        "on": "standardProjectUsed",
+        "actor": "self",
+        "where": {
+          "excludeProject": "sell_patents"
+        },
+        "effects": [
+          {
+            "op": "stock",
+            "delta": {
+              "megacredits": 3
+            }
+          }
+        ]
+      }
+    ],
+    "description": "Effect: After you pay for a standard project, except selling patents, gain 3 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 156 - Standard Technology.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 156 - Standard Technology.png"
+    }
+  },
+  {
+    "id": "power_supply_consortium",
+    "number": "160",
+    "name": "Power Supply Consortium",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 5,
+    "tags": [
+      "power"
+    ],
+    "requirements": {
+      "tags": {
+        "power": 2
+      }
+    },
+    "onPlay": [
+      {
+        "op": "targetOpponentProduction",
+        "resource": "energy",
+        "amount": 1,
+        "mandatory": false
+      },
+      {
+        "op": "production",
+        "delta": {
+          "energy": 1
+        }
+      }
+    ],
+    "description": "Requires 2 power tags. Decrease any energy production 1 step and increase your own 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 160 - Power Supply Consortium.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 160 - Power Supply Consortium.png"
+    }
+  },
+  {
+    "id": "protected_habitats",
+    "number": "173",
+    "name": "Protected Habitats",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 4,
+    "cost": 5,
+    "tags": [],
+    "modifiers": [
+      {
+        "kind": "protectResources",
+        "resources": [
+          "plants",
+          "animal",
+          "microbe"
+        ]
+      }
+    ],
+    "description": "Opponents may not remove your plants, animals, or microbes.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 173 - Protected Habitats.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 173 - Protected Habitats.png"
+    }
+  },
+  {
+    "id": "satellites",
+    "number": "175",
+    "name": "Satellites",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 10,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "scaledProduction",
+        "resource": "megacredits",
+        "per": {
+          "tag": "space",
+          "owner": "self"
+        }
+      }
+    ],
+    "description": "Increase your M€ production 1 step for each space tag you have, including this one.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 175 - Satellites.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 175 - Satellites.png"
+    }
+  },
+  {
+    "id": "fuel_factory",
+    "number": "180",
+    "name": "Fuel Factory",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 6,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 1,
+          "titanium": 1,
+          "energy": -1
+        }
+      }
+    ],
+    "description": "Decrease your energy production 1 step and increase your titanium and your M€ production 1 step each.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 180 - Fuel Factory.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 180 - Fuel Factory.png"
+    }
+  },
+  {
+    "id": "corporate_stronghold",
+    "number": "182",
+    "name": "Corporate Stronghold",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 11,
+    "tags": [
+      "city",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 3,
+          "energy": -1
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "city",
+        "rule": "standard_city"
+      }
+    ],
+    "vp": -2,
+    "description": "Decrease your energy production 1 step and increase your M€ production 3 steps. Place a city tile.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 182 - Corporate Stronghold.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 182 - Corporate Stronghold.png"
+    }
+  },
+  {
+    "id": "olympus_conference",
+    "number": "185",
+    "name": "Olympus Conference",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 5,
+    "cost": 10,
+    "tags": [
+      "science",
+      "earth",
+      "building"
+    ],
+    "resourceType": "science",
+    "observers": [
+      {
+        "on": "tagAdded",
+        "actor": "self",
+        "forEachMatchingTag": [
+          "science"
+        ],
+        "effects": [
+          {
+            "op": "if",
+            "test": {
+              "minResourceOnSelf": 1
+            },
+            "then": [
+              {
+                "op": "chooseOne",
+                "title": "Olympus Conference",
+                "options": [
+                  {
+                    "label": "Remove 1 science resource to draw 1 card",
+                    "effects": [
+                      {
+                        "op": "removeCardResource",
+                        "target": "self",
+                        "resourceType": "science",
+                        "amount": 1
+                      },
+                      {
+                        "op": "draw",
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Add 1 science resource to Olympus Conference",
+                    "effects": [
+                      {
+                        "op": "addCardResource",
+                        "target": "self",
+                        "resourceType": "science",
+                        "amount": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "else": [
+              {
+                "op": "addCardResource",
+                "target": "self",
+                "resourceType": "science",
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "vp": 1,
+    "description": "When you play a science tag, including this, either add a science resource to this card, or remove a science resource from this card to draw a card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 185 - Olympus Conference.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 185 - Olympus Conference.png"
+    }
+  },
+  {
+    "id": "rad_suits",
+    "number": "186",
+    "name": "Rad-Suits",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 6,
+    "tags": [],
+    "requirements": {
+      "citiesMin": 2
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 1
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Requires two cities in play. Increase your M€ production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 186 - Rad-Suits.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 186 - Rad-Suits.png"
+    }
+  },
+  {
+    "id": "invention_contest",
+    "number": "192",
+    "name": "Invention Contest",
+    "set": "corpera",
+    "type": "event",
+    "bucket": 2,
+    "cost": 2,
+    "tags": [
+      "science"
+    ],
+    "onPlay": [
+      {
+        "op": "lookAndKeep",
+        "draw": 3,
+        "keep": 1,
+        "buyCost": 0
+      }
+    ],
+    "description": "Look at the top 3 cards from the deck. Take 1 of them into hand and discard the other 2.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 192 - Invention Contest.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 192 - Invention Contest.png"
+    }
+  },
+  {
+    "id": "power_infrastructure",
+    "number": "194",
+    "name": "Power Infrastructure",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 6,
+    "cost": 4,
+    "tags": [
+      "power",
+      "building"
+    ],
+    "bespoke": "power_infrastructure",
+    "description": "Action: Spend any amount of energy to gain that amount of M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 194 - Power Infrastructure.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 194 - Power Infrastructure.png"
+    }
+  },
+  {
+    "id": "indentured_workers",
+    "number": "195",
+    "name": "Indentured Workers",
+    "set": "corpera",
+    "type": "event",
+    "bucket": 1,
+    "cost": 0,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "transientModifier",
+        "modifier": {
+          "kind": "cardDiscount",
+          "amount": 8
+        }
+      }
+    ],
+    "vp": -1,
+    "description": "The next card you play this generation costs 8 M€ less.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 195 - Indentured Workers.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 195 - Indentured Workers.png"
+    }
+  },
+  {
+    "id": "lagrange_observatory",
+    "number": "196",
+    "name": "Lagrange Observatory",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 9,
+    "tags": [
+      "science",
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "draw",
+        "count": 1
+      }
+    ],
+    "vp": 1,
+    "description": "Draw 1 card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 196 - Lagrange Observatory.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 196 - Lagrange Observatory.png"
+    }
+  },
+  {
+    "id": "terraforming_ganymede",
+    "number": "197",
+    "name": "Terraforming Ganymede",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 33,
+    "tags": [
+      "jovian",
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "scaledTr",
+        "per": {
+          "tag": "jovian",
+          "owner": "self"
+        }
+      }
+    ],
+    "vp": 2,
+    "description": "Raise your TR 1 step for each Jovian tag you have, including this.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 197 - Terraforming Ganymede.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 197 - Terraforming Ganymede.png"
+    }
+  },
+  {
+    "id": "restricted_area",
+    "number": "199",
+    "name": "Restricted Area",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 3,
+    "cost": 11,
+    "tags": [
+      "science"
+    ],
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "restricted_area",
+        "rule": "special_land"
+      }
+    ],
+    "action": {
+      "cost": {
+        "stock": {
+          "megacredits": 2
+        }
+      },
+      "effects": [
+        {
+          "op": "draw",
+          "count": 1
+        }
+      ]
+    },
+    "description": "Place this tile.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 199 - Restricted Area.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 199 - Restricted Area.png"
+    }
+  },
+  {
+    "id": "energy_tapping",
+    "number": "201",
+    "name": "Energy Tapping",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 3,
+    "tags": [
+      "power"
+    ],
+    "onPlay": [
+      {
+        "op": "targetOpponentProduction",
+        "resource": "energy",
+        "amount": 1,
+        "mandatory": false
+      },
+      {
+        "op": "production",
+        "delta": {
+          "energy": 1
+        }
+      }
+    ],
+    "vp": -1,
+    "description": "Decrease any energy production 1 step and increase your own 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 201 - Energy Tapping.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 201 - Energy Tapping.png"
+    }
+  },
+  {
+    "id": "technology_demonstration",
+    "number": "204",
+    "name": "Technology Demonstration",
+    "set": "corpera",
+    "type": "event",
+    "bucket": 1,
+    "cost": 5,
+    "tags": [
+      "science",
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "draw",
+        "count": 2
+      }
+    ],
+    "description": "Draw two cards.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 204 - Technology Demonstration.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 204 - Technology Demonstration.png"
+    }
+  },
+  {
+    "id": "medical_lab",
+    "number": "207",
+    "name": "Medical Lab",
+    "set": "corpera",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 13,
+    "tags": [
+      "science",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "scaledProduction",
+        "resource": "megacredits",
+        "per": {
+          "tag": "building",
+          "owner": "self",
+          "divisor": 2
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Increase your M€ production 1 step for every 2 building tags you have, including this.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 207 - Medical Lab.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 207 - Medical Lab.png"
+    }
+  },
+  {
+    "id": "ai_central",
+    "number": "208",
+    "name": "AI Central",
+    "set": "corpera",
+    "type": "active",
+    "bucket": 3,
+    "cost": 21,
+    "tags": [
+      "science",
+      "building"
+    ],
+    "requirements": {
+      "tags": {
+        "science": 3
+      }
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": -1
+        }
+      }
+    ],
+    "action": {
+      "effects": [
+        {
+          "op": "draw",
+          "count": 2
+        }
+      ]
+    },
+    "vp": 1,
+    "description": "Requires 3 science tags. Decrease your energy production 1 step. Action: Draw 2 cards. 1 VP.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 208 - AI Central.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 208 - AI Central.png"
+    }
+  }
+]

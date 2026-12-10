@@ -1,0 +1,997 @@
+[
+  {
+    "id": "allied_bank",
+    "number": "P01",
+    "name": "Allied Bank",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "earth"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 4
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "megacredits": 3
+        }
+      }
+    ],
+    "description": "Increase your M€ production 4 steps. Gain 3 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P01 - Allied Bank.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P01 - Allied Bank.jpg"
+    }
+  },
+  {
+    "id": "aquifer_turbines",
+    "number": "P02",
+    "name": "Aquifer Turbines",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 2,
+    "tags": [
+      "power"
+    ],
+    "requirements": {
+      "minStock": {
+        "megacredits": 3
+      }
+    },
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      },
+      {
+        "op": "production",
+        "delta": {
+          "energy": 2
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "megacredits": -3
+        }
+      }
+    ],
+    "description": "Place an ocean tile. Increase your energy production 2 steps. Pay 3 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P02 - Aquifer Turbines.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P02 - Aquifer Turbines.jpg"
+    }
+  },
+  {
+    "id": "biofuels",
+    "number": "P03",
+    "name": "Biofuels",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "microbe"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 1,
+          "energy": 1
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 2
+        }
+      }
+    ],
+    "description": "Increase your energy and plant production 1 step. Gain 2 plants.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P03 - Biofuels.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P03 - Biofuels.jpg"
+    }
+  },
+  {
+    "id": "biolab",
+    "number": "P04",
+    "name": "Biolab",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "science"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 1
+        }
+      },
+      {
+        "op": "draw",
+        "count": 3
+      }
+    ],
+    "description": "Increase your plant production 1 step. Draw 3 cards.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P04 - Biolab.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P04 - Biolab.jpg"
+    }
+  },
+  {
+    "id": "biosphere_support",
+    "number": "P05",
+    "name": "Biosphere Support",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "plant"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": -1,
+          "plants": 2
+        }
+      }
+    ],
+    "description": "Increase your plant production 2 steps. Decrease your M€ production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P05 - Biosphere Support.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P05 - Biosphere Support.jpg"
+    }
+  },
+  {
+    "id": "business_empire",
+    "number": "P06",
+    "name": "Business Empire",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "earth"
+    ],
+    "requirements": {
+      "minStock": {
+        "megacredits": 6
+      }
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 6
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "megacredits": -6
+        }
+      }
+    ],
+    "description": "Increase your M€ production 6 steps. Pay 6 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P06 - Business Empire.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P06 - Business Empire.jpg"
+    }
+  },
+  {
+    "id": "dome_farming",
+    "number": "P07",
+    "name": "Dome Farming",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "plant",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 2,
+          "plants": 1
+        }
+      }
+    ],
+    "description": "Increase your M€ production 2 steps and plant production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P07 - Dome Farming.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P07 - Dome Farming.jpg"
+    }
+  },
+  {
+    "id": "donation",
+    "number": "P08",
+    "name": "Donation",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "megacredits": 21
+        }
+      }
+    ],
+    "description": "Gain 21 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P08 - Donation.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P08 - Donation.jpg"
+    }
+  },
+  {
+    "id": "early_settlement",
+    "number": "P09",
+    "name": "Early Settlement",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 2,
+    "tags": [
+      "building",
+      "city"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 1
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "city",
+        "rule": "standard_city"
+      }
+    ],
+    "description": "Increase your plant production 1 step. Place a city tile.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P09 - Early Settlement.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P09 - Early Settlement.jpg"
+    }
+  },
+  {
+    "id": "ecology_experts",
+    "number": "P10",
+    "name": "Ecology Experts",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 6,
+    "tags": [
+      "plant",
+      "microbe"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 1
+        }
+      }
+    ],
+    "bespoke": "ecology_experts",
+    "description": "Increase your plant production 1 step. PLAY A CARD FROM HAND, IGNORING GLOBAL REQUIREMENTS.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P10 - Ecology Experts.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P10 - Ecology Experts.jpg"
+    }
+  },
+  {
+    "id": "eccentric_sponsor",
+    "number": "P11",
+    "name": "Eccentric Sponsor",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 6,
+    "tags": [],
+    "bespoke": "eccentric_sponsor",
+    "description": "Play a card from hand, reducing its cost by 25 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P11 - Eccentric Sponsor.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P11 - Eccentric Sponsor.jpg"
+    }
+  },
+  {
+    "id": "experimental_forest",
+    "number": "P12",
+    "name": "Experimental Forest",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 2,
+    "tags": [
+      "plant"
+    ],
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "greenery",
+        "rule": "greenery",
+        "raiseOxygenIfGreenery": true
+      },
+      {
+        "op": "draw",
+        "count": 2,
+        "tagFilter": "plant"
+      }
+    ],
+    "description": "Place 1 greenery tile and raise oxygen 1 step. Reveal cards until you reveal two cards with plant tags on them. Take them into your hand and discard the rest.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P12 - Experimental Forest.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P12 - Experimental Forest.jpg"
+    }
+  },
+  {
+    "id": "galilean_mining",
+    "number": "P13",
+    "name": "Galilean Mining",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "jovian"
+    ],
+    "requirements": {
+      "minStock": {
+        "megacredits": 5
+      }
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "titanium": 2
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "megacredits": -5
+        }
+      }
+    ],
+    "description": "Increase your titanium production 2 steps. Pay 5 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P13 - Galilean Mining.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P13 - Galilean Mining.jpg"
+    }
+  },
+  {
+    "id": "great_aquifer",
+    "number": "P14",
+    "name": "Great Aquifer",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 2,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      },
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      }
+    ],
+    "description": "Place 2 ocean tiles.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P14 - Great Aquifer.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P14 - Great Aquifer.jpg"
+    }
+  },
+  {
+    "id": "huge_asteroid",
+    "number": "P15",
+    "name": "Huge Asteroid",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [],
+    "requirements": {
+      "minStock": {
+        "megacredits": 5
+      }
+    },
+    "onPlay": [
+      {
+        "op": "global",
+        "param": "temperature",
+        "steps": 3
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "megacredits": -5
+        }
+      }
+    ],
+    "description": "Increase temperature 3 steps. Pay 5 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P15 - Huge Asteroid.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P15 - Huge Asteroid.jpg"
+    }
+  },
+  {
+    "id": "io_research_outpost",
+    "number": "P16",
+    "name": "Io Research Outpost",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "jovian",
+      "science"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "titanium": 1
+        }
+      },
+      {
+        "op": "draw",
+        "count": 1
+      }
+    ],
+    "description": "Increase your titanium production 1 step. Draw a card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P16 - Io Research Outpost.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P16 - Io Research Outpost.jpg"
+    }
+  },
+  {
+    "id": "loan",
+    "number": "P17",
+    "name": "Loan",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": -2
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "megacredits": 30
+        }
+      }
+    ],
+    "description": "Gain 30 M€. Decrease your M€ production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P17 - Loan.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P17 - Loan.jpg"
+    }
+  },
+  {
+    "id": "martian_industries",
+    "number": "P18",
+    "name": "Martian Industries",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "steel": 1,
+          "energy": 1
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "megacredits": 6
+        }
+      }
+    ],
+    "description": "Increase your energy and steel production 1 step. Gain 6 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P18 - Martian Industries.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P18 - Martian Industries.jpg"
+    }
+  },
+  {
+    "id": "metal_rich_asteroid",
+    "number": "P19",
+    "name": "Metal-Rich Asteroid",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "steel": 4,
+          "titanium": 4
+        }
+      },
+      {
+        "op": "global",
+        "param": "temperature",
+        "steps": 1
+      }
+    ],
+    "description": "Increase temperature 1 step. Gain 4 titanium and 4 steel.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P19 - Metal-Rich Asteroid.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P19 - Metal-Rich Asteroid.jpg"
+    }
+  },
+  {
+    "id": "metals_company",
+    "number": "P20",
+    "name": "Metals Company",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 1,
+          "steel": 1,
+          "titanium": 1
+        }
+      }
+    ],
+    "description": "Increase your M€, steel and titanium production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P20 - Metals Company.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P20 - Metals Company.jpg"
+    }
+  },
+  {
+    "id": "mining_operations",
+    "number": "P21",
+    "name": "Mining Operations",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "steel": 2
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "steel": 4
+        }
+      }
+    ],
+    "description": "Increase your steel production 2 steps. Gain 4 steel.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P21 - Mining Operations.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P21 - Mining Operations.jpg"
+    }
+  },
+  {
+    "id": "mohole",
+    "number": "P22",
+    "name": "Mohole",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "heat": 3
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "heat": 3
+        }
+      }
+    ],
+    "description": "Increase your heat production 3 steps. Gain 3 heat.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P22 - Mohole.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P22 - Mohole.jpg"
+    }
+  },
+  {
+    "id": "mohole_excavation",
+    "number": "P23",
+    "name": "Mohole Excavation",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "steel": 1,
+          "heat": 2
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "heat": 2
+        }
+      }
+    ],
+    "description": "Increase your steel production 1 step and heat production 2 steps. Gain 2 heat.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P23 - Mohole Excavation.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P23 - Mohole Excavation.jpg"
+    }
+  },
+  {
+    "id": "nitrogen_shipment",
+    "number": "P24",
+    "name": "Nitrogen Shipment",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 1
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "megacredits": 5
+        }
+      },
+      {
+        "op": "tr",
+        "steps": 1
+      }
+    ],
+    "description": "Increase your plant production 1 step. Increase your TR 1 step. Gain 5 M€.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P24 - Nitrogen Shipment.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P24 - Nitrogen Shipment.jpg"
+    }
+  },
+  {
+    "id": "orbital_construction_yard",
+    "number": "P25",
+    "name": "Orbital Construction Yard",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "titanium": 1
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "titanium": 4
+        }
+      }
+    ],
+    "description": "Increase your titanium production 1 step. Gain 4 titanium.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P25 - Orbital Construction Yard.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P25 - Orbital Construction Yard.jpg"
+    }
+  },
+  {
+    "id": "polar_industries",
+    "number": "P26",
+    "name": "Polar Industries",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 2,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "heat": 2
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      }
+    ],
+    "description": "Increase your heat production 2 steps. Place an ocean tile.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P26 - Polar Industries.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P26 - Polar Industries.jpg"
+    }
+  },
+  {
+    "id": "power_generation",
+    "number": "P27",
+    "name": "Power Generation",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "power"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 3
+        }
+      }
+    ],
+    "description": "Increase your energy production 3 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P27 - Power Generation.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P27 - Power Generation.jpg"
+    }
+  },
+  {
+    "id": "research_network",
+    "number": "P28",
+    "name": "Research Network",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "wild"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 1
+        }
+      },
+      {
+        "op": "draw",
+        "count": 3
+      }
+    ],
+    "description": "Increase your M€ production 1 step. Draw 3 cards. After being played, when you perform an action, the wild tag counts as any tag of your choice.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P28 - Research Network.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P28 - Research Network.jpg"
+    }
+  },
+  {
+    "id": "self_sufficient_settlement",
+    "number": "P29",
+    "name": "Self-Sufficient Settlement",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 2,
+    "tags": [
+      "building",
+      "city"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 2
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "city",
+        "rule": "standard_city"
+      }
+    ],
+    "description": "Increase your M€ production 2 steps. Place a city tile.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P29 - Self-Sufficient Settlement.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P29 - Self-Sufficient Settlement.jpg"
+    }
+  },
+  {
+    "id": "smelting_plant",
+    "number": "P30",
+    "name": "Smelting Plant",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "steel": 5
+        }
+      },
+      {
+        "op": "global",
+        "param": "oxygen",
+        "steps": 2
+      }
+    ],
+    "description": "Raise oxygen 2 steps. Gain 5 steel.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P30 - Smelting Plant.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P30 - Smelting Plant.jpg"
+    }
+  },
+  {
+    "id": "society_support",
+    "number": "P31",
+    "name": "Society Support",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": -1,
+          "plants": 1,
+          "energy": 1,
+          "heat": 1
+        }
+      }
+    ],
+    "description": "Increase your plant, energy and heat production 1 step. Decrease M€ production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P31 - Society Support.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P31 - Society Support.jpg"
+    }
+  },
+  {
+    "id": "supplier",
+    "number": "P32",
+    "name": "Supplier",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "power"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 2
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "steel": 4
+        }
+      }
+    ],
+    "description": "Increase your energy production 2 steps. Gain 4 steel.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P32 - Supplier.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P32 - Supplier.jpg"
+    }
+  },
+  {
+    "id": "supply_drop",
+    "number": "P33",
+    "name": "Supply Drop",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "steel": 8,
+          "titanium": 3,
+          "plants": 3
+        }
+      }
+    ],
+    "description": "Gain 3 titanium, 8 steel and 3 plants.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P33 - Supply Drop.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P33 - Supply Drop.jpg"
+    }
+  },
+  {
+    "id": "unmi_contractor",
+    "number": "P34",
+    "name": "UNMI Contractor",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [
+      "earth"
+    ],
+    "onPlay": [
+      {
+        "op": "tr",
+        "steps": 3
+      },
+      {
+        "op": "draw",
+        "count": 1
+      }
+    ],
+    "description": "Increase your TR 3 steps. Draw a card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P34 - UNMI Contractor.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P34 - UNMI Contractor.jpg"
+    }
+  },
+  {
+    "id": "acquired_space_agency",
+    "number": "P35",
+    "name": "Acquired Space Agency",
+    "set": "prelude",
+    "type": "prelude",
+    "bucket": 1,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "titanium": 6
+        }
+      },
+      {
+        "op": "draw",
+        "count": 2,
+        "tagFilter": "space"
+      }
+    ],
+    "description": "Gain 6 titanium. Reveal cards until you reveal two cards with Space Tags. Take them into your hand, discard the rest.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/preludes/Prelude - P35 - Acquired Space Agency.jpg",
+      "fullUrl": "https://cards.hadronikle.com/preludes/Prelude - P35 - Acquired Space Agency.jpg"
+    }
+  }
+]

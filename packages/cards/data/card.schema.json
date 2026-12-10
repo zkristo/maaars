@@ -1,0 +1,1252 @@
+{
+  "$ref": "#/definitions/CardDef",
+  "definitions": {
+    "CardDef": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "number": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "set": {
+          "type": "string",
+          "enum": [
+            "base",
+            "corpera",
+            "prelude"
+          ]
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "automated",
+            "event",
+            "active",
+            "prelude",
+            "corporation"
+          ]
+        },
+        "bucket": {
+          "type": "number",
+          "enum": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        "cost": {
+          "type": "number"
+        },
+        "startingMegaCredits": {
+          "type": "number"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "building",
+              "space",
+              "power",
+              "science",
+              "jovian",
+              "earth",
+              "plant",
+              "microbe",
+              "animal",
+              "city",
+              "wild",
+              "event"
+            ]
+          }
+        },
+        "resourceType": {
+          "type": "string",
+          "enum": [
+            "microbe",
+            "animal",
+            "science",
+            "fighter"
+          ]
+        },
+        "requirements": {
+          "type": "object",
+          "properties": {
+            "tempMin": {
+              "type": "number"
+            },
+            "tempMax": {
+              "type": "number"
+            },
+            "oxygenMin": {
+              "type": "number"
+            },
+            "oxygenMax": {
+              "type": "number"
+            },
+            "oceansMin": {
+              "type": "number"
+            },
+            "oceansMax": {
+              "type": "number"
+            },
+            "citiesMin": {
+              "type": "number"
+            },
+            "greeneriesMin": {
+              "type": "number"
+            },
+            "resourceOnSelfMin": {
+              "type": "number"
+            },
+            "tags": {
+              "type": "object",
+              "properties": {
+                "building": {
+                  "type": "number"
+                },
+                "space": {
+                  "type": "number"
+                },
+                "power": {
+                  "type": "number"
+                },
+                "science": {
+                  "type": "number"
+                },
+                "jovian": {
+                  "type": "number"
+                },
+                "earth": {
+                  "type": "number"
+                },
+                "plant": {
+                  "type": "number"
+                },
+                "microbe": {
+                  "type": "number"
+                },
+                "animal": {
+                  "type": "number"
+                },
+                "city": {
+                  "type": "number"
+                },
+                "wild": {
+                  "type": "number"
+                },
+                "event": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            },
+            "productionMin": {
+              "type": "object",
+              "properties": {
+                "megacredits": {
+                  "type": "number"
+                },
+                "steel": {
+                  "type": "number"
+                },
+                "titanium": {
+                  "type": "number"
+                },
+                "plants": {
+                  "type": "number"
+                },
+                "energy": {
+                  "type": "number"
+                },
+                "heat": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            },
+            "minStock": {
+              "$ref": "#/definitions/CardDef/properties/requirements/properties/productionMin"
+            }
+          },
+          "additionalProperties": false
+        },
+        "onPlay": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "stock"
+                  },
+                  "delta": {
+                    "$ref": "#/definitions/CardDef/properties/requirements/properties/productionMin"
+                  }
+                },
+                "required": [
+                  "op",
+                  "delta"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "production"
+                  },
+                  "delta": {
+                    "$ref": "#/definitions/CardDef/properties/requirements/properties/productionMin"
+                  }
+                },
+                "required": [
+                  "op",
+                  "delta"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "scaledStock"
+                  },
+                  "resource": {
+                    "type": "string",
+                    "enum": [
+                      "megacredits",
+                      "steel",
+                      "titanium",
+                      "plants",
+                      "energy",
+                      "heat"
+                    ]
+                  },
+                  "per": {
+                    "type": "object",
+                    "properties": {
+                      "tag": {
+                        "$ref": "#/definitions/CardDef/properties/tags/items"
+                      },
+                      "tile": {
+                        "type": "string",
+                        "enum": [
+                          "city",
+                          "greenery",
+                          "ocean"
+                        ]
+                      },
+                      "citiesOnMars": {
+                        "type": "boolean"
+                      },
+                      "owner": {
+                        "type": "string",
+                        "enum": [
+                          "self",
+                          "any",
+                          "opponents"
+                        ]
+                      },
+                      "divisor": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "multiplier": {
+                        "type": "number"
+                      },
+                      "includeThis": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "op",
+                  "resource",
+                  "per"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "scaledProduction"
+                  },
+                  "resource": {
+                    "$ref": "#/definitions/CardDef/properties/onPlay/items/anyOf/2/properties/resource"
+                  },
+                  "per": {
+                    "$ref": "#/definitions/CardDef/properties/onPlay/items/anyOf/2/properties/per"
+                  }
+                },
+                "required": [
+                  "op",
+                  "resource",
+                  "per"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "tr"
+                  },
+                  "steps": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "op",
+                  "steps"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "scaledTr"
+                  },
+                  "per": {
+                    "$ref": "#/definitions/CardDef/properties/onPlay/items/anyOf/2/properties/per"
+                  }
+                },
+                "required": [
+                  "op",
+                  "per"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "global"
+                  },
+                  "param": {
+                    "type": "string",
+                    "enum": [
+                      "temperature",
+                      "oxygen"
+                    ]
+                  },
+                  "steps": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "op",
+                  "param",
+                  "steps"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "placeTile"
+                  },
+                  "tile": {
+                    "type": "string"
+                  },
+                  "rule": {
+                    "type": "string",
+                    "enum": [
+                      "standard_city",
+                      "ocean",
+                      "greenery",
+                      "land_any",
+                      "land_on_ocean",
+                      "between_two_cities",
+                      "volcanic",
+                      "volcanic_or_any_city",
+                      "noctis",
+                      "adjacent_to_city",
+                      "adjacent_to_greenery",
+                      "adjacent_to_own_tile",
+                      "isolated",
+                      "mining_area",
+                      "mining_rights",
+                      "special_land",
+                      "phobos",
+                      "ganymede"
+                    ]
+                  },
+                  "raiseOxygenIfGreenery": {
+                    "type": "boolean"
+                  },
+                  "grantHexBonusProduction": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "op",
+                  "tile",
+                  "rule"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "draw"
+                  },
+                  "count": {
+                    "type": "number"
+                  },
+                  "tagFilter": {
+                    "$ref": "#/definitions/CardDef/properties/tags/items"
+                  }
+                },
+                "required": [
+                  "op",
+                  "count"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "lookAndKeep"
+                  },
+                  "draw": {
+                    "type": "number"
+                  },
+                  "keep": {
+                    "type": "number"
+                  },
+                  "buyCost": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "op",
+                  "draw",
+                  "keep"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "discardAndDraw"
+                  },
+                  "maxDiscard": {
+                    "type": "number"
+                  },
+                  "optional": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "op"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "discardForMc"
+                  }
+                },
+                "required": [
+                  "op"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "fundFreeAward"
+                  }
+                },
+                "required": [
+                  "op"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "playPreludeFromDraw"
+                  },
+                  "draw": {
+                    "type": "number"
+                  },
+                  "keep": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "op",
+                  "draw",
+                  "keep"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "addCardResource"
+                  },
+                  "target": {
+                    "type": "string",
+                    "enum": [
+                      "self",
+                      "eventCard",
+                      "chooseOwnCard"
+                    ]
+                  },
+                  "resourceType": {
+                    "$ref": "#/definitions/CardDef/properties/resourceType"
+                  },
+                  "tagFilter": {
+                    "$ref": "#/definitions/CardDef/properties/tags/items"
+                  },
+                  "minExisting": {
+                    "type": "number"
+                  },
+                  "amount": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "op",
+                  "target",
+                  "amount"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "removeCardResource"
+                  },
+                  "target": {
+                    "type": "string",
+                    "enum": [
+                      "self",
+                      "anyCard"
+                    ]
+                  },
+                  "resourceType": {
+                    "$ref": "#/definitions/CardDef/properties/resourceType"
+                  },
+                  "amount": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "op",
+                  "target",
+                  "amount"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "targetOpponentStock"
+                  },
+                  "resource": {
+                    "$ref": "#/definitions/CardDef/properties/onPlay/items/anyOf/2/properties/resource"
+                  },
+                  "maxAmount": {
+                    "type": "number"
+                  },
+                  "steal": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "op",
+                  "resource",
+                  "maxAmount"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "targetOpponentProduction"
+                  },
+                  "resource": {
+                    "$ref": "#/definitions/CardDef/properties/onPlay/items/anyOf/2/properties/resource"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "mandatory": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "op",
+                  "resource",
+                  "amount"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "transientModifier"
+                  },
+                  "modifier": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "cardDiscount"
+                          },
+                          "amount": {
+                            "type": "number"
+                          },
+                          "tag": {
+                            "$ref": "#/definitions/CardDef/properties/tags/items"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "standardProjectDiscount"
+                          },
+                          "project": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "standardProjectRebate"
+                          },
+                          "amount": {
+                            "type": "number"
+                          },
+                          "excludeSellPatents": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "globalRequirementOffset"
+                          },
+                          "amount": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "resourceValue"
+                          },
+                          "resource": {
+                            "type": "string",
+                            "enum": [
+                              "steel",
+                              "titanium"
+                            ]
+                          },
+                          "bonus": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "resource",
+                          "bonus"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "greeneryPlantCost"
+                          },
+                          "value": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "payWithHeat"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "payWithCardResource"
+                          },
+                          "cardTag": {
+                            "$ref": "#/definitions/CardDef/properties/tags/items"
+                          },
+                          "resourceType": {
+                            "$ref": "#/definitions/CardDef/properties/resourceType"
+                          },
+                          "value": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "cardTag",
+                          "resourceType",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "protectResources"
+                          },
+                          "resources": {
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": "plants"
+                                },
+                                {
+                                  "$ref": "#/definitions/CardDef/properties/resourceType"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "resources"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "wildTag"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "op",
+                  "modifier"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "chooseOne"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "requires": {
+                          "$ref": "#/definitions/CardDef/properties/requirements"
+                        },
+                        "cost": {
+                          "type": "object",
+                          "properties": {
+                            "stock": {
+                              "$ref": "#/definitions/CardDef/properties/requirements/properties/productionMin"
+                            },
+                            "removeResourceOnSelf": {
+                              "type": "number"
+                            },
+                            "canUseSteel": {
+                              "type": "boolean"
+                            },
+                            "canUseTitanium": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "effects": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/definitions/CardDef/properties/onPlay/items"
+                          }
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "effects"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "op",
+                  "options"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "if"
+                  },
+                  "test": {
+                    "type": "object",
+                    "properties": {
+                      "eventCardHoldsResource": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/definitions/CardDef/properties/resourceType"
+                        }
+                      },
+                      "globalNotMaxed": {
+                        "type": "string",
+                        "enum": [
+                          "temperature",
+                          "oxygen",
+                          "oceans"
+                        ]
+                      },
+                      "minResourceOnSelf": {
+                        "type": "number"
+                      },
+                      "minTags": {
+                        "$ref": "#/definitions/CardDef/properties/requirements/properties/tags"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "then": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/definitions/CardDef/properties/onPlay/items"
+                    }
+                  },
+                  "else": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/definitions/CardDef/properties/onPlay/items"
+                    }
+                  }
+                },
+                "required": [
+                  "op",
+                  "test",
+                  "then"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "firstAction": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CardDef/properties/onPlay/items"
+          }
+        },
+        "action": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string"
+            },
+            "cost": {
+              "type": "object",
+              "properties": {
+                "stock": {
+                  "$ref": "#/definitions/CardDef/properties/requirements/properties/productionMin"
+                },
+                "removeResourceOnSelf": {
+                  "type": "number"
+                },
+                "canUseSteel": {
+                  "type": "boolean"
+                },
+                "canUseTitanium": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "requires": {
+              "$ref": "#/definitions/CardDef/properties/requirements"
+            },
+            "effects": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/CardDef/properties/onPlay/items"
+              }
+            }
+          },
+          "required": [
+            "effects"
+          ],
+          "additionalProperties": false
+        },
+        "modifiers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CardDef/properties/onPlay/items/anyOf/18/properties/modifier"
+          }
+        },
+        "observers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "string",
+                "enum": [
+                  "cardPlayed",
+                  "tagAdded",
+                  "tilePlaced",
+                  "placementBonusGained",
+                  "standardProjectUsed"
+                ]
+              },
+              "actor": {
+                "type": "string",
+                "enum": [
+                  "self",
+                  "any"
+                ]
+              },
+              "where": {
+                "type": "object",
+                "properties": {
+                  "cardType": {
+                    "$ref": "#/definitions/CardDef/properties/type"
+                  },
+                  "minBaseCost": {
+                    "type": "number"
+                  },
+                  "hasNonNegativeVp": {
+                    "type": "boolean"
+                  },
+                  "tile": {
+                    "type": "string",
+                    "enum": [
+                      "city",
+                      "greenery",
+                      "ocean"
+                    ]
+                  },
+                  "bonusResources": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/definitions/CardDef/properties/onPlay/items/anyOf/2/properties/resource"
+                    }
+                  },
+                  "excludeProject": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "forEachMatchingTag": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/definitions/CardDef/properties/tags/items"
+                }
+              },
+              "effects": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/definitions/CardDef/properties/onPlay/items"
+                }
+              }
+            },
+            "required": [
+              "on",
+              "actor",
+              "effects"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "vp": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "perResourceOnSelf"
+                },
+                "multiplier": {
+                  "type": "number"
+                },
+                "divisor": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "minResourcesForFlat": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number"
+                    },
+                    "vp": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "vp"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "kind",
+                "multiplier"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "perTag"
+                },
+                "tag": {
+                  "$ref": "#/definitions/CardDef/properties/tags/items"
+                },
+                "divisor": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "kind",
+                "tag"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "perAdjacentTile"
+                },
+                "tile": {
+                  "type": "string",
+                  "enum": [
+                    "ocean",
+                    "city",
+                    "greenery"
+                  ]
+                },
+                "multiplier": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "kind",
+                "tile",
+                "multiplier"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "perCityInPlay"
+                },
+                "divisor": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "bespoke": {
+          "type": "string",
+          "enum": [
+            "robotic_workforce",
+            "search_for_life",
+            "flooding",
+            "land_claim",
+            "insulation",
+            "power_infrastructure",
+            "robinson_industries",
+            "unmi",
+            "eccentric_sponsor",
+            "ecology_experts"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "image": {
+          "type": "object",
+          "properties": {
+            "thumbUrl": {
+              "type": "string",
+              "format": "uri"
+            },
+            "fullUrl": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "required": [
+            "thumbUrl",
+            "fullUrl"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "name",
+        "set",
+        "type",
+        "bucket",
+        "tags",
+        "description",
+        "image"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

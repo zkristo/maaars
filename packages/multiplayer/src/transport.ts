@@ -1,0 +1,367 @@
+import PartySocket from 'partysocket';
+import {
+  chooseBotCommand,
+  createGame,
+  CreateGameConfig,
+  GameOptions,
+  GameState,
+  PlayerCommand,
+  projectForPlayer,
+  step,
+} from '@maaars/engine';
+import {
+  ClientMessage,
+  GameSessionSnapshot,
+  RoomLobbyState,
+  ServerMessage,
+} from './protocol';
+
+const LOCAL_SAVE_KEY = 'maaars:local-save-v1';
+
+export type SnapshotListener = (snapshot: GameSessionSnapshot) => void;
+
+export interface GameTransport {
+  getSnapshot(): GameSessionSnapshot;
+  subscribe(listener: SnapshotListener): () => void;
+  sendCommand(command: PlayerCommand): void;
+  clearError(): void;
+  disconnect(): void;
+}
+
+function getStorage(): Storage | null {
+  try {
+    if (typeof globalThis !== 'undefined' && 'localStorage' in globalThis) {
+      return globalThis.localStorage;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function loadSavedLocalGameState(): GameState | null {
+  const storage = getStorage();
+  if (!storage) return null;
+  const raw = storage.getItem(LOCAL_SAVE_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as GameState;
+    if (parsed && Array.isArray(parsed.players) && Array.isArray(parsed.spaces)) {
+      return parsed;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function clearSavedLocalGameState(): void {
+  getStorage()?.removeItem(LOCAL_SAVE_KEY);
+}
+
+export class LocalTransport implements GameTransport {
+  private state: GameState;
+  private preferredViewerId: string | null = null;
+  private listeners = new Set<SnapshotListener>();
+  private error: string | null = null;
+
+  constructor(initialState: GameState) {
+    this.state = this.drainBots(initialState);
+    this.persistLocal();
+  }
+
+  static startNew(config: CreateGameConfig): LocalTransport {
+    return new LocalTransport(createGame(config));
+  }
+
+  static fromSaved(): LocalTransport | null {
+    const saved = loadSavedLocalGameState();
+    return saved ? new LocalTransport(saved) : null;
+  }
+
+  /**
+   * Parse and validate a serialized GameState JSON save into a LocalTransport.
+   */
+  static fromJson(raw: string): LocalTransport {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new Error('Invalid Maaars save JSON.');
+    }
+    const candidate = parsed as Partial<GameState> | null;
+    if (!candidate || !Array.isArray(candidate.players) || !Array.isArray(candidate.spaces)) {
+      throw new Error('Invalid Maaars save JSON.');
+    }
+    return new LocalTransport(candidate as GameState);
+  }
+
+  private persistLocal(): void {
+    const storage = getStorage();
+    if (storage) {
+      try {
+        storage.setItem(LOCAL_SAVE_KEY, JSON.stringify(this.state));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+  }
+
+  private drainBots(state: GameState): GameState {
+    let cur = state;
+    let guard = 300;
+    while (cur.phase !== 'GAME_OVER' && guard-- > 0) {
+      let moved = false;
+      if (cur.pendingPrompt) {
+        const target = cur.players.find((p) => p.id === cur.pendingPrompt!.playerId);
+        if (target?.isBot) {
+          const cmd = chooseBotCommand(cur, target.id);
+          if (cmd) {
+            cur = step(cur, cmd).state;
+            moved = true;
+          }
+        }
+      } else {
+        for (const p of cur.players) {
+          if (!p.isBot) continue;
+          const cmd = chooseBotCommand(cur, p.id);
+          if (cmd) {
+            cur = step(cur, cmd).state;
+            moved = true;
+            break;
+          }
+        }
+      }
+      if (!moved) break;
+    }
+    return cur;
+  }
+
+  private resolveViewerId(): string {
+    const humans = this.state.players.filter((p) => !p.isBot);
+    if (humans.length === 1) return humans[0].id;
+
+    if (this.state.pendingPrompt) {
+      const promptPlayer = this.state.players.find((p) => p.id === this.state.pendingPrompt!.playerId);
+      if (promptPlayer && !promptPlayer.isBot) return promptPlayer.id;
+    }
+
+    if (this.state.phase === 'SETUP_CHOICE') {
+      const pending = humans.find((p) => !p.setupSubmitted);
+      if (pending) return pending.id;
+    }
+
+    if (this.state.phase === 'RESEARCH_PHASE') {
+      const pendingDraft = humans.find((p) => p.draftHand.length > 0 && !p.draftPickedThisRound);
+      if (pendingDraft) return pendingDraft.id;
+      const pendingBuy = humans.find((p) => p.draftHand.length === 0 && !p.researchSubmitted);
+      if (pendingBuy) return pendingBuy.id;
+    }
+
+    const active = this.state.players[this.state.activePlayerIndex];
+    if (active && !active.isBot) return active.id;
+
+    return this.preferredViewerId ?? humans[0]?.id ?? this.state.players[0].id;
+  }
+
+  setViewerSeat(playerId: string): void {
+    this.preferredViewerId = playerId;
+    this.emit();
+  }
+
+  getRawState(): GameState {
+    return this.state;
+  }
+
+  exportJson(): string {
+    return JSON.stringify(this.state, null, 2);
+  }
+
+  getSnapshot(): GameSessionSnapshot {
+    const viewerId = this.resolveViewerId();
+    const humans = this.state.players.filter((p) => !p.isBot);
+    return {
+      mode: 'local',
+      status: 'playing',
+      myPlayerId: viewerId,
+      isSpectator: false,
+      isPassAndPlay: humans.length > 1,
+      lobby: null,
+      view: projectForPlayer(this.state, viewerId),
+      error: this.error,
+    };
+  }
+
+  subscribe(listener: SnapshotListener): () => void {
+    this.listeners.add(listener);
+    listener(this.getSnapshot());
+    return () => this.listeners.delete(listener);
+  }
+
+  private emit(): void {
+    const snap = this.getSnapshot();
+    for (const l of this.listeners) l(snap);
+  }
+
+  sendCommand(command: PlayerCommand): void {
+    try {
+      this.error = null;
+      const next = step(this.state, command).state;
+      this.state = this.drainBots(next);
+      this.persistLocal();
+      this.emit();
+    } catch (err) {
+      this.error = err instanceof Error ? err.message : 'Invalid command.';
+      this.emit();
+    }
+  }
+
+  clearError(): void {
+    this.error = null;
+    this.emit();
+  }
+
+  disconnect(): void {
+    this.listeners.clear();
+  }
+}
+
+export class PartyTransport implements GameTransport {
+  private socket: PartySocket;
+  private listeners = new Set<SnapshotListener>();
+  private snapshot: GameSessionSnapshot;
+
+  constructor(options: { host: string; roomCode: string; playerName: string }) {
+    const cleanCode = options.roomCode.trim().toUpperCase();
+    this.snapshot = {
+      mode: 'online',
+      status: 'connecting',
+      roomCode: cleanCode,
+      partyHost: options.host,
+      myPlayerId: null,
+      isSpectator: false,
+      isPassAndPlay: false,
+      lobby: null,
+      view: null,
+      error: null,
+    };
+
+    const tokenKey = `maaars:room:${cleanCode}:token`;
+    const savedToken = getStorage()?.getItem(tokenKey) ?? undefined;
+
+    this.socket = new PartySocket({
+      host: options.host,
+      room: cleanCode,
+    });
+
+    this.socket.addEventListener('open', () => {
+      this.sendRaw({
+        type: 'JOIN_ROOM',
+        name: options.playerName,
+        ...(savedToken ? { seatToken: savedToken } : {}),
+      });
+    });
+
+    this.socket.addEventListener('message', (ev) => {
+      const msg = JSON.parse(String(ev.data)) as ServerMessage;
+      switch (msg.type) {
+        case 'WELCOME': {
+          if (msg.seatToken) {
+            getStorage()?.setItem(tokenKey, msg.seatToken);
+          }
+          this.snapshot = {
+            ...this.snapshot,
+            myPlayerId: msg.playerId,
+            isSpectator: msg.spectator,
+          };
+          break;
+        }
+        case 'ROOM_STATE': {
+          this.snapshot = {
+            ...this.snapshot,
+            status: msg.lobby.status,
+            lobby: msg.lobby,
+            error: null,
+          };
+          break;
+        }
+        case 'GAME_VIEW': {
+          this.snapshot = {
+            ...this.snapshot,
+            status: 'playing',
+            view: msg.view,
+            error: null,
+          };
+          break;
+        }
+        case 'ERROR': {
+          this.snapshot = {
+            ...this.snapshot,
+            error: msg.message,
+          };
+          break;
+        }
+      }
+      this.emit();
+    });
+
+    this.socket.addEventListener('error', () => {
+      this.snapshot = {
+        ...this.snapshot,
+        status: 'error',
+        error: `Could not connect to PartyKit host (${options.host}). Check host URL or play Local mode.`,
+      };
+      this.emit();
+    });
+  }
+
+  private sendRaw(msg: ClientMessage): void {
+    this.socket.send(JSON.stringify(msg));
+  }
+
+  private emit(): void {
+    for (const l of this.listeners) l(this.snapshot);
+  }
+
+  getSnapshot(): GameSessionSnapshot {
+    return this.snapshot;
+  }
+
+  subscribe(listener: SnapshotListener): () => void {
+    this.listeners.add(listener);
+    listener(this.snapshot);
+    return () => this.listeners.delete(listener);
+  }
+
+  addBot(name?: string): void {
+    this.sendRaw({ type: 'ADD_BOT', name });
+  }
+
+  removeSeat(playerId: string): void {
+    this.sendRaw({ type: 'REMOVE_SEAT', playerId });
+  }
+
+  updateOptions(options: Partial<Omit<GameOptions, 'soloMode'>>): void {
+    this.sendRaw({ type: 'UPDATE_OPTIONS', options });
+  }
+
+  startGame(seed?: string): void {
+    this.sendRaw({ type: 'START_GAME', seed });
+  }
+
+  sendCommand(command: PlayerCommand): void {
+    this.sendRaw({ type: 'COMMAND', command });
+  }
+
+  clearError(): void {
+    this.snapshot = { ...this.snapshot, error: null };
+    this.emit();
+  }
+
+  disconnect(): void {
+    this.socket.close();
+    this.listeners.clear();
+  }
+}
+
+export type { RoomLobbyState };

@@ -1,0 +1,83 @@
+[
+  {
+    "id": "sell_patents",
+    "name": "Sell Patents",
+    "cost": 0,
+    "kind": "standard_project",
+    "description": "Discard any number of cards from your hand to gain 1 M€ for each card discarded.",
+    "effects": [
+      { "op": "discardForMc" }
+    ]
+  },
+  {
+    "id": "power_plant",
+    "name": "Power Plant",
+    "cost": 11,
+    "kind": "standard_project",
+    "description": "Spend 11 M€ to increase your Energy production 1 step.",
+    "effects": [
+      { "op": "production", "delta": { "energy": 1 } }
+    ]
+  },
+  {
+    "id": "asteroid",
+    "name": "Asteroid",
+    "cost": 14,
+    "kind": "standard_project",
+    "description": "Spend 14 M€ to raise temperature 1 step.",
+    "effects": [
+      { "op": "global", "param": "temperature", "steps": 1 }
+    ]
+  },
+  {
+    "id": "aquifer",
+    "name": "Aquifer",
+    "cost": 18,
+    "kind": "standard_project",
+    "description": "Spend 18 M€ to place an ocean tile.",
+    "effects": [
+      { "op": "placeTile", "tile": "ocean", "rule": "ocean" }
+    ]
+  },
+  {
+    "id": "greenery",
+    "name": "Greenery",
+    "cost": 23,
+    "kind": "standard_project",
+    "description": "Spend 23 M€ to place a greenery tile (raises oxygen 1 step).",
+    "effects": [
+      { "op": "placeTile", "tile": "greenery", "rule": "greenery", "raiseOxygenIfGreenery": true }
+    ]
+  },
+  {
+    "id": "city",
+    "name": "City",
+    "cost": 25,
+    "kind": "standard_project",
+    "description": "Spend 25 M€ to place a city tile and increase your M€ production 1 step.",
+    "effects": [
+      { "op": "placeTile", "tile": "city", "rule": "standard_city" },
+      { "op": "production", "delta": { "megacredits": 1 } }
+    ]
+  },
+  {
+    "id": "convert_plants",
+    "name": "Convert Plants",
+    "cost": 0,
+    "kind": "conversion",
+    "description": "Spend 8 Plants (7 with Ecoline) to place a greenery tile (raises oxygen 1 step).",
+    "effects": [
+      { "op": "placeTile", "tile": "greenery", "rule": "greenery", "raiseOxygenIfGreenery": true }
+    ]
+  },
+  {
+    "id": "convert_heat",
+    "name": "Convert Heat",
+    "cost": 0,
+    "kind": "conversion",
+    "description": "Spend 8 Heat to raise temperature 1 step.",
+    "effects": [
+      { "op": "global", "param": "temperature", "steps": 1 }
+    ]
+  }
+]

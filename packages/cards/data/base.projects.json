@@ -1,0 +1,4607 @@
+[
+  {
+    "id": "colonizer_training_camp",
+    "number": "001",
+    "name": "Colonizer Training Camp",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 8,
+    "tags": [
+      "jovian",
+      "building"
+    ],
+    "requirements": {
+      "oxygenMax": 5
+    },
+    "vp": 2,
+    "description": "Oxygen must be 5% or less.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 001 - Colonizer Training Camp.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 001 - Colonizer Training Camp.png"
+    }
+  },
+  {
+    "id": "deep_well_heating",
+    "number": "003",
+    "name": "Deep Well Heating",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 13,
+    "tags": [
+      "power",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 1
+        }
+      },
+      {
+        "op": "global",
+        "param": "temperature",
+        "steps": 1
+      }
+    ],
+    "description": "Increase your energy production 1 step. Increase temperature 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 003 - Deep Well Heating.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 003 - Deep Well Heating.png"
+    }
+  },
+  {
+    "id": "cloud_seeding",
+    "number": "004",
+    "name": "Cloud Seeding",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 11,
+    "tags": [],
+    "requirements": {
+      "oceansMin": 3
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": -1,
+          "plants": 2
+        }
+      },
+      {
+        "op": "targetOpponentProduction",
+        "resource": "heat",
+        "amount": 1,
+        "mandatory": true
+      }
+    ],
+    "description": "Requires 3 ocean tiles. Decrease your M€ production 1 step and any heat production 1 step. Increase your plant production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 004 - Cloud Seeding.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 004 - Cloud Seeding.png"
+    }
+  },
+  {
+    "id": "search_for_life",
+    "number": "005",
+    "name": "Search For Life",
+    "set": "base",
+    "type": "active",
+    "bucket": 6,
+    "cost": 3,
+    "tags": [
+      "science"
+    ],
+    "resourceType": "science",
+    "requirements": {
+      "oxygenMax": 6
+    },
+    "vp": {
+      "kind": "perResourceOnSelf",
+      "multiplier": 0,
+      "minResourcesForFlat": {
+        "min": 1,
+        "vp": 3
+      }
+    },
+    "bespoke": "search_for_life",
+    "description": "Requires 6% oxygen or less. Action: Spend 1 M€ to reveal and discard the top card of the deck. If that card has a microbe tag, add a science resource here. 3 VP if you have at least 1 science resource here.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 005 - Search for Life.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 005 - Search for Life.png"
+    }
+  },
+  {
+    "id": "martian_rails",
+    "number": "007",
+    "name": "Martian Rails",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 13,
+    "tags": [
+      "building"
+    ],
+    "action": {
+      "cost": {
+        "stock": {
+          "energy": 1
+        }
+      },
+      "effects": [
+        {
+          "op": "scaledStock",
+          "resource": "megacredits",
+          "per": {
+            "citiesOnMars": true,
+            "owner": "any"
+          }
+        }
+      ]
+    },
+    "description": "Action: Spend 1 energy to gain 1 M€ for each city tile on Mars.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 007 - Martian Rails.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 007 - Martian Rails.png"
+    }
+  },
+  {
+    "id": "capital",
+    "number": "008",
+    "name": "Capital",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 26,
+    "tags": [
+      "city",
+      "building"
+    ],
+    "requirements": {
+      "oceansMin": 4
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 5,
+          "energy": -2
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "capital",
+        "rule": "standard_city"
+      }
+    ],
+    "vp": {
+      "kind": "perAdjacentTile",
+      "tile": "ocean",
+      "multiplier": 1
+    },
+    "description": "Requires 4 ocean tiles. Place this tile. Decrease your energy production 2 steps and increase your M€ production 5 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 008 - Capital.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 008 - Capital.png"
+    }
+  },
+  {
+    "id": "asteroid",
+    "number": "009",
+    "name": "Asteroid",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 14,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "titanium": 2
+        }
+      },
+      {
+        "op": "global",
+        "param": "temperature",
+        "steps": 1
+      },
+      {
+        "op": "targetOpponentStock",
+        "resource": "plants",
+        "maxAmount": 3
+      }
+    ],
+    "description": "Raise temperature 1 step and gain 2 titanium. Remove up to 3 plants from any player.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 009 - Asteroid.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 009 - Asteroid.png"
+    }
+  },
+  {
+    "id": "comet",
+    "number": "010",
+    "name": "Comet",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 21,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "global",
+        "param": "temperature",
+        "steps": 1
+      },
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      },
+      {
+        "op": "targetOpponentStock",
+        "resource": "plants",
+        "maxAmount": 3
+      }
+    ],
+    "description": "Raise temperature 1 step and place an ocean tile. Remove up to 3 plants from any player.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 010 - Comet.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 010 - Comet.png"
+    }
+  },
+  {
+    "id": "big_asteroid",
+    "number": "011",
+    "name": "Big Asteroid",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 27,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "titanium": 4
+        }
+      },
+      {
+        "op": "global",
+        "param": "temperature",
+        "steps": 2
+      },
+      {
+        "op": "targetOpponentStock",
+        "resource": "plants",
+        "maxAmount": 4
+      }
+    ],
+    "description": "Raise temperature 2 steps and gain 4 titanium. Remove up to 4 plants from any player.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 011 - Big Asteroid.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 011 - Big Asteroid.png"
+    }
+  },
+  {
+    "id": "water_import_from_europa",
+    "number": "012",
+    "name": "Water Import From Europa",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 25,
+    "tags": [
+      "jovian",
+      "space"
+    ],
+    "action": {
+      "cost": {
+        "stock": {
+          "megacredits": 12
+        },
+        "canUseTitanium": true
+      },
+      "effects": [
+        {
+          "op": "placeTile",
+          "tile": "ocean",
+          "rule": "ocean"
+        }
+      ]
+    },
+    "vp": {
+      "kind": "perTag",
+      "tag": "jovian"
+    },
+    "description": "Action: Pay 12 M€ to place an ocean tile. Titanium may be used as in space cards. 1 VP for each Jovian tag you have.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 012 - Water Import from Europa.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 012 - Water Import from Europa.png"
+    }
+  },
+  {
+    "id": "equatorial_magnetizer",
+    "number": "015",
+    "name": "Equatorial Magnetizer",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 11,
+    "tags": [
+      "building"
+    ],
+    "action": {
+      "effects": [
+        {
+          "op": "production",
+          "delta": {
+            "energy": -1
+          }
+        },
+        {
+          "op": "tr",
+          "steps": 1
+        }
+      ]
+    },
+    "description": "Action: Decrease your energy production 1 step to increase your terraform rating 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 015 - Equatorial Magnetizer.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 015 - Equatorial Magnetizer.png"
+    }
+  },
+  {
+    "id": "domed_crater",
+    "number": "016",
+    "name": "Domed Crater",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 24,
+    "tags": [
+      "city",
+      "building"
+    ],
+    "requirements": {
+      "oxygenMax": 7
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 3,
+          "energy": -1
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 3
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "city",
+        "rule": "standard_city"
+      }
+    ],
+    "vp": 1,
+    "description": "Oxygen must be 7% or less. Gain 3 plants. Place a city tile. Decrease your energy production 1 step and increase your M€ production 3 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 016 - Domed Crater.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 016 - Domed Crater.png"
+    }
+  },
+  {
+    "id": "noctis_city",
+    "number": "017",
+    "name": "Noctis City",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 18,
+    "tags": [
+      "city",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 3,
+          "energy": -1
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "city",
+        "rule": "noctis"
+      }
+    ],
+    "description": "Decrease your energy production 1 step and increase your M€ production 3 steps. Place a city tile ON THE RESERVED AREA, disregarding normal placement restrictions.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 017 - Noctis City.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 017 - Noctis City.png"
+    }
+  },
+  {
+    "id": "methane_from_titan",
+    "number": "018",
+    "name": "Methane From Titan",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 28,
+    "tags": [
+      "jovian",
+      "space"
+    ],
+    "requirements": {
+      "oxygenMin": 2
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 2,
+          "heat": 2
+        }
+      }
+    ],
+    "vp": 2,
+    "description": "Requires 2% oxygen. Increase your heat production 2 steps and your plant production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 018 - Methane from Titan.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 018 - Methane from Titan.png"
+    }
+  },
+  {
+    "id": "imported_hydrogen",
+    "number": "019",
+    "name": "Imported Hydrogen",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 16,
+    "tags": [
+      "earth",
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      },
+      {
+        "op": "chooseOne",
+        "title": "Imported Hydrogen",
+        "options": [
+          {
+            "label": "Gain 3 plants",
+            "effects": [
+              {
+                "op": "stock",
+                "delta": {
+                  "plants": 3
+                }
+              }
+            ]
+          },
+          {
+            "label": "Add 3 microbes to a card",
+            "effects": [
+              {
+                "op": "addCardResource",
+                "target": "chooseOwnCard",
+                "resourceType": "microbe",
+                "amount": 3
+              }
+            ]
+          },
+          {
+            "label": "Add 2 animals to a card",
+            "effects": [
+              {
+                "op": "addCardResource",
+                "target": "chooseOwnCard",
+                "resourceType": "animal",
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "description": "Gain 3 plants, or add 3 microbes or 2 animals to ANOTHER card. Place an ocean tile.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 019 - Imported Hydrogen.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 019 - Imported Hydrogen.png"
+    }
+  },
+  {
+    "id": "research_outpost",
+    "number": "020",
+    "name": "Research Outpost",
+    "set": "base",
+    "type": "active",
+    "bucket": 4,
+    "cost": 18,
+    "tags": [
+      "science",
+      "city",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "city",
+        "rule": "isolated"
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "cardDiscount",
+        "amount": 1
+      }
+    ],
+    "description": "Place a city tile NEXT TO NO OTHER TILE.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 020 - Research Outpost.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 020 - Research Outpost.png"
+    }
+  },
+  {
+    "id": "phobos_space_haven",
+    "number": "021",
+    "name": "Phobos Space Haven",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 25,
+    "tags": [
+      "space",
+      "city"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "titanium": 1
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "city",
+        "rule": "phobos"
+      }
+    ],
+    "vp": 3,
+    "description": "Increase your titanium production 1 step and place a city tile ON THE RESERVED AREA.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 021 - Phobos Space Haven.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 021 - Phobos Space Haven.png"
+    }
+  },
+  {
+    "id": "black_polar_dust",
+    "number": "022",
+    "name": "Black Polar Dust",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 15,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": -2,
+          "heat": 3
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      }
+    ],
+    "description": "Place an ocean tile. Decrease your M€ production 2 steps and increase your heat production 3 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 022 - Black Polar Dust.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 022 - Black Polar Dust.png"
+    }
+  },
+  {
+    "id": "arctic_algae",
+    "number": "023",
+    "name": "Arctic Algae",
+    "set": "base",
+    "type": "active",
+    "bucket": 5,
+    "cost": 12,
+    "tags": [
+      "plant"
+    ],
+    "requirements": {
+      "tempMax": -12
+    },
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 1
+        }
+      }
+    ],
+    "observers": [
+      {
+        "on": "tilePlaced",
+        "actor": "any",
+        "where": {
+          "tile": "ocean"
+        },
+        "effects": [
+          {
+            "op": "stock",
+            "delta": {
+              "plants": 2
+            }
+          }
+        ]
+      }
+    ],
+    "description": "It must be -12°C or colder to play. Gain 1 plant. Effect: When anyone places an ocean tile, gain 2 plants.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 023 - Arctic Algae.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 023 - Arctic Algae.png"
+    }
+  },
+  {
+    "id": "predators",
+    "number": "024",
+    "name": "Predators",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 14,
+    "tags": [
+      "animal"
+    ],
+    "resourceType": "animal",
+    "requirements": {
+      "oxygenMin": 11
+    },
+    "action": {
+      "effects": [
+        {
+          "op": "removeCardResource",
+          "target": "anyCard",
+          "resourceType": "animal",
+          "amount": 1
+        },
+        {
+          "op": "addCardResource",
+          "target": "self",
+          "amount": 1
+        }
+      ]
+    },
+    "vp": {
+      "kind": "perResourceOnSelf",
+      "multiplier": 1
+    },
+    "description": "Requires 11% oxygen.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 024 - Predators.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 024 - Predators.png"
+    }
+  },
+  {
+    "id": "eos_chasma_national_park",
+    "number": "026",
+    "name": "Eos Chasma National Park",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 16,
+    "tags": [
+      "plant",
+      "building"
+    ],
+    "requirements": {
+      "tempMin": -12
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 2
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 3
+        }
+      },
+      {
+        "op": "addCardResource",
+        "target": "chooseOwnCard",
+        "resourceType": "animal",
+        "amount": 1
+      }
+    ],
+    "vp": 1,
+    "description": "Requires -12 C or warmer. Add 1 animal TO ANY ANIMAL CARD. Gain 3 plants. Increase your M€ production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 026 - Eos Chasma National Park.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 026 - Eos Chasma National Park.png"
+    }
+  },
+  {
+    "id": "cupola_city",
+    "number": "029",
+    "name": "Cupola City",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 16,
+    "tags": [
+      "city",
+      "building"
+    ],
+    "requirements": {
+      "oxygenMax": 9
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 3,
+          "energy": -1
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "city",
+        "rule": "standard_city"
+      }
+    ],
+    "description": "Oxygen must be 9% or less. Place a city tile. Decrease your energy production 1 step and increase your M€ production 3 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 029 - Cupola City.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 029 - Cupola City.png"
+    }
+  },
+  {
+    "id": "lunar_beam",
+    "number": "030",
+    "name": "Lunar Beam",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 13,
+    "tags": [
+      "earth",
+      "power"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": -2,
+          "energy": 2,
+          "heat": 2
+        }
+      }
+    ],
+    "description": "Decrease your M€ production 2 steps and increase your heat production and energy production 2 steps each.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 030 - Lunar Beam.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 030 - Lunar Beam.png"
+    }
+  },
+  {
+    "id": "optimal_aerobraking",
+    "number": "031",
+    "name": "Optimal Aerobraking",
+    "set": "base",
+    "type": "active",
+    "bucket": 5,
+    "cost": 7,
+    "tags": [
+      "space"
+    ],
+    "observers": [
+      {
+        "on": "cardPlayed",
+        "actor": "self",
+        "where": {
+          "cardType": "event"
+        },
+        "forEachMatchingTag": [
+          "space"
+        ],
+        "effects": [
+          {
+            "op": "stock",
+            "delta": {
+              "megacredits": 3,
+              "heat": 3
+            }
+          }
+        ]
+      }
+    ],
+    "description": "Effect: When you play a space event, you gain 3 M€ and 3 heat.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 031 - Optimal Aerobraking.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 031 - Optimal Aerobraking.png"
+    }
+  },
+  {
+    "id": "underground_city",
+    "number": "032",
+    "name": "Underground City",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 18,
+    "tags": [
+      "city",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "steel": 2,
+          "energy": -2
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "city",
+        "rule": "standard_city"
+      }
+    ],
+    "description": "Place a city tile. Decrease your energy production 2 steps and increase your steel production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 032 - Underground City.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 032 - Underground City.png"
+    }
+  },
+  {
+    "id": "regolith_eaters",
+    "number": "033",
+    "name": "Regolith Eaters",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 13,
+    "tags": [
+      "science",
+      "microbe"
+    ],
+    "resourceType": "microbe",
+    "action": {
+      "effects": [
+        {
+          "op": "chooseOne",
+          "options": [
+            {
+              "label": "Remove 2 microbes to raise oxygen level 1 step",
+              "cost": {
+                "removeResourceOnSelf": 2
+              },
+              "effects": [
+                {
+                  "op": "global",
+                  "param": "oxygen",
+                  "steps": 1
+                }
+              ]
+            },
+            {
+              "label": "Add 1 microbe to this card",
+              "effects": [
+                {
+                  "op": "addCardResource",
+                  "target": "self",
+                  "amount": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "description": "Action: Add 1 microbe to this card, or remove 2 microbes from this card to raise oxygen 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 033 - Regolith Eaters.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 033 - Regolith Eaters.png"
+    }
+  },
+  {
+    "id": "ghg_producing_bacteria",
+    "number": "034",
+    "name": "GHG Producing Bacteria",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 8,
+    "tags": [
+      "science",
+      "microbe"
+    ],
+    "resourceType": "microbe",
+    "requirements": {
+      "oxygenMin": 4
+    },
+    "action": {
+      "effects": [
+        {
+          "op": "chooseOne",
+          "options": [
+            {
+              "label": "Remove 2 microbes to raise temperature 1 step",
+              "cost": {
+                "removeResourceOnSelf": 2
+              },
+              "effects": [
+                {
+                  "op": "global",
+                  "param": "temperature",
+                  "steps": 1
+                }
+              ]
+            },
+            {
+              "label": "Add 1 microbe to this card",
+              "effects": [
+                {
+                  "op": "addCardResource",
+                  "target": "self",
+                  "amount": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "description": "Requires 4% oxygen.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 034 - GHG Producing Bacteria.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 034 - GHG Producing Bacteria.png"
+    }
+  },
+  {
+    "id": "ants",
+    "number": "035",
+    "name": "Ants",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 9,
+    "tags": [
+      "microbe"
+    ],
+    "resourceType": "microbe",
+    "requirements": {
+      "oxygenMin": 4
+    },
+    "action": {
+      "effects": [
+        {
+          "op": "removeCardResource",
+          "target": "anyCard",
+          "resourceType": "microbe",
+          "amount": 1
+        },
+        {
+          "op": "addCardResource",
+          "target": "self",
+          "amount": 1
+        }
+      ]
+    },
+    "vp": {
+      "kind": "perResourceOnSelf",
+      "multiplier": 1,
+      "divisor": 2
+    },
+    "description": "Requires 4% oxygen.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 035 - Ants.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 035 - Ants.png"
+    }
+  },
+  {
+    "id": "release_of_inert_gases",
+    "number": "036",
+    "name": "Release of Inert Gases",
+    "set": "base",
+    "type": "event",
+    "bucket": 1,
+    "cost": 14,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "tr",
+        "steps": 2
+      }
+    ],
+    "description": "Raise your terraforming rating 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 036 - Release of Inert Gases.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 036 - Release of Inert Gases.png"
+    }
+  },
+  {
+    "id": "nitrogen_rich_asteroid",
+    "number": "037",
+    "name": "Nitrogen-Rich Asteroid",
+    "set": "base",
+    "type": "event",
+    "bucket": 1,
+    "cost": 31,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "tr",
+        "steps": 2
+      },
+      {
+        "op": "global",
+        "param": "temperature",
+        "steps": 1
+      },
+      {
+        "op": "if",
+        "test": {
+          "minTags": {
+            "plant": 3
+          }
+        },
+        "then": [
+          {
+            "op": "production",
+            "delta": {
+              "plants": 4
+            }
+          }
+        ],
+        "else": [
+          {
+            "op": "production",
+            "delta": {
+              "plants": 1
+            }
+          }
+        ]
+      }
+    ],
+    "description": "Raise your terraforming rating 2 steps and temperature 1 step. Increase your plant production 1 step, or 4 steps if you have 3 plant tags.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 037 - Nitrogen-Rich Asteroid.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 037 - Nitrogen-Rich Asteroid.png"
+    }
+  },
+  {
+    "id": "rover_construction",
+    "number": "038",
+    "name": "Rover Construction",
+    "set": "base",
+    "type": "active",
+    "bucket": 5,
+    "cost": 8,
+    "tags": [
+      "building"
+    ],
+    "observers": [
+      {
+        "on": "tilePlaced",
+        "actor": "any",
+        "where": {
+          "tile": "city"
+        },
+        "effects": [
+          {
+            "op": "stock",
+            "delta": {
+              "megacredits": 2
+            }
+          }
+        ]
+      }
+    ],
+    "vp": 1,
+    "description": "Effect: When any city tile is placed, gain 2 M€. 1 VP.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 038 - Rover Construction.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 038 - Rover Construction.png"
+    }
+  },
+  {
+    "id": "deimos_down",
+    "number": "039",
+    "name": "Deimos Down",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 31,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "steel": 4
+        }
+      },
+      {
+        "op": "global",
+        "param": "temperature",
+        "steps": 3
+      },
+      {
+        "op": "targetOpponentStock",
+        "resource": "plants",
+        "maxAmount": 8
+      }
+    ],
+    "description": "Raise temperature 3 steps and gain 4 steel. Remove up to 8 plants from any player.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 039 - Deimos Down.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 039 - Deimos Down.png"
+    }
+  },
+  {
+    "id": "asteroid_mining",
+    "number": "040",
+    "name": "Asteroid Mining",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 30,
+    "tags": [
+      "jovian",
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "titanium": 2
+        }
+      }
+    ],
+    "vp": 2,
+    "description": "Increase your titanium production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 040 - Asteroid Mining.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 040 - Asteroid Mining.png"
+    }
+  },
+  {
+    "id": "food_factory",
+    "number": "041",
+    "name": "Food Factory",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 12,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 4,
+          "plants": -1
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Decrease your plant production 1 step and increase your M€ production 4 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 041 - Food Factory.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 041 - Food Factory.png"
+    }
+  },
+  {
+    "id": "archaebacteria",
+    "number": "042",
+    "name": "ArchaeBacteria",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 6,
+    "tags": [
+      "microbe"
+    ],
+    "requirements": {
+      "tempMax": -18
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 1
+        }
+      }
+    ],
+    "description": "It must be -18 C or colder. Increase your plant production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 042 - Archaebacteria.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 042 - Archaebacteria.png"
+    }
+  },
+  {
+    "id": "carbonate_processing",
+    "number": "043",
+    "name": "Carbonate Processing",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 6,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": -1,
+          "heat": 3
+        }
+      }
+    ],
+    "description": "Decrease your energy production 1 step and increase your heat production 3 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 043 - Carbonate Processing.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 043 - Carbonate Processing.png"
+    }
+  },
+  {
+    "id": "natural_preserve",
+    "number": "044",
+    "name": "Natural Preserve",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 9,
+    "tags": [
+      "science",
+      "building"
+    ],
+    "requirements": {
+      "oxygenMax": 4
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 1
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "natural_preserve",
+        "rule": "isolated"
+      }
+    ],
+    "vp": 1,
+    "description": "Oxygen must be 4% or less. Place this tile NEXT TO NO OTHER TILE. Increase your M€ production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 044 - Natural Preserve.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 044 - Natural Preserve.png"
+    }
+  },
+  {
+    "id": "nuclear_power",
+    "number": "045",
+    "name": "Nuclear Power",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 10,
+    "tags": [
+      "power",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": -2,
+          "energy": 3
+        }
+      }
+    ],
+    "description": "Decrease your M€ production 2 steps and increase your energy production 3 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 045 - Nuclear Power.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 045 - Nuclear Power.png"
+    }
+  },
+  {
+    "id": "algae",
+    "number": "047",
+    "name": "Algae",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 10,
+    "tags": [
+      "plant"
+    ],
+    "requirements": {
+      "oceansMin": 5
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 2
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 1
+        }
+      }
+    ],
+    "description": "Requires 5 ocean tiles. Gain 1 plant and increase your plant production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 047 - Algae.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 047 - Algae.png"
+    }
+  },
+  {
+    "id": "adapted_lichen",
+    "number": "048",
+    "name": "Adapted Lichen",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 9,
+    "tags": [
+      "plant"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 1
+        }
+      }
+    ],
+    "description": "Increase your plant production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 048 - Adapted Lichen.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 048 - Adapted Lichen.png"
+    }
+  },
+  {
+    "id": "fish",
+    "number": "052",
+    "name": "Fish",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 9,
+    "tags": [
+      "animal"
+    ],
+    "resourceType": "animal",
+    "requirements": {
+      "tempMin": 2
+    },
+    "onPlay": [
+      {
+        "op": "targetOpponentProduction",
+        "resource": "plants",
+        "amount": 1,
+        "mandatory": true
+      }
+    ],
+    "action": {
+      "effects": [
+        {
+          "op": "addCardResource",
+          "target": "self",
+          "amount": 1
+        }
+      ]
+    },
+    "vp": {
+      "kind": "perResourceOnSelf",
+      "multiplier": 1
+    },
+    "description": "Requires +2 C° or warmer. Decrease any plant production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 052 - Fish.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 052 - Fish.png"
+    }
+  },
+  {
+    "id": "lake_marineris",
+    "number": "053",
+    "name": "Lake Marineris",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 18,
+    "tags": [],
+    "requirements": {
+      "tempMin": 0
+    },
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      },
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      }
+    ],
+    "vp": 2,
+    "description": "Requires 0° C or warmer. Place 2 ocean tiles.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 053 - Lake Marineris.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 053 - Lake Marineris.png"
+    }
+  },
+  {
+    "id": "small_animals",
+    "number": "054",
+    "name": "Small Animals",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 6,
+    "tags": [
+      "animal"
+    ],
+    "resourceType": "animal",
+    "requirements": {
+      "oxygenMin": 6
+    },
+    "onPlay": [
+      {
+        "op": "targetOpponentProduction",
+        "resource": "plants",
+        "amount": 1,
+        "mandatory": true
+      }
+    ],
+    "action": {
+      "effects": [
+        {
+          "op": "addCardResource",
+          "target": "self",
+          "amount": 1
+        }
+      ]
+    },
+    "vp": {
+      "kind": "perResourceOnSelf",
+      "multiplier": 1,
+      "divisor": 2
+    },
+    "description": "Requires 6% oxygen. Decrease any plant production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 054 - Small Animals.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 054 - Small Animals.png"
+    }
+  },
+  {
+    "id": "kelp_farming",
+    "number": "055",
+    "name": "Kelp Farming",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 17,
+    "tags": [
+      "plant"
+    ],
+    "requirements": {
+      "oceansMin": 6
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 2,
+          "plants": 3
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 2
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Requires 6 ocean tiles. Increase your M€ production 2 steps and your plant production 3 steps. Gain 2 plants.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 055 - Kelp Farming.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 055 - Kelp Farming.png"
+    }
+  },
+  {
+    "id": "beam_from_a_thorium_asteroid",
+    "number": "058",
+    "name": "Beam From A Thorium Asteroid",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 32,
+    "tags": [
+      "jovian",
+      "space",
+      "power"
+    ],
+    "requirements": {
+      "tags": {
+        "jovian": 1
+      }
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 3,
+          "heat": 3
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Requires a Jovian tag. Increase your heat production and energy production 3 steps each.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 058 - Beam from a Thorium Asteroid.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 058 - Beam from a Thorium Asteroid.png"
+    }
+  },
+  {
+    "id": "mangrove",
+    "number": "059",
+    "name": "Mangrove",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 12,
+    "tags": [
+      "plant"
+    ],
+    "requirements": {
+      "tempMin": 4
+    },
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "greenery",
+        "rule": "land_on_ocean",
+        "raiseOxygenIfGreenery": true
+      }
+    ],
+    "vp": 1,
+    "description": "Requires +4 C or warmer. Place a greenery tile ON AN AREA RESERVED FOR OCEAN and raise oxygen 1 step. Disregard normal placement restrictions for this.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 059 - Mangrove.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 059 - Mangrove.png"
+    }
+  },
+  {
+    "id": "trees",
+    "number": "060",
+    "name": "Trees",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 13,
+    "tags": [
+      "plant"
+    ],
+    "requirements": {
+      "tempMin": -4
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 3
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 1
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Requires -4 C or warmer. Increase your plant production 3 steps. Gain 1 plant.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 060 - Trees.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 060 - Trees.png"
+    }
+  },
+  {
+    "id": "mining_expedition",
+    "number": "063",
+    "name": "Mining Expedition",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 12,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "steel": 2
+        }
+      },
+      {
+        "op": "global",
+        "param": "oxygen",
+        "steps": 1
+      },
+      {
+        "op": "targetOpponentStock",
+        "resource": "plants",
+        "maxAmount": 2
+      }
+    ],
+    "description": "Raise oxygen 1 step. Remove 2 plants from any player. Gain 2 steel.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 063 - Mining Expedition.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 063 - Mining Expedition.png"
+    }
+  },
+  {
+    "id": "mining_rights",
+    "number": "067",
+    "name": "Mining Rights",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 9,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "mining_rights",
+        "rule": "mining_rights",
+        "grantHexBonusProduction": true
+      }
+    ],
+    "description": "Place this tile on an area with a steel or titanium placement bonus. Increase that production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 067 - Mining Rights.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 067 - Mining Rights.png"
+    }
+  },
+  {
+    "id": "birds",
+    "number": "072",
+    "name": "Birds",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 10,
+    "tags": [
+      "animal"
+    ],
+    "resourceType": "animal",
+    "requirements": {
+      "oxygenMin": 13
+    },
+    "onPlay": [
+      {
+        "op": "targetOpponentProduction",
+        "resource": "plants",
+        "amount": 2,
+        "mandatory": true
+      }
+    ],
+    "action": {
+      "effects": [
+        {
+          "op": "addCardResource",
+          "target": "self",
+          "amount": 1
+        }
+      ]
+    },
+    "vp": {
+      "kind": "perResourceOnSelf",
+      "multiplier": 1
+    },
+    "description": "Requires 13% oxygen. Decrease any plant production 2 steps. Action: Add an animal to this card. 1 VP per animal here.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 072 - Birds.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 072 - Birds.png"
+    }
+  },
+  {
+    "id": "towing_a_comet",
+    "number": "075",
+    "name": "Towing A Comet",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 23,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 2
+        }
+      },
+      {
+        "op": "global",
+        "param": "oxygen",
+        "steps": 1
+      },
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      }
+    ],
+    "description": "Gain 2 plants. Raise oxygen level 1 step and place an ocean tile.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 075 - Towing a Comet.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 075 - Towing a Comet.png"
+    }
+  },
+  {
+    "id": "space_mirrors",
+    "number": "076",
+    "name": "Space Mirrors",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 3,
+    "tags": [
+      "power",
+      "space"
+    ],
+    "action": {
+      "cost": {
+        "stock": {
+          "megacredits": 7
+        }
+      },
+      "effects": [
+        {
+          "op": "production",
+          "delta": {
+            "energy": 1
+          }
+        }
+      ]
+    },
+    "description": "Action: Spend 7 M€ to increase your energy production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 076 - Space Mirrors.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 076 - Space Mirrors.png"
+    }
+  },
+  {
+    "id": "solar_wind_power",
+    "number": "077",
+    "name": "Solar Wind Power",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 11,
+    "tags": [
+      "science",
+      "space",
+      "power"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 1
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "titanium": 2
+        }
+      }
+    ],
+    "description": "Increase your energy production 1 step and gain 2 titanium.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 077 - Solar Wind Power.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 077 - Solar Wind Power.png"
+    }
+  },
+  {
+    "id": "ice_asteroid",
+    "number": "078",
+    "name": "Ice Asteroid",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 23,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      },
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      }
+    ],
+    "description": "Place 2 ocean tiles.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 078 - Ice Asteroid.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 078 - Ice Asteroid.png"
+    }
+  },
+  {
+    "id": "giant_ice_asteroid",
+    "number": "080",
+    "name": "Giant Ice Asteroid",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 36,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "global",
+        "param": "temperature",
+        "steps": 2
+      },
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      },
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      },
+      {
+        "op": "targetOpponentStock",
+        "resource": "plants",
+        "maxAmount": 6
+      }
+    ],
+    "description": "Raise temperature 2 steps and place 2 ocean tiles. Remove up to 6 plants from any player.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 080 - Giant Ice Asteroid.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 080 - Giant Ice Asteroid.png"
+    }
+  },
+  {
+    "id": "ganymede_colony",
+    "number": "081",
+    "name": "Ganymede Colony",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 20,
+    "tags": [
+      "jovian",
+      "space",
+      "city"
+    ],
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "city",
+        "rule": "ganymede"
+      }
+    ],
+    "vp": {
+      "kind": "perTag",
+      "tag": "jovian"
+    },
+    "description": "Place a city tile ON THE RESERVED AREA.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 081 - Ganymede Colony.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 081 - Ganymede Colony.png"
+    }
+  },
+  {
+    "id": "giant_space_mirror",
+    "number": "083",
+    "name": "Giant Space Mirror",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 17,
+    "tags": [
+      "power",
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 3
+        }
+      }
+    ],
+    "description": "Increase your energy production 3 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 083 - Giant Space Mirror.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 083 - Giant Space Mirror.png"
+    }
+  },
+  {
+    "id": "grass",
+    "number": "087",
+    "name": "Grass",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 11,
+    "tags": [
+      "plant"
+    ],
+    "requirements": {
+      "tempMin": -16
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 1
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 3
+        }
+      }
+    ],
+    "description": "Requires -16° C or warmer. Increase your plant production 1 step. Gain 3 plants.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 087 - Grass.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 087 - Grass.png"
+    }
+  },
+  {
+    "id": "peroxide_power",
+    "number": "089",
+    "name": "Peroxide Power",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 7,
+    "tags": [
+      "power",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": -1,
+          "energy": 2
+        }
+      }
+    ],
+    "description": "Decrease your M€ production 1 step and increase your energy production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 089 - Peroxide Power.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 089 - Peroxide Power.png"
+    }
+  },
+  {
+    "id": "bushes",
+    "number": "093",
+    "name": "Bushes",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 10,
+    "tags": [
+      "plant"
+    ],
+    "requirements": {
+      "tempMin": -10
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 2
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 2
+        }
+      }
+    ],
+    "description": "Requires -10 C or warmer. Increase your plant production 2 steps. Gain 2 plants.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 093 - Bushes.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 093 - Bushes.png"
+    }
+  },
+  {
+    "id": "greenhouses",
+    "number": "096",
+    "name": "Greenhouses",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 6,
+    "tags": [
+      "plant",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "scaledStock",
+        "resource": "plants",
+        "per": {
+          "tile": "city",
+          "owner": "any"
+        }
+      }
+    ],
+    "description": "Gain 1 plant for each city tile in play.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 096 - Greenhouses.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 096 - Greenhouses.png"
+    }
+  },
+  {
+    "id": "nuclear_zone",
+    "number": "097",
+    "name": "Nuclear Zone",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 10,
+    "tags": [
+      "earth"
+    ],
+    "onPlay": [
+      {
+        "op": "global",
+        "param": "temperature",
+        "steps": 2
+      },
+      {
+        "op": "placeTile",
+        "tile": "nuclear_zone",
+        "rule": "special_land"
+      }
+    ],
+    "vp": -2,
+    "description": "Place this tile and raise temperature 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 097 - Nuclear Zone.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 097 - Nuclear Zone.png"
+    }
+  },
+  {
+    "id": "fueled_generators",
+    "number": "100",
+    "name": "Fueled Generators",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 1,
+    "tags": [
+      "power",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": -1,
+          "energy": 1
+        }
+      }
+    ],
+    "description": "Decrease your M€ production 1 step and increase your energy production 1 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 100 - Fueled Generators.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 100 - Fueled Generators.png"
+    }
+  },
+  {
+    "id": "ironworks",
+    "number": "101",
+    "name": "Ironworks",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 11,
+    "tags": [
+      "building"
+    ],
+    "action": {
+      "cost": {
+        "stock": {
+          "energy": 4
+        }
+      },
+      "effects": [
+        {
+          "op": "stock",
+          "delta": {
+            "steel": 1
+          }
+        },
+        {
+          "op": "global",
+          "param": "oxygen",
+          "steps": 1
+        }
+      ]
+    },
+    "description": "Action: Spend 4 energy to gain 1 steel and raise oxygen 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 101 - Ironworks.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 101 - Ironworks.png"
+    }
+  },
+  {
+    "id": "power_grid",
+    "number": "102",
+    "name": "Power Grid",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 18,
+    "tags": [
+      "power"
+    ],
+    "onPlay": [
+      {
+        "op": "scaledProduction",
+        "resource": "energy",
+        "per": {
+          "tag": "power",
+          "owner": "self"
+        }
+      }
+    ],
+    "description": "Increase your energy production step for each power tag you have, including this.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 102 - Power Grid.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 102 - Power Grid.png"
+    }
+  },
+  {
+    "id": "steelworks",
+    "number": "103",
+    "name": "Steelworks",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 15,
+    "tags": [
+      "building"
+    ],
+    "action": {
+      "cost": {
+        "stock": {
+          "energy": 4
+        }
+      },
+      "effects": [
+        {
+          "op": "stock",
+          "delta": {
+            "steel": 2
+          }
+        },
+        {
+          "op": "global",
+          "param": "oxygen",
+          "steps": 1
+        }
+      ]
+    },
+    "description": "Action: Spend 4 energy to gain 2 steel and raise oxygen 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 103 - Steelworks.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 103 - Steelworks.png"
+    }
+  },
+  {
+    "id": "ore_processor",
+    "number": "104",
+    "name": "Ore Processor",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 13,
+    "tags": [
+      "building"
+    ],
+    "action": {
+      "cost": {
+        "stock": {
+          "energy": 4
+        }
+      },
+      "effects": [
+        {
+          "op": "stock",
+          "delta": {
+            "titanium": 1
+          }
+        },
+        {
+          "op": "global",
+          "param": "oxygen",
+          "steps": 1
+        }
+      ]
+    },
+    "description": "Action: Spend 4 energy to gain 1 titanium and raise oxygen 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 104 - Ore Processor.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 104 - Ore Processor.png"
+    }
+  },
+  {
+    "id": "open_city",
+    "number": "108",
+    "name": "Open City",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 23,
+    "tags": [
+      "city",
+      "building"
+    ],
+    "requirements": {
+      "oxygenMin": 12
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 4,
+          "energy": -1
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 2
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "city",
+        "rule": "standard_city"
+      }
+    ],
+    "vp": 1,
+    "description": "Requires 12% oxygen. Gain 2 plants. Place a city tile. Decrease your energy production 1 step and increase your M€ production 4 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 108 - Open City.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 108 - Open City.png"
+    }
+  },
+  {
+    "id": "solar_power",
+    "number": "113",
+    "name": "Solar Power",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 11,
+    "tags": [
+      "power",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 1
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Increase your energy production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 113 - Solar Power.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 113 - Solar Power.png"
+    }
+  },
+  {
+    "id": "breathing_filters",
+    "number": "114",
+    "name": "Breathing Filters",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 11,
+    "tags": [
+      "science"
+    ],
+    "requirements": {
+      "oxygenMin": 7
+    },
+    "vp": 2,
+    "description": "Requires 7% oxygen.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 114 - Breathing Filters.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 114 - Breathing Filters.png"
+    }
+  },
+  {
+    "id": "artificial_photosynthesis",
+    "number": "115",
+    "name": "Artificial Photosynthesis",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 12,
+    "tags": [
+      "science"
+    ],
+    "onPlay": [
+      {
+        "op": "chooseOne",
+        "options": [
+          {
+            "label": "Increase your energy production 2 steps",
+            "effects": [
+              {
+                "op": "production",
+                "delta": {
+                  "energy": 2
+                }
+              }
+            ]
+          },
+          {
+            "label": "Increase your plant production 1 step",
+            "effects": [
+              {
+                "op": "production",
+                "delta": {
+                  "plants": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "description": "Increase your plant production 1 step or your energy production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 115 - Artificial Photosynthesis.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 115 - Artificial Photosynthesis.png"
+    }
+  },
+  {
+    "id": "artificial_lake",
+    "number": "116",
+    "name": "Artificial Lake",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 15,
+    "tags": [
+      "building"
+    ],
+    "requirements": {
+      "tempMin": -6
+    },
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "land_any"
+      }
+    ],
+    "vp": 1,
+    "description": "Requires -6 C or warmer. Place 1 ocean tile ON AN AREA NOT RESERVED FOR OCEAN.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 116 - Artificial Lake.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 116 - Artificial Lake.png"
+    }
+  },
+  {
+    "id": "geothermal_power",
+    "number": "117",
+    "name": "Geothermal Power",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 11,
+    "tags": [
+      "power",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 2
+        }
+      }
+    ],
+    "description": "Increase your energy production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 117 - Geothermal Power.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 117 - Geothermal Power.png"
+    }
+  },
+  {
+    "id": "farming",
+    "number": "118",
+    "name": "Farming",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 16,
+    "tags": [
+      "plant"
+    ],
+    "requirements": {
+      "tempMin": 4
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 2,
+          "plants": 2
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 2
+        }
+      }
+    ],
+    "vp": 2,
+    "description": "Requires +4° C or warmer. Increase your M€ production 2 steps and your plant production 2 steps. Gain 2 plants.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 118 - Farming.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 118 - Farming.png"
+    }
+  },
+  {
+    "id": "dust_seals",
+    "number": "119",
+    "name": "Dust Seals",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 2,
+    "tags": [],
+    "requirements": {
+      "oceansMax": 3
+    },
+    "vp": 1,
+    "description": "Requires 3 or less ocean tiles.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 119 - Dust Seals.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 119 - Dust Seals.png"
+    }
+  },
+  {
+    "id": "urbanized_area",
+    "number": "120",
+    "name": "Urbanized Area",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 10,
+    "tags": [
+      "city",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 2,
+          "energy": -1
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "city",
+        "rule": "between_two_cities"
+      }
+    ],
+    "description": "Decrease your energy production 1 step and increase your M€ production 2 steps. Place a city tile ADJACENT TO AT LEAST 2 OTHER CITY TILES.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 120 - Urbanized Area.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 120 - Urbanized Area.png"
+    }
+  },
+  {
+    "id": "moss",
+    "number": "122",
+    "name": "Moss",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 4,
+    "tags": [
+      "plant"
+    ],
+    "requirements": {
+      "oceansMin": 3,
+      "minStock": {
+        "plants": 1
+      }
+    },
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "plants": -1
+        }
+      },
+      {
+        "op": "production",
+        "delta": {
+          "plants": 1
+        }
+      }
+    ],
+    "description": "Requires 3 ocean tiles and that you lose 1 plant. Increase your plant production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 122 - Moss.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 122 - Moss.png"
+    }
+  },
+  {
+    "id": "ghg_factories",
+    "number": "126",
+    "name": "GHG Factories",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 11,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": -1,
+          "heat": 4
+        }
+      }
+    ],
+    "description": "Decrease your energy production 1 step and increase your heat production 4 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 126 - GHG Factories.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 126 - GHG Factories.png"
+    }
+  },
+  {
+    "id": "subterranean_reservoir",
+    "number": "127",
+    "name": "Subterranean Reservoir",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 11,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      }
+    ],
+    "description": "Place 1 ocean tile.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 127 - Subterranean Reservoir.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 127 - Subterranean Reservoir.png"
+    }
+  },
+  {
+    "id": "ecological_zone",
+    "number": "128",
+    "name": "Ecological Zone",
+    "set": "base",
+    "type": "active",
+    "bucket": 5,
+    "cost": 12,
+    "tags": [
+      "animal",
+      "plant"
+    ],
+    "resourceType": "animal",
+    "requirements": {
+      "greeneriesMin": 1
+    },
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "ecological_zone",
+        "rule": "adjacent_to_greenery"
+      }
+    ],
+    "observers": [
+      {
+        "on": "tagAdded",
+        "actor": "self",
+        "forEachMatchingTag": [
+          "animal",
+          "plant"
+        ],
+        "effects": [
+          {
+            "op": "addCardResource",
+            "target": "self",
+            "resourceType": "animal",
+            "amount": 1
+          }
+        ]
+      }
+    ],
+    "vp": {
+      "kind": "perResourceOnSelf",
+      "multiplier": 1,
+      "divisor": 2
+    },
+    "description": "Requires that you have a greenery tile. Place this tile adjacent to any greenery. Effect: When you play an animal or plant tag, including these, add an animal to this card. 1 VP per 2 animals here.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 128 - Ecological Zone.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 128 - Ecological Zone.png"
+    }
+  },
+  {
+    "id": "zeppelins",
+    "number": "129",
+    "name": "Zeppelins",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 13,
+    "tags": [],
+    "requirements": {
+      "oxygenMin": 5
+    },
+    "onPlay": [
+      {
+        "op": "scaledProduction",
+        "resource": "megacredits",
+        "per": {
+          "citiesOnMars": true,
+          "owner": "any"
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Requires 5% oxygen. Increase your M€ production 1 step for each city tile ON MARS.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 129 - Zeppelins.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 129 - Zeppelins.png"
+    }
+  },
+  {
+    "id": "worms",
+    "number": "130",
+    "name": "Worms",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 8,
+    "tags": [
+      "microbe"
+    ],
+    "requirements": {
+      "oxygenMin": 4
+    },
+    "onPlay": [
+      {
+        "op": "scaledProduction",
+        "resource": "plants",
+        "per": {
+          "tag": "microbe",
+          "owner": "self",
+          "divisor": 2
+        }
+      }
+    ],
+    "description": "Requires 4% oxygen. Increase your plant production 1 step for every 2 microbe tags you have, including this.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 130 - Worms.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 130 - Worms.png"
+    }
+  },
+  {
+    "id": "decomposers",
+    "number": "131",
+    "name": "Decomposers",
+    "set": "base",
+    "type": "active",
+    "bucket": 5,
+    "cost": 5,
+    "tags": [
+      "microbe"
+    ],
+    "resourceType": "microbe",
+    "requirements": {
+      "oxygenMin": 3
+    },
+    "observers": [
+      {
+        "on": "tagAdded",
+        "actor": "self",
+        "forEachMatchingTag": [
+          "animal",
+          "plant",
+          "microbe"
+        ],
+        "effects": [
+          {
+            "op": "addCardResource",
+            "target": "self",
+            "resourceType": "microbe",
+            "amount": 1
+          }
+        ]
+      }
+    ],
+    "vp": {
+      "kind": "perResourceOnSelf",
+      "multiplier": 1,
+      "divisor": 3
+    },
+    "description": "Requires 3% oxygen. Effect: When you play an animal, plant, or microbe tag, including this, add a microbe to this card. 1 VP per 3 microbes on this card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 131 - Decomposers.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 131 - Decomposers.png"
+    }
+  },
+  {
+    "id": "fusion_power",
+    "number": "132",
+    "name": "Fusion Power",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 14,
+    "tags": [
+      "science",
+      "power",
+      "building"
+    ],
+    "requirements": {
+      "tags": {
+        "power": 2
+      }
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 3
+        }
+      }
+    ],
+    "description": "Requires 2 power tags. Increase your energy production 3 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 132 - Fusion Power.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 132 - Fusion Power.png"
+    }
+  },
+  {
+    "id": "symbiotic_fungus",
+    "number": "133",
+    "name": "Symbiotic Fungus",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 4,
+    "tags": [
+      "microbe"
+    ],
+    "requirements": {
+      "tempMin": -14
+    },
+    "action": {
+      "effects": [
+        {
+          "op": "addCardResource",
+          "target": "chooseOwnCard",
+          "resourceType": "microbe",
+          "amount": 1
+        }
+      ]
+    },
+    "description": "Requires -14 C° or warmer.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 133 - Symbiotic Fungus.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 133 - Symbiotic Fungus.png"
+    }
+  },
+  {
+    "id": "extreme_cold_fungus",
+    "number": "134",
+    "name": "Extreme-Cold Fungus",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 13,
+    "tags": [
+      "microbe"
+    ],
+    "requirements": {
+      "tempMax": -10
+    },
+    "action": {
+      "effects": [
+        {
+          "op": "chooseOne",
+          "title": "Extreme-Cold Fungus",
+          "options": [
+            {
+              "label": "Gain 1 plant",
+              "effects": [
+                {
+                  "op": "stock",
+                  "delta": {
+                    "plants": 1
+                  }
+                }
+              ]
+            },
+            {
+              "label": "Add 2 microbes to another card",
+              "effects": [
+                {
+                  "op": "addCardResource",
+                  "target": "chooseOwnCard",
+                  "resourceType": "microbe",
+                  "amount": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "description": "It must be -10 C or colder.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 134 - Extreme-Cold Fungus.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 134 - Extreme-Cold Fungus.png"
+    }
+  },
+  {
+    "id": "advanced_ecosystems",
+    "number": "135",
+    "name": "Advanced Ecosystems",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 11,
+    "tags": [
+      "plant",
+      "microbe",
+      "animal"
+    ],
+    "requirements": {
+      "tags": {
+        "plant": 1,
+        "microbe": 1,
+        "animal": 1
+      }
+    },
+    "vp": 3,
+    "description": "Requires a plant tag, a microbe tag, and an animal tag.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 135 - Advanced Ecosystems.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 135 - Advanced Ecosystems.png"
+    }
+  },
+  {
+    "id": "great_dam",
+    "number": "136",
+    "name": "Great Dam",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 12,
+    "tags": [
+      "power",
+      "building"
+    ],
+    "requirements": {
+      "oceansMin": 4
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 2
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Requires 4 ocean tiles. Increase your energy production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 136 - Great Dam.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 136 - Great Dam.png"
+    }
+  },
+  {
+    "id": "strip_mine",
+    "number": "138",
+    "name": "Strip Mine",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 25,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "steel": 2,
+          "titanium": 1,
+          "energy": -2
+        }
+      },
+      {
+        "op": "global",
+        "param": "oxygen",
+        "steps": 2
+      }
+    ],
+    "description": "Decrease your energy production 2 steps. Increase your steel production 2 steps and your titanium production 1 step. Raise oxygen 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 138 - Strip Mine.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 138 - Strip Mine.png"
+    }
+  },
+  {
+    "id": "wave_power",
+    "number": "139",
+    "name": "Wave Power",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 8,
+    "tags": [
+      "power"
+    ],
+    "requirements": {
+      "oceansMin": 3
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 1
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Requires 3 ocean tiles. Increase your energy production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 139 - Wave Power.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 139 - Wave Power.png"
+    }
+  },
+  {
+    "id": "lava_flows",
+    "number": "140",
+    "name": "Lava Flows",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 18,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "global",
+        "param": "temperature",
+        "steps": 2
+      },
+      {
+        "op": "placeTile",
+        "tile": "lava_flows",
+        "rule": "volcanic"
+      }
+    ],
+    "description": "Raise temperature 2 steps and place this tile ON EITHER THARSIS THOLUS, ASCRAEUS MONS, PAVONIS MONS OR ARSIA MONS.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 140 - Lava Flows.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 140 - Lava Flows.png"
+    }
+  },
+  {
+    "id": "power_plant",
+    "number": "141",
+    "name": "Power Plant",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 4,
+    "tags": [
+      "power",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 1
+        }
+      }
+    ],
+    "description": "Increase your energy production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 141 - Power Plant.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 141 - Power Plant.png"
+    }
+  },
+  {
+    "id": "mohole_area",
+    "number": "142",
+    "name": "Mohole Area",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 20,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "heat": 4
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "mohole_area",
+        "rule": "land_on_ocean"
+      }
+    ],
+    "description": "Increase your heat production 4 steps. Place this tile ON AN AREA RESERVED FOR OCEAN.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 142 - Mohole Area.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 142 - Mohole Area.png"
+    }
+  },
+  {
+    "id": "large_convoy",
+    "number": "143",
+    "name": "Large Convoy",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 36,
+    "tags": [
+      "earth",
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      },
+      {
+        "op": "draw",
+        "count": 2
+      },
+      {
+        "op": "chooseOne",
+        "title": "Large Convoy",
+        "options": [
+          {
+            "label": "Gain 5 plants",
+            "effects": [
+              {
+                "op": "stock",
+                "delta": {
+                  "plants": 5
+                }
+              }
+            ]
+          },
+          {
+            "label": "Add 4 animals to a card",
+            "effects": [
+              {
+                "op": "addCardResource",
+                "target": "chooseOwnCard",
+                "resourceType": "animal",
+                "amount": 4
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "vp": 2,
+    "description": "Place an ocean tile and draw 2 cards. Gain 5 plants or add 4 animals to ANOTHER card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 143 - Large Convoy.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 143 - Large Convoy.png"
+    }
+  },
+  {
+    "id": "tectonic_stress_power",
+    "number": "145",
+    "name": "Tectonic Stress Power",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 18,
+    "tags": [
+      "power",
+      "building"
+    ],
+    "requirements": {
+      "tags": {
+        "science": 2
+      }
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 3
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Requires 2 science tags. Increase your energy production 3 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 145 - Tectonic Stress Power.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 145 - Tectonic Stress Power.png"
+    }
+  },
+  {
+    "id": "nitrophilic_moss",
+    "number": "146",
+    "name": "Nitrophilic Moss",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 8,
+    "tags": [
+      "plant"
+    ],
+    "requirements": {
+      "oceansMin": 3,
+      "minStock": {
+        "plants": 2
+      }
+    },
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "plants": -2
+        }
+      },
+      {
+        "op": "production",
+        "delta": {
+          "plants": 2
+        }
+      }
+    ],
+    "description": "Requires 3 ocean tiles and that you lose 2 plants. Increase your plant production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 146 - Nitrophilic Moss.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 146 - Nitrophilic Moss.png"
+    }
+  },
+  {
+    "id": "herbivores",
+    "number": "147",
+    "name": "Herbivores",
+    "set": "base",
+    "type": "active",
+    "bucket": 5,
+    "cost": 12,
+    "tags": [
+      "animal"
+    ],
+    "resourceType": "animal",
+    "requirements": {
+      "oxygenMin": 8
+    },
+    "onPlay": [
+      {
+        "op": "addCardResource",
+        "target": "self",
+        "amount": 1
+      },
+      {
+        "op": "targetOpponentProduction",
+        "resource": "plants",
+        "amount": 1,
+        "mandatory": true
+      }
+    ],
+    "observers": [
+      {
+        "on": "tilePlaced",
+        "actor": "self",
+        "where": {
+          "tile": "greenery"
+        },
+        "effects": [
+          {
+            "op": "addCardResource",
+            "target": "self",
+            "resourceType": "animal",
+            "amount": 1
+          }
+        ]
+      }
+    ],
+    "vp": {
+      "kind": "perResourceOnSelf",
+      "multiplier": 1,
+      "divisor": 2
+    },
+    "description": "Requires 8% oxygen. Add 1 animal to this card. Decrease any plant production 1 step. Effect: When you place a greenery tile, add an animal to this card. 1 VP per 2 animals here.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 147 - Herbivores.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 147 - Herbivores.png"
+    }
+  },
+  {
+    "id": "insects",
+    "number": "148",
+    "name": "Insects",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 9,
+    "tags": [
+      "microbe"
+    ],
+    "requirements": {
+      "oxygenMin": 6
+    },
+    "onPlay": [
+      {
+        "op": "scaledProduction",
+        "resource": "plants",
+        "per": {
+          "tag": "plant",
+          "owner": "self"
+        }
+      }
+    ],
+    "description": "Requires 6% oxygen. Increase your plant production 1 step for each plant tag you have.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 148 - Insects.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 148 - Insects.png"
+    }
+  },
+  {
+    "id": "insulation",
+    "number": "152",
+    "name": "Insulation",
+    "set": "base",
+    "type": "automated",
+    "bucket": 6,
+    "cost": 2,
+    "tags": [],
+    "bespoke": "insulation",
+    "description": "Decrease your heat production any number of steps and increase your M€ production the same number of steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 152 - Insulation.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 152 - Insulation.png"
+    }
+  },
+  {
+    "id": "adaptation_technology",
+    "number": "153",
+    "name": "Adaptation Technology",
+    "set": "base",
+    "type": "active",
+    "bucket": 4,
+    "cost": 12,
+    "tags": [
+      "science"
+    ],
+    "modifiers": [
+      {
+        "kind": "globalRequirementOffset",
+        "amount": 2
+      }
+    ],
+    "vp": 1,
+    "description": "Effect: Your global requirements are +2 or -2 steps, your choice in each case. 1 VP.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 153 - Adaptation Technology.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 153 - Adaptation Technology.png"
+    }
+  },
+  {
+    "id": "designed_microorganisms",
+    "number": "155",
+    "name": "Designed Microorganisms",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 16,
+    "tags": [
+      "science",
+      "microbe"
+    ],
+    "requirements": {
+      "tempMax": -14
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 2
+        }
+      }
+    ],
+    "description": "It must be -14 C or colder. Increase your plant production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 155 - Designed Microorganisms.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 155 - Designed Microorganisms.png"
+    }
+  },
+  {
+    "id": "nitrite_reducing_bacteria",
+    "number": "157",
+    "name": "Nitrite Reducing Bacteria",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 11,
+    "tags": [
+      "microbe"
+    ],
+    "resourceType": "microbe",
+    "onPlay": [
+      {
+        "op": "addCardResource",
+        "target": "self",
+        "amount": 3
+      }
+    ],
+    "action": {
+      "effects": [
+        {
+          "op": "chooseOne",
+          "options": [
+            {
+              "label": "Remove 3 microbes to increase your terraform rating 1 step",
+              "cost": {
+                "removeResourceOnSelf": 3
+              },
+              "effects": [
+                {
+                  "op": "tr",
+                  "steps": 1
+                }
+              ]
+            },
+            {
+              "label": "Add 1 microbe to this card",
+              "effects": [
+                {
+                  "op": "addCardResource",
+                  "target": "self",
+                  "amount": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "description": "Add 3 microbes to this card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 157 - Nitrite Reducing Bacteria.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 157 - Nitrite Reducing Bacteria.png"
+    }
+  },
+  {
+    "id": "industrial_microbes",
+    "number": "158",
+    "name": "Industrial Microbes",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 12,
+    "tags": [
+      "microbe",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "steel": 1,
+          "energy": 1
+        }
+      }
+    ],
+    "description": "Increase your energy production and your steel production 1 step each.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 158 - Industrial Microbes.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 158 - Industrial Microbes.png"
+    }
+  },
+  {
+    "id": "lichen",
+    "number": "159",
+    "name": "Lichen",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 7,
+    "tags": [
+      "plant"
+    ],
+    "requirements": {
+      "tempMin": -24
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 1
+        }
+      }
+    ],
+    "description": "Requires -24 C or warmer. Increase your plant production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 159 - Lichen.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 159 - Lichen.png"
+    }
+  },
+  {
+    "id": "convoy_from_europa",
+    "number": "161",
+    "name": "Convoy From Europa",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 15,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      },
+      {
+        "op": "draw",
+        "count": 1
+      }
+    ],
+    "description": "Place 1 ocean tile and draw 1 card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 161 - Convoy from Europa.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 161 - Convoy from Europa.png"
+    }
+  },
+  {
+    "id": "imported_ghg",
+    "number": "162",
+    "name": "Imported GHG",
+    "set": "base",
+    "type": "event",
+    "bucket": 1,
+    "cost": 7,
+    "tags": [
+      "earth",
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "heat": 1
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "heat": 3
+        }
+      }
+    ],
+    "description": "Increase your heat production 1 step and gain 3 heat.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 162 - Imported GHG.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 162 - Imported GHG.png"
+    }
+  },
+  {
+    "id": "imported_nitrogen",
+    "number": "163",
+    "name": "Imported Nitrogen",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 23,
+    "tags": [
+      "earth",
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 4
+        }
+      },
+      {
+        "op": "tr",
+        "steps": 1
+      },
+      {
+        "op": "addCardResource",
+        "target": "chooseOwnCard",
+        "resourceType": "microbe",
+        "amount": 3
+      },
+      {
+        "op": "addCardResource",
+        "target": "chooseOwnCard",
+        "resourceType": "animal",
+        "amount": 2
+      }
+    ],
+    "description": "Raise your TR 1 step and gain 4 plants. Add 3 microbes to ANOTHER card and 2 animals to ANOTHER card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 163 - Imported Nitrogen.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 163 - Imported Nitrogen.png"
+    }
+  },
+  {
+    "id": "micro_mills",
+    "number": "164",
+    "name": "Micro-Mills",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 3,
+    "tags": [],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "heat": 1
+        }
+      }
+    ],
+    "description": "Increase your heat production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 164 - Micro-Mills.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 164 - Micro-Mills.png"
+    }
+  },
+  {
+    "id": "magnetic_field_generators",
+    "number": "165",
+    "name": "Magnetic Field Generators",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 20,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 2,
+          "energy": -4
+        }
+      },
+      {
+        "op": "tr",
+        "steps": 3
+      }
+    ],
+    "description": "Decrease your energy production 4 steps and increase your plant production 2 steps. Raise your TR 3 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 165 - Magnetic Field Generators.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 165 - Magnetic Field Generators.png"
+    }
+  },
+  {
+    "id": "shuttles",
+    "number": "166",
+    "name": "Shuttles",
+    "set": "base",
+    "type": "active",
+    "bucket": 4,
+    "cost": 10,
+    "tags": [
+      "space"
+    ],
+    "requirements": {
+      "oxygenMin": 5
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 2,
+          "energy": -1
+        }
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "cardDiscount",
+        "amount": 2,
+        "tag": "space"
+      }
+    ],
+    "vp": 1,
+    "description": "Requires 5% oxygen. Decrease your energy production 1 step and increase your M€ production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 166 - Shuttles.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 166 - Shuttles.png"
+    }
+  },
+  {
+    "id": "import_of_advanced_ghg",
+    "number": "167",
+    "name": "Import of Advanced GHG",
+    "set": "base",
+    "type": "event",
+    "bucket": 1,
+    "cost": 9,
+    "tags": [
+      "earth",
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "heat": 2
+        }
+      }
+    ],
+    "description": "Increase your heat production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 167 - Import of Advanced GHG.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 167 - Import of Advanced GHG.png"
+    }
+  },
+  {
+    "id": "windmills",
+    "number": "168",
+    "name": "Windmills",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 6,
+    "tags": [
+      "power",
+      "building"
+    ],
+    "requirements": {
+      "oxygenMin": 7
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 1
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Requires 7% oxygen. Increase your energy production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 168 - Windmills.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 168 - Windmills.png"
+    }
+  },
+  {
+    "id": "tundra_farming",
+    "number": "169",
+    "name": "Tundra Farming",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 16,
+    "tags": [
+      "plant"
+    ],
+    "requirements": {
+      "tempMin": -6
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 2,
+          "plants": 1
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 1
+        }
+      }
+    ],
+    "vp": 2,
+    "description": "Requires -6° C or warmer. Increase your plant production 1 step and your M€ production 2 steps. Gain 1 plant.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 169 - Tundra Farming.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 169 - Tundra Farming.png"
+    }
+  },
+  {
+    "id": "aerobraked_ammonia_asteroid",
+    "number": "170",
+    "name": "Aerobraked Ammonia Asteroid",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 26,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 1,
+          "heat": 3
+        }
+      },
+      {
+        "op": "addCardResource",
+        "target": "chooseOwnCard",
+        "resourceType": "microbe",
+        "amount": 2
+      }
+    ],
+    "description": "Increase your heat production 3 steps and your plant production 1 step. Add 2 microbes to ANOTHER card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 170 - Aerobraked Ammonia Asteroid.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 170 - Aerobraked Ammonia Asteroid.png"
+    }
+  },
+  {
+    "id": "magnetic_field_dome",
+    "number": "171",
+    "name": "Magnetic Field Dome",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 5,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 1,
+          "energy": -2
+        }
+      },
+      {
+        "op": "tr",
+        "steps": 1
+      }
+    ],
+    "description": "Decrease your energy production 2 steps and increase your plant production 1 step. Raise your TR 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 171 - Magnetic Field Dome.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 171 - Magnetic Field Dome.png"
+    }
+  },
+  {
+    "id": "pets",
+    "number": "172",
+    "name": "Pets",
+    "set": "base",
+    "type": "active",
+    "bucket": 5,
+    "cost": 10,
+    "tags": [
+      "earth",
+      "animal"
+    ],
+    "resourceType": "animal",
+    "onPlay": [
+      {
+        "op": "addCardResource",
+        "target": "self",
+        "amount": 1
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "protectResources",
+        "resources": [
+          "animal"
+        ]
+      }
+    ],
+    "observers": [
+      {
+        "on": "tilePlaced",
+        "actor": "any",
+        "where": {
+          "tile": "city"
+        },
+        "effects": [
+          {
+            "op": "addCardResource",
+            "target": "self",
+            "resourceType": "animal",
+            "amount": 1
+          }
+        ]
+      }
+    ],
+    "vp": {
+      "kind": "perResourceOnSelf",
+      "multiplier": 1,
+      "divisor": 2
+    },
+    "description": "Add 1 animal to this card. Animals may not be removed from this card. Effect: When any city tile is placed, add an animal to this card. 1 VP per 2 animals here.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 172 - Pets.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 172 - Pets.png"
+    }
+  },
+  {
+    "id": "protected_valley",
+    "number": "174",
+    "name": "Protected Valley",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 23,
+    "tags": [
+      "plant",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 2
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "greenery",
+        "rule": "land_on_ocean",
+        "raiseOxygenIfGreenery": true
+      }
+    ],
+    "description": "Increase your M€ production 2 steps. Place a greenery tile ON AN AREA RESERVED FOR OCEAN, disregarding normal placement restrictions, and increase oxygen 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 174 - Protected Valley.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 174 - Protected Valley.png"
+    }
+  },
+  {
+    "id": "noctis_farming",
+    "number": "176",
+    "name": "Noctis Farming",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 10,
+    "tags": [
+      "plant",
+      "building"
+    ],
+    "requirements": {
+      "tempMin": -20
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 1
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 2
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Requires -20 C or warmer. Increase your M€ production 1 step and gain 2 plants.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 176 - Noctis Farming.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 176 - Noctis Farming.png"
+    }
+  },
+  {
+    "id": "water_splitting_plant",
+    "number": "177",
+    "name": "Water Splitting Plant",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 12,
+    "tags": [
+      "building"
+    ],
+    "requirements": {
+      "oceansMin": 2
+    },
+    "action": {
+      "cost": {
+        "stock": {
+          "energy": 3
+        }
+      },
+      "requires": {
+        "oceansMin": 2
+      },
+      "effects": [
+        {
+          "op": "global",
+          "param": "oxygen",
+          "steps": 1
+        }
+      ]
+    },
+    "description": "Requires 2 ocean tiles. Action: Spend 3 energy to raise oxygen 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 177 - Water Splitting Plant.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 177 - Water Splitting Plant.png"
+    }
+  },
+  {
+    "id": "heat_trappers",
+    "number": "178",
+    "name": "Heat Trappers",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 6,
+    "tags": [
+      "power",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 1
+        }
+      },
+      {
+        "op": "targetOpponentProduction",
+        "resource": "heat",
+        "amount": 2,
+        "mandatory": true
+      }
+    ],
+    "vp": -1,
+    "description": "Decrease any heat production 2 steps and increase your energy production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 178 - Heat Trappers.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 178 - Heat Trappers.png"
+    }
+  },
+  {
+    "id": "soil_factory",
+    "number": "179",
+    "name": "Soil Factory",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 9,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 1,
+          "energy": -1
+        }
+      }
+    ],
+    "vp": 1,
+    "description": "Decrease your energy production 1 step and increase your plant production 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 179 - Soil Factory.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 179 - Soil Factory.png"
+    }
+  },
+  {
+    "id": "ice_cap_melting",
+    "number": "181",
+    "name": "Ice Cap Melting",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 5,
+    "tags": [],
+    "requirements": {
+      "tempMin": 2
+    },
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      }
+    ],
+    "description": "Requires +2 C or warmer. Place 1 ocean tile.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 181 - Ice Cap Melting.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 181 - Ice Cap Melting.png"
+    }
+  },
+  {
+    "id": "biomass_combustors",
+    "number": "183",
+    "name": "Biomass Combustors",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 4,
+    "tags": [
+      "power",
+      "building"
+    ],
+    "requirements": {
+      "oxygenMin": 6
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": 2
+        }
+      },
+      {
+        "op": "targetOpponentProduction",
+        "resource": "plants",
+        "amount": 1,
+        "mandatory": true
+      }
+    ],
+    "vp": -1,
+    "description": "Requires 6% oxygen. Decrease any plant production 1 step and increase your energy production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 183 - Biomass Combustors.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 183 - Biomass Combustors.png"
+    }
+  },
+  {
+    "id": "livestock",
+    "number": "184",
+    "name": "Livestock",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 13,
+    "tags": [
+      "animal"
+    ],
+    "resourceType": "animal",
+    "requirements": {
+      "oxygenMin": 9
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 2,
+          "plants": -1
+        }
+      }
+    ],
+    "action": {
+      "effects": [
+        {
+          "op": "addCardResource",
+          "target": "self",
+          "amount": 1
+        }
+      ]
+    },
+    "vp": {
+      "kind": "perResourceOnSelf",
+      "multiplier": 1
+    },
+    "description": "Requires 9% oxygen. Decrease your plant production 1 step and increase your M€ production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 184 - Livestock.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 184 - Livestock.png"
+    }
+  },
+  {
+    "id": "aquifer_pumping",
+    "number": "187",
+    "name": "Aquifer Pumping",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 18,
+    "tags": [
+      "building"
+    ],
+    "action": {
+      "cost": {
+        "stock": {
+          "megacredits": 8
+        },
+        "canUseSteel": true
+      },
+      "effects": [
+        {
+          "op": "placeTile",
+          "tile": "ocean",
+          "rule": "ocean"
+        }
+      ]
+    },
+    "description": "Action: Spend 8 M€ to place 1 ocean tile. Steel may be used as in building cards.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 187 - Aquifer Pumping.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 187 - Aquifer Pumping.png"
+    }
+  },
+  {
+    "id": "flooding",
+    "number": "188",
+    "name": "Flooding",
+    "set": "base",
+    "type": "event",
+    "bucket": 6,
+    "cost": 7,
+    "tags": [],
+    "vp": -1,
+    "bespoke": "flooding",
+    "description": "Place an ocean tile. IF THERE ARE TILES ADJACENT TO THIS OCEAN TILE, YOU MAY REMOVE 4 M€ FROM THE OWNER OF ONE OF THOSE TILES.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 188 - Flooding.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 188 - Flooding.png"
+    }
+  },
+  {
+    "id": "energy_saving",
+    "number": "189",
+    "name": "Energy Saving",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 15,
+    "tags": [
+      "power"
+    ],
+    "onPlay": [
+      {
+        "op": "scaledProduction",
+        "resource": "energy",
+        "per": {
+          "tile": "city",
+          "owner": "any"
+        }
+      }
+    ],
+    "description": "Increase your energy production 1 step for each city tile in play.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 189 - Energy Saving.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 189 - Energy Saving.png"
+    }
+  },
+  {
+    "id": "local_heat_trapping",
+    "number": "190",
+    "name": "Local Heat Trapping",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 1,
+    "tags": [],
+    "requirements": {
+      "minStock": {
+        "heat": 5
+      }
+    },
+    "onPlay": [
+      {
+        "op": "stock",
+        "delta": {
+          "heat": -5
+        }
+      },
+      {
+        "op": "chooseOne",
+        "title": "Local Heat Trapping",
+        "options": [
+          {
+            "label": "Gain 4 plants",
+            "effects": [
+              {
+                "op": "stock",
+                "delta": {
+                  "plants": 4
+                }
+              }
+            ]
+          },
+          {
+            "label": "Add 2 animals to another card",
+            "effects": [
+              {
+                "op": "addCardResource",
+                "target": "chooseOwnCard",
+                "resourceType": "animal",
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "description": "Spend 5 heat to gain either 4 plants, or to add 2 animals to ANOTHER card.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 190 - Local Heat Trapping.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 190 - Local Heat Trapping.png"
+    }
+  },
+  {
+    "id": "permafrost_extraction",
+    "number": "191",
+    "name": "Permafrost Extraction",
+    "set": "base",
+    "type": "event",
+    "bucket": 2,
+    "cost": 8,
+    "tags": [],
+    "requirements": {
+      "tempMin": -8
+    },
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "ocean",
+        "rule": "ocean"
+      }
+    ],
+    "description": "Requires -8 C or warmer. Place 1 ocean tile.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 191 - Permafrost Extraction.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 191 - Permafrost Extraction.png"
+    }
+  },
+  {
+    "id": "plantation",
+    "number": "193",
+    "name": "Plantation",
+    "set": "base",
+    "type": "automated",
+    "bucket": 2,
+    "cost": 15,
+    "tags": [
+      "plant"
+    ],
+    "requirements": {
+      "tags": {
+        "science": 2
+      }
+    },
+    "onPlay": [
+      {
+        "op": "placeTile",
+        "tile": "greenery",
+        "rule": "greenery",
+        "raiseOxygenIfGreenery": true
+      }
+    ],
+    "description": "Requires 2 science tags. Place a greenery tile and raise oxygen 1 step.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 193 - Plantation.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 193 - Plantation.png"
+    }
+  },
+  {
+    "id": "immigration_shuttles",
+    "number": "198",
+    "name": "Immigration Shuttles",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 31,
+    "tags": [
+      "earth",
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": 5
+        }
+      }
+    ],
+    "vp": {
+      "kind": "perCityInPlay",
+      "divisor": 3
+    },
+    "description": "Increase your M€ production 5 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 198 - Immigration Shuttles.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 198 - Immigration Shuttles.png"
+    }
+  },
+  {
+    "id": "immigrant_city",
+    "number": "200",
+    "name": "Immigrant City",
+    "set": "base",
+    "type": "active",
+    "bucket": 5,
+    "cost": 13,
+    "tags": [
+      "city",
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "megacredits": -2,
+          "energy": -1
+        }
+      },
+      {
+        "op": "placeTile",
+        "tile": "city",
+        "rule": "standard_city"
+      }
+    ],
+    "observers": [
+      {
+        "on": "tilePlaced",
+        "actor": "any",
+        "where": {
+          "tile": "city"
+        },
+        "effects": [
+          {
+            "op": "production",
+            "delta": {
+              "megacredits": 1
+            }
+          }
+        ]
+      }
+    ],
+    "description": "Decrease your energy production 1 step and decrease your M€ production 2 steps. Place a city tile.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 200 - Immigrant City.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 200 - Immigrant City.png"
+    }
+  },
+  {
+    "id": "underground_detonations",
+    "number": "202",
+    "name": "Underground Detonations",
+    "set": "base",
+    "type": "active",
+    "bucket": 3,
+    "cost": 6,
+    "tags": [
+      "building"
+    ],
+    "action": {
+      "cost": {
+        "stock": {
+          "megacredits": 10
+        }
+      },
+      "effects": [
+        {
+          "op": "production",
+          "delta": {
+            "heat": 2
+          }
+        }
+      ]
+    },
+    "description": "Action: Spend 10 M€ to increase your heat production 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 202 - Underground Detonations.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 202 - Underground Detonations.png"
+    }
+  },
+  {
+    "id": "soletta",
+    "number": "203",
+    "name": "Soletta",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 35,
+    "tags": [
+      "space"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "heat": 7
+        }
+      }
+    ],
+    "description": "Increase your heat production 7 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 203 - Soletta.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 203 - Soletta.png"
+    }
+  },
+  {
+    "id": "rad_chem_factory",
+    "number": "205",
+    "name": "Rad-Chem Factory",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 8,
+    "tags": [
+      "building"
+    ],
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "energy": -1
+        }
+      },
+      {
+        "op": "tr",
+        "steps": 2
+      }
+    ],
+    "description": "Decrease your energy production 1 step. Raise your TR 2 steps.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 205 - Rad-Chem Factory.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 205 - Rad-Chem Factory.png"
+    }
+  },
+  {
+    "id": "special_design",
+    "number": "206",
+    "name": "Special Design",
+    "set": "base",
+    "type": "event",
+    "bucket": 1,
+    "cost": 4,
+    "tags": [
+      "science"
+    ],
+    "onPlay": [
+      {
+        "op": "transientModifier",
+        "modifier": {
+          "kind": "globalRequirementOffset",
+          "amount": 2
+        }
+      }
+    ],
+    "description": "The next card you play this generation is +2 or -2 steps in global requirements, your choice.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 206 - Special Design.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 206 - Special Design.png"
+    }
+  },
+  {
+    "id": "heather",
+    "number": "88",
+    "name": "Heather",
+    "set": "base",
+    "type": "automated",
+    "bucket": 1,
+    "cost": 6,
+    "tags": [
+      "plant"
+    ],
+    "requirements": {
+      "tempMin": -14
+    },
+    "onPlay": [
+      {
+        "op": "production",
+        "delta": {
+          "plants": 1
+        }
+      },
+      {
+        "op": "stock",
+        "delta": {
+          "plants": 1
+        }
+      }
+    ],
+    "description": "Requires -14 C° or warmer. Increase your plant production 1 step. Gain 1 plant.",
+    "image": {
+      "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Base - 088 - Heather.png",
+      "fullUrl": "https://cards.hadronikle.com/projects/Base - 088 - Heather.png"
+    }
+  }
+]
