@@ -30,6 +30,7 @@ export function App() {
   const [selectedHandCardId, setSelectedHandCardId] = useState<string | null>(null);
   const [lightboxCard, setLightboxCard] = useState<CardDef | null>(null);
   const [showLog, setShowLog] = useState(false);
+  const [desktopRailOpen, setDesktopRailOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<'board' | 'hand' | 'tableau' | 'actions'>('board');
 
   const activeTransport = localTransport ?? partyTransport;
@@ -190,6 +191,12 @@ export function App() {
     });
   })();
 
+  const showDesktopRail = Boolean(
+    showMobileSheet ||
+      (isPromptForViewer && view.pendingPrompt?.kind === 'selectSpace') ||
+      desktopRailOpen,
+  );
+
   return (
     <div className="flex h-dvh-screen w-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100">
       <TopPlayerMat
@@ -220,23 +227,39 @@ export function App() {
         </div>
       )}
 
-      {/* Desktop 3-Column Tabletop Stage (>= 1024px) */}
-      <div className="hidden min-h-0 flex-1 flex-row gap-2 overflow-hidden p-2 lg:flex">
-        <LeftGlobalRail view={view} canAct={canAct} onCommand={handleCommand} />
-        <MarsBoardStage view={view} canAct={canAct} onCommand={handleCommand} />
-        <RightContextRail
-          view={view}
-          inspectedPlayerId={inspectedId}
-          selectedHandCardId={selectedHandCardId}
-          canAct={canAct}
-          onClearSelectedCard={() => setSelectedHandCardId(null)}
-          onInspectCard={setLightboxCard}
-          onCommand={handleCommand}
-        />
+      {/* Desktop Full-Stage Tharsis Board + Contextual Right Drawer (>= 1024px) */}
+      <div className="hidden min-h-0 flex-1 flex-row gap-2 overflow-hidden p-1.5 lg:flex">
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setDesktopRailOpen((v) => !v)}
+            className={`absolute right-3 top-12 z-20 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold shadow-xl backdrop-blur-md transition ${
+              showDesktopRail
+                ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                : 'border-zinc-700/80 bg-zinc-950/85 text-zinc-200 hover:border-amber-400'
+            }`}
+          >
+            <Zap className="h-3.5 w-3.5 text-amber-300" />
+            <span>{showDesktopRail ? 'Hide Actions' : 'Actions & Triggers'}</span>
+          </button>
+          <MarsBoardStage view={view} canAct={canAct} onCommand={handleCommand} />
+        </div>
+
+        {showDesktopRail && (
+          <RightContextRail
+            view={view}
+            inspectedPlayerId={inspectedId}
+            selectedHandCardId={selectedHandCardId}
+            canAct={canAct}
+            onClearSelectedCard={() => setSelectedHandCardId(null)}
+            onInspectCard={setLightboxCard}
+            onCommand={handleCommand}
+          />
+        )}
       </div>
 
       {/* Desktop Bottom Hand / Tableau Dock (>= 1024px) */}
-      <div className="hidden px-2 pb-2 lg:block">
+      <div className="hidden px-1.5 pb-1.5 lg:block">
         <BottomCardDock
           view={view}
           inspectedPlayerId={inspectedId}
@@ -252,7 +275,7 @@ export function App() {
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:hidden">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {mobileTab === 'board' && (
-            <div className="flex min-h-0 flex-1 flex-col p-1.5">
+            <div className="flex min-h-0 flex-1 flex-col p-0.5 sm:p-1">
               <MarsBoardStage view={view} canAct={canAct} onCommand={handleCommand} />
             </div>
           )}

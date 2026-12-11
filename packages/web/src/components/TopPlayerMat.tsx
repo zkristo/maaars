@@ -52,9 +52,7 @@ export const TopPlayerMat: React.FC<{
   onToggleLog,
   onLeaveToMenu,
 }) => {
-  const [matOpen, setMatOpen] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1024 : false,
-  );
+  const [matOpen, setMatOpen] = useState(false);
   const queryState = viewToQueryState(view);
   const viewer = view.players.find((p) => p.id === view.viewerId);
   const inspected =
@@ -244,7 +242,7 @@ export const TopPlayerMat: React.FC<{
 
       {/* Physical-style Resource Tracks / Collapsible Dual-Layer Mat + Tag Summary */}
       {matOpen ? (
-        <div className="mt-1.5 space-y-1.5">
+        <div className="thin-scroll mx-auto mt-1.5 max-h-[62dvh] max-w-3xl space-y-1.5 overflow-y-auto">
           <PlayerBoardMat
             view={view}
             inspectedPlayerId={inspected.id}

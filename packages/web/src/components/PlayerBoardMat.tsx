@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { CardDef, getCardOrThrow, Resource } from '@maaars/cards';
 import {
   getGreeneryPlantCost,
@@ -7,9 +7,12 @@ import {
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
+import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
 import { viewToQueryState } from '../utils/viewHelpers';
 import { PLAYER_COLOR_HEX, ResourceBadge } from './ResourceIcons';
 
+const PLAYER_BOARD_W = 2062;
+const PLAYER_BOARD_H = 1500;
 const CUBE_ROTATIONS = [-6, 5, -3, 7, -4, 4];
 
 const COMPARTMENT_ORDER: Array<{ key: Resource; label: string }> = [
@@ -20,6 +23,44 @@ const COMPARTMENT_ORDER: Array<{ key: Resource; label: string }> = [
   { key: 'energy', label: 'Energy' },
   { key: 'heat', label: 'Heat' },
 ];
+
+const WELL_RECTS: Record<Resource, { x: number; y: number; w: number; h: number }> = {
+  megacredits: { x: 75, y: 75, w: 780, h: 420 },
+  steel: { x: 880, y: 75, w: 535, h: 420 },
+  titanium: { x: 1445, y: 75, w: 540, h: 420 },
+  plants: { x: 75, y: 1075, w: 655, h: 340 },
+  energy: { x: 762, y: 1075, w: 568, h: 340 },
+  heat: { x: 1360, y: 1075, w: 625, h: 340 },
+};
+
+function getProdSlotRect(resource: Resource, slot: number): { x: number; y: number } {
+  switch (resource) {
+    case 'megacredits':
+      if (slot <= -1) return { x: 405 + (slot + 5) * 79.5, y: 537 };
+      if (slot <= 5) return { x: 325 + slot * 79.5, y: 618 };
+      return { x: 405 + (slot - 6) * 79.5, y: 699 };
+    case 'steel':
+      return slot <= 5
+        ? { x: 898 + slot * 79.5, y: 538 }
+        : { x: 978 + (slot - 6) * 79.5, y: 619 };
+    case 'titanium':
+      return slot <= 5
+        ? { x: 1464 + slot * 79.5, y: 538 }
+        : { x: 1544 + (slot - 6) * 79.5, y: 619 };
+    case 'plants':
+      return slot <= 5
+        ? { x: 154 + slot * 79.5, y: 862 }
+        : { x: 234 + (slot - 6) * 79.5, y: 943 };
+    case 'energy':
+      return slot <= 5
+        ? { x: 805 + slot * 79.5, y: 862 }
+        : { x: 885 + (slot - 6) * 79.5, y: 943 };
+    case 'heat':
+      return slot <= 5
+        ? { x: 1420 + slot * 79.5, y: 862 }
+        : { x: 1500 + (slot - 6) * 79.5, y: 943 };
+  }
+}
 
 /**
  * Decompose a numeric resource stock into physical Terraforming Mars 10/5/1 cubes.
@@ -37,131 +78,197 @@ export function decomposeResourceCubes(amount: number): {
   return { gold, silver, copper };
 }
 
-const CubeWell: React.FC<{
-  amount: number;
-  resource: Resource;
-  compact: boolean;
-}> = ({ amount, resource, compact }) => {
+const CubeCluster: React.FC<{ amount: number; compact: boolean }> = ({ amount, compact }) => {
   const { gold, silver, copper } = decomposeResourceCubes(amount);
   const goldShown = Math.min(10, gold);
   const overflow = gold > 10 ? (gold - 10) * 10 : 0;
 
-  return (
-    <div
-      data-testid={`cube-well-${resource}`}
-      className={`tm-cube-well flex items-center justify-between gap-1.5 rounded-md border border-zinc-800/90 px-2 py-1 ${
-        compact ? 'min-h-[42px]' : 'min-h-[54px]'
-      }`}
-    >
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-        {amount <= 0 ? (
-          <span className="text-[10px] font-semibold italic text-zinc-600">Empty</span>
-        ) : (
-          <>
-            {Array.from({ length: goldShown }).map((_, i) => (
-              <span
-                key={`g-${i}`}
-                data-cube-tier="gold"
-                title="10 Resource Cube (Gold)"
-                style={{ transform: `rotate(${CUBE_ROTATIONS[i % CUBE_ROTATIONS.length]}deg)` }}
-                className={`${
-                  compact ? 'h-3.5 w-3.5' : 'h-4 w-4'
-                } inline-block shrink-0 rounded-[2px] border border-yellow-100/80 bg-gradient-to-br from-yellow-200 via-amber-400 to-yellow-800 shadow-[0_2px_3px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.7)]`}
-              />
-            ))}
-            {overflow > 0 && (
-              <span className="rounded border border-amber-300/60 bg-amber-900/80 px-1 font-mono text-[9px] font-black text-amber-200">
-                +{overflow}
-              </span>
-            )}
-            {Array.from({ length: silver }).map((_, i) => (
-              <span
-                key={`s-${i}`}
-                data-cube-tier="silver"
-                title="5 Resource Cube (Silver)"
-                style={{
-                  transform: `rotate(${CUBE_ROTATIONS[(goldShown + i) % CUBE_ROTATIONS.length]}deg)`,
-                }}
-                className={`${
-                  compact ? 'h-3 w-3' : 'h-3.5 w-3.5'
-                } inline-block shrink-0 rounded-[2px] border border-white/85 bg-gradient-to-br from-white via-slate-300 to-slate-600 shadow-[0_2px_3px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.8)]`}
-              />
-            ))}
-            {Array.from({ length: copper }).map((_, i) => (
-              <span
-                key={`c-${i}`}
-                data-cube-tier="copper"
-                title="1 Resource Cube (Copper)"
-                style={{
-                  transform: `rotate(${CUBE_ROTATIONS[(goldShown + silver + i) % CUBE_ROTATIONS.length]}deg)`,
-                }}
-                className={`${
-                  compact ? 'h-2.5 w-2.5' : 'h-3 w-3'
-                } inline-block shrink-0 rounded-[2px] border border-orange-200/75 bg-gradient-to-br from-orange-200 via-orange-500 to-amber-950 shadow-[0_2px_3px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.55)]`}
-              />
-            ))}
-          </>
-        )}
-      </div>
+  if (amount <= 0) return null;
 
-      <span className="shrink-0 font-display text-sm font-black text-zinc-100 drop-shadow">
-        {amount}
-      </span>
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {Array.from({ length: goldShown }).map((_, i) => (
+        <span
+          key={`g-${i}`}
+          data-cube-tier="gold"
+          title="10 Resource Cube (Gold)"
+          style={{ transform: `rotate(${CUBE_ROTATIONS[i % CUBE_ROTATIONS.length]}deg)` }}
+          className={`${
+            compact ? 'h-3 w-3 sm:h-3.5 sm:w-3.5' : 'h-3.5 w-3.5 sm:h-4 sm:w-4'
+          } inline-block shrink-0 rounded-[2px] border border-yellow-100/90 bg-gradient-to-br from-yellow-200 via-amber-400 to-yellow-800 shadow-[0_2px_4px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.75)]`}
+        />
+      ))}
+      {overflow > 0 && (
+        <span className="rounded border border-amber-300/70 bg-amber-950/90 px-1 font-mono text-[9px] font-black text-amber-200 shadow">
+          +{overflow}
+        </span>
+      )}
+      {Array.from({ length: silver }).map((_, i) => (
+        <span
+          key={`s-${i}`}
+          data-cube-tier="silver"
+          title="5 Resource Cube (Silver)"
+          style={{
+            transform: `rotate(${CUBE_ROTATIONS[(goldShown + i) % CUBE_ROTATIONS.length]}deg)`,
+          }}
+          className={`${
+            compact ? 'h-2.5 w-2.5 sm:h-3 sm:w-3' : 'h-3 w-3 sm:h-3.5 sm:w-3.5'
+          } inline-block shrink-0 rounded-[2px] border border-white/90 bg-gradient-to-br from-white via-slate-300 to-slate-600 shadow-[0_2px_4px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.85)]`}
+        />
+      ))}
+      {Array.from({ length: copper }).map((_, i) => (
+        <span
+          key={`c-${i}`}
+          data-cube-tier="copper"
+          title="1 Resource Cube (Copper)"
+          style={{
+            transform: `rotate(${CUBE_ROTATIONS[(goldShown + silver + i) % CUBE_ROTATIONS.length]}deg)`,
+          }}
+          className={`${
+            compact ? 'h-2 w-2 sm:h-2.5 sm:w-2.5' : 'h-2.5 w-2.5 sm:h-3 sm:w-3'
+          } inline-block shrink-0 rounded-[2px] border border-orange-200/85 bg-gradient-to-br from-orange-200 via-orange-500 to-amber-950 shadow-[0_2px_4px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.6)]`}
+        />
+      ))}
     </div>
   );
 };
 
-const ProductionTrack: React.FC<{
-  resource: Resource;
-  production: number;
+const FallbackMetalPlayerBoard: React.FC<{
+  view: PlayerView;
+  inspectedId: string;
   playerColor: PlayerColor;
-}> = ({ resource, production, playerColor }) => {
-  const slots =
-    resource === 'megacredits' && production < 0
-      ? [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]
-      : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-  const onesSlot = production < 0 ? production : production <= 10 ? production : production % 10;
-  const tensBonus = production > 10 ? Math.floor(production / 10) * 10 : 0;
+  caps: ReturnType<typeof getPaymentCapabilities>;
+  plantCost: number;
+  canConvertPlants: boolean;
+  canConvertHeat: boolean;
+  compact: boolean;
+  onCommand?: (cmd: PlayerCommand) => void;
+}> = ({
+  view,
+  inspectedId,
+  playerColor,
+  caps,
+  plantCost,
+  canConvertPlants,
+  canConvertHeat,
+  compact,
+  onCommand,
+}) => {
+  const inspected = view.players.find((p) => p.id === inspectedId) ?? view.players[0];
   const colorHex = PLAYER_COLOR_HEX[playerColor].bg;
 
   return (
-    <div
-      data-testid={`prod-track-${resource}`}
-      className="tm-prod-box flex items-center justify-between gap-1 rounded px-1 py-0.5"
-    >
-      <div className="grid min-w-0 flex-1 grid-cols-11 items-center gap-[1px]">
-        {slots.map((n) => {
-          const isMarker = n === onesSlot;
-          const isTensHolder = tensBonus > 0 && n === 10;
-          return (
-            <div key={n} className="flex items-center justify-center">
-              {isMarker ? (
-                <span
-                  data-testid={`prod-marker-${resource}`}
-                  style={{ backgroundColor: colorHex }}
-                  className="inline-flex h-4 min-w-[14px] items-center justify-center rounded-[2px] border border-white px-0.5 font-mono text-[8.5px] font-black leading-none text-white shadow-[0_0_6px_rgba(255,255,255,0.5)]"
-                  title={`${resource} production: ${production}`}
-                >
-                  {n}
-                </span>
-              ) : isTensHolder ? (
-                <span
-                  className="inline-flex h-4 items-center justify-center rounded-[2px] border border-amber-200 bg-amber-600/90 px-0.5 font-mono text-[7.5px] font-black leading-none text-white shadow"
-                  title={`+${tensBonus} production tier`}
-                >
-                  +{tensBonus}
-                </span>
-              ) : (
-                <span className="font-mono text-[8px] font-semibold text-amber-100/55">{n}</span>
-              )}
-            </div>
-          );
-        })}
-      </div>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {COMPARTMENT_ORDER.map(({ key, label }) => {
+        const stock = inspected.stock[key];
+        const prod = inspected.production[key];
+        const isEnergy = key === 'energy';
+        const slots =
+          key === 'megacredits' && prod < 0
+            ? [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]
+            : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+        const onesSlot = prod < 0 ? prod : prod <= 10 ? prod : prod % 10;
+        const tensBonus = prod > 10 ? Math.floor(prod / 10) * 10 : 0;
 
-      <span className="shrink-0 rounded bg-black/45 px-1 font-mono text-[10px] font-extrabold text-amber-100">
-        {production >= 0 ? `+${production}` : production}
-      </span>
+        return (
+          <div
+            key={key}
+            className={`relative flex flex-col gap-1.5 rounded-lg border border-zinc-700/70 bg-zinc-900/65 p-1.5 shadow-inner ${
+              isEnergy ? 'z-10' : ''
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <ResourceBadge resource={key} size={20} />
+                <span className="truncate font-display text-[11px] font-extrabold uppercase tracking-wide text-zinc-200">
+                  {label}
+                </span>
+              </div>
+              {key === 'megacredits' && <span className="text-[10px] font-mono text-zinc-400">min -5</span>}
+              {key === 'steel' && (
+                <span className={`text-[10px] font-mono font-bold ${caps.steelValue > 2 ? 'text-emerald-300' : 'text-zinc-300'}`}>
+                  1 = {caps.steelValue} M€
+                </span>
+              )}
+              {key === 'titanium' && (
+                <span className={`text-[10px] font-mono font-bold ${caps.titaniumValue > 3 ? 'text-emerald-300' : 'text-zinc-300'}`}>
+                  1 = {caps.titaniumValue} M€
+                </span>
+              )}
+              {key === 'plants' &&
+                (canConvertPlants && onCommand ? (
+                  <button
+                    type="button"
+                    onClick={() => onCommand({ type: 'CONVERT_PLANTS', playerId: inspected.id })}
+                    className="rounded border border-emerald-400 bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-200"
+                  >
+                    {plantCost} 🌿 → 🌳
+                  </button>
+                ) : (
+                  <span className="text-[10px] font-semibold text-zinc-400">{plantCost} 🌿 → 🌳</span>
+                ))}
+              {key === 'heat' &&
+                (canConvertHeat && onCommand ? (
+                  <button
+                    type="button"
+                    onClick={() => onCommand({ type: 'CONVERT_HEAT', playerId: inspected.id })}
+                    className="rounded border border-orange-400 bg-orange-500/25 px-1.5 py-0.5 text-[10px] font-extrabold text-orange-200"
+                  >
+                    8 🔥 → +2°C
+                  </button>
+                ) : (
+                  <span className="text-[10px] font-semibold text-zinc-400">8 🔥 → +2°C</span>
+                ))}
+            </div>
+
+            <div data-testid={`prod-track-${key}`} className="tm-prod-box flex items-center justify-between gap-1 rounded px-1 py-0.5">
+              <div className="grid min-w-0 flex-1 grid-cols-11 items-center gap-[1px]">
+                {slots.map((n) => (
+                  <div key={n} className="flex items-center justify-center">
+                    {n === onesSlot ? (
+                      <span
+                        data-testid={`prod-marker-${key}`}
+                        style={{ backgroundColor: colorHex }}
+                        className="inline-flex h-4 min-w-[14px] items-center justify-center rounded-[2px] border border-white px-0.5 font-mono text-[8.5px] font-black text-white"
+                      >
+                        {n}
+                      </span>
+                    ) : tensBonus > 0 && n === 10 ? (
+                      <span className="inline-flex h-4 items-center justify-center rounded-[2px] border border-amber-200 bg-amber-600/90 px-0.5 font-mono text-[7.5px] font-black text-white">
+                        +{tensBonus}
+                      </span>
+                    ) : (
+                      <span className="font-mono text-[8px] text-amber-100/55">{n}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <span className="shrink-0 rounded bg-black/45 px-1 font-mono text-[10px] font-extrabold text-amber-100">
+                {prod >= 0 ? `+${prod}` : prod}
+              </span>
+            </div>
+
+            <div
+              data-testid={`cube-well-${key}`}
+              className={`tm-cube-well flex items-center justify-between gap-1.5 rounded-md border border-zinc-800/90 px-2 py-1 ${
+                compact ? 'min-h-[42px]' : 'min-h-[54px]'
+              }`}
+            >
+              <CubeCluster amount={stock} compact={compact} />
+              <span className="shrink-0 font-display text-sm font-black text-zinc-100">{stock}</span>
+            </div>
+
+            {isEnergy && (
+              <div
+                data-testid="energy-to-heat-arrow"
+                className="pointer-events-none absolute -right-3 top-1/2 z-20 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full border border-amber-200/80 bg-gradient-to-r from-purple-700 via-red-600 to-orange-500 text-[10px] font-black text-white"
+              >
+                →
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 };
@@ -181,6 +288,8 @@ export const PlayerBoardMat: React.FC<{
   onInspectCard,
   onCommand,
 }) => {
+  const [bgStage, setBgStage] = useState<'wsrv' | 'direct' | 'metal'>('wsrv');
+
   const queryState = viewToQueryState(view);
   const viewer = view.players.find((p) => p.id === view.viewerId);
   const inspected =
@@ -213,14 +322,19 @@ export const PlayerBoardMat: React.FC<{
       onCommand,
   );
 
+  const playerBoardUrl =
+    bgStage === 'wsrv'
+      ? buildWsrvAssetUrl(TABLETOP_ASSET_URLS.playerBoard, 1400, 88)
+      : TABLETOP_ASSET_URLS.playerBoard;
+
   return (
     <section
       data-testid="player-board-mat"
       style={{ borderTopColor: colorHex }}
-      className="tm-player-board rounded-xl border border-zinc-700/80 border-t-4 p-2 sm:p-2.5"
+      className="tm-player-board rounded-xl border border-zinc-700/80 border-t-4 p-1.5 sm:p-2"
     >
       {!compact && (
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-700/60 pb-2">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-700/60 pb-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span
               style={{ backgroundColor: colorHex }}
@@ -257,105 +371,165 @@ export const PlayerBoardMat: React.FC<{
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {COMPARTMENT_ORDER.map(({ key, label }) => {
-          const stock = inspected.stock[key];
-          const prod = inspected.production[key];
-          const isEnergy = key === 'energy';
+      {bgStage === 'metal' ? (
+        <FallbackMetalPlayerBoard
+          view={view}
+          inspectedId={inspected.id}
+          playerColor={inspected.color}
+          caps={caps}
+          plantCost={plantCost}
+          canConvertPlants={canConvertPlants}
+          canConvertHeat={canConvertHeat}
+          compact={compact}
+          onCommand={onCommand}
+        />
+      ) : (
+        <div className="relative aspect-[2062/1500] w-full overflow-hidden rounded-lg border border-zinc-700/80 shadow-xl">
+          <img
+            src={playerBoardUrl}
+            alt="Original Terraforming Mars Player Board"
+            onError={() => setBgStage((s) => (s === 'wsrv' ? 'direct' : 'metal'))}
+            className="block h-full w-full select-none object-cover"
+          />
 
-          return (
-            <div
-              key={key}
-              className={`relative flex flex-col gap-1.5 rounded-lg border border-zinc-700/70 bg-zinc-900/65 p-1.5 shadow-inner ${
-                isEnergy ? 'z-10' : ''
-              }`}
-            >
-              {/* Compartment Header + Rule Legend / Interactive Conversion */}
-              <div className="flex items-center justify-between gap-1">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <ResourceBadge resource={key} size={20} />
-                  <span className="truncate font-display text-[11px] font-extrabold uppercase tracking-wide text-zinc-200">
-                    {label}
+          {/* 6 Physical Resource Cube Wells */}
+          {COMPARTMENT_ORDER.map(({ key }) => {
+            const rect = WELL_RECTS[key];
+            const stock = inspected.stock[key];
+            return (
+              <div
+                key={`well-${key}`}
+                data-testid={`cube-well-${key}`}
+                style={{
+                  left: `${(rect.x / PLAYER_BOARD_W) * 100}%`,
+                  top: `${(rect.y / PLAYER_BOARD_H) * 100}%`,
+                  width: `${(rect.w / PLAYER_BOARD_W) * 100}%`,
+                  height: `${(rect.h / PLAYER_BOARD_H) * 100}%`,
+                }}
+                className="absolute flex flex-col justify-between p-[1.2%]"
+              >
+                <div className="flex items-start justify-between gap-1">
+                  <div className="min-w-0 flex-1 pr-1">
+                    <CubeCluster amount={stock} compact={compact} />
+                  </div>
+                  <span className="shrink-0 rounded bg-zinc-950/88 px-1.5 py-0.5 font-display text-[10px] font-black text-zinc-100 shadow ring-1 ring-white/25 sm:text-xs">
+                    {stock}
                   </span>
                 </div>
 
-                {key === 'megacredits' && (
-                  <span className="text-[10px] font-mono text-zinc-400">min -5</span>
-                )}
-                {key === 'steel' && (
-                  <span
-                    className={`text-[10px] font-mono font-bold ${
-                      caps.steelValue > 2 ? 'text-emerald-300' : 'text-zinc-300'
-                    }`}
-                  >
-                    1 = {caps.steelValue} M€
-                  </span>
-                )}
-                {key === 'titanium' && (
-                  <span
-                    className={`text-[10px] font-mono font-bold ${
-                      caps.titaniumValue > 3 ? 'text-emerald-300' : 'text-zinc-300'
-                    }`}
-                  >
-                    1 = {caps.titaniumValue} M€
-                  </span>
-                )}
-                {key === 'plants' &&
-                  (canConvertPlants && onCommand ? (
+                {/* Live conversion modifiers & interactive conversion triggers */}
+                <div className="flex items-end justify-between gap-1">
+                  {key === 'steel' &&
+                    (caps.steelValue > 2 ? (
+                      <span className="rounded border border-emerald-400 bg-emerald-950/90 px-1.5 py-0.5 font-mono text-[9.5px] font-black text-emerald-200 shadow">
+                        1 = {caps.steelValue} M€
+                      </span>
+                    ) : (
+                      <span className="sr-only">1 = {caps.steelValue} M€</span>
+                    ))}
+
+                  {key === 'titanium' &&
+                    (caps.titaniumValue > 3 ? (
+                      <span className="rounded border border-emerald-400 bg-emerald-950/90 px-1.5 py-0.5 font-mono text-[9.5px] font-black text-emerald-200 shadow">
+                        1 = {caps.titaniumValue} M€
+                      </span>
+                    ) : (
+                      <span className="sr-only">1 = {caps.titaniumValue} M€</span>
+                    ))}
+
+                  {key === 'plants' && canConvertPlants && onCommand && (
                     <button
                       type="button"
                       onClick={() =>
                         onCommand({ type: 'CONVERT_PLANTS', playerId: inspected.id })
                       }
-                      className="rounded border border-emerald-400 bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-200 shadow-sm hover:bg-emerald-500/40"
+                      className="rounded border-2 border-emerald-300 bg-emerald-900/95 px-2 py-0.5 text-[10px] font-black text-emerald-100 shadow-lg hover:bg-emerald-700"
                     >
                       {plantCost} 🌿 → 🌳
                     </button>
-                  ) : (
-                    <span className="text-[10px] font-semibold text-zinc-400">
-                      {plantCost} 🌿 → 🌳
-                    </span>
-                  ))}
-                {key === 'heat' &&
-                  (canConvertHeat && onCommand ? (
+                  )}
+
+                  {key === 'energy' && (
+                    <span
+                      data-testid="energy-to-heat-arrow"
+                      title="Unspent Energy becomes Heat at end of generation"
+                      className="pointer-events-none ml-auto h-3 w-3 rounded-full bg-amber-400/20"
+                    />
+                  )}
+
+                  {key === 'heat' && canConvertHeat && onCommand && (
                     <button
                       type="button"
                       onClick={() =>
                         onCommand({ type: 'CONVERT_HEAT', playerId: inspected.id })
                       }
-                      className="rounded border border-orange-400 bg-orange-500/25 px-1.5 py-0.5 text-[10px] font-extrabold text-orange-200 shadow-sm hover:bg-orange-500/40"
+                      className="rounded border-2 border-orange-300 bg-orange-900/95 px-2 py-0.5 text-[10px] font-black text-orange-100 shadow-lg hover:bg-orange-700"
                     >
                       8 🔥 → +2°C
                     </button>
-                  ) : (
-                    <span className="text-[10px] font-semibold text-zinc-400">8 🔥 → +2°C</span>
-                  ))}
-              </div>
-
-              {/* Numbered Striped Brown Production Track */}
-              <ProductionTrack
-                resource={key}
-                production={prod}
-                playerColor={inspected.color}
-              />
-
-              {/* Dual-Layer Recessed Metallic Cube Well */}
-              <CubeWell amount={stock} resource={key} compact={compact} />
-
-              {/* Iconic Energy -> Heat Bridge Arrow */}
-              {isEnergy && (
-                <div
-                  data-testid="energy-to-heat-arrow"
-                  title="End of generation: unspent Energy transfers into Heat"
-                  className="pointer-events-none absolute -right-3 top-1/2 z-20 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full border border-amber-200/80 bg-gradient-to-r from-purple-700 via-red-600 to-orange-500 text-[10px] font-black text-white shadow-lg"
-                >
-                  →
+                  )}
                 </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+              </div>
+            );
+          })}
+
+          {/* 6 Physical Brown Production Track Overlays */}
+          {COMPARTMENT_ORDER.map(({ key }) => {
+            const prod = inspected.production[key];
+            const clampedSlot = Math.min(10, Math.max(-5, prod));
+            const onesSlot = prod < 0 ? clampedSlot : prod <= 10 ? prod : prod % 10;
+            const tensBonus = prod > 10 ? Math.floor(prod / 10) * 10 : 0;
+            const markerRect = getProdSlotRect(key, onesSlot);
+            const tenRect = tensBonus > 0 ? getProdSlotRect(key, 10) : null;
+
+            return (
+              <div
+                key={`prod-${key}`}
+                data-testid={`prod-track-${key}`}
+                className="pointer-events-none absolute inset-0"
+              >
+                <div
+                  style={{
+                    left: `${(markerRect.x / PLAYER_BOARD_W) * 100}%`,
+                    top: `${(markerRect.y / PLAYER_BOARD_H) * 100}%`,
+                    width: `${(75 / PLAYER_BOARD_W) * 100}%`,
+                    height: `${(70 / PLAYER_BOARD_H) * 100}%`,
+                  }}
+                  className="absolute p-[1px]"
+                >
+                  <span
+                    data-testid={`prod-marker-${key}`}
+                    style={{ backgroundColor: colorHex }}
+                    className="flex h-full w-full items-center justify-center rounded-[3px] border-2 border-white font-mono text-[9px] font-black text-white shadow-[0_2px_6px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.45)] sm:text-xs"
+                    title={`${key} production: ${prod}`}
+                  >
+                    {onesSlot}
+                  </span>
+                </div>
+
+                {tenRect && (
+                  <div
+                    style={{
+                      left: `${(tenRect.x / PLAYER_BOARD_W) * 100}%`,
+                      top: `${(tenRect.y / PLAYER_BOARD_H) * 100}%`,
+                      width: `${(75 / PLAYER_BOARD_W) * 100}%`,
+                      height: `${(70 / PLAYER_BOARD_H) * 100}%`,
+                    }}
+                    className="absolute p-[1px]"
+                  >
+                    <span
+                      className="flex h-full w-full items-center justify-center rounded-[3px] border-2 border-amber-200 bg-amber-600/95 font-mono text-[8px] font-black text-white shadow-[0_2px_6px_rgba(0,0,0,0.9)] sm:text-[10px]"
+                      title={`+${tensBonus} production tier`}
+                    >
+                      +{tensBonus}
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 };

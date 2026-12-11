@@ -6,6 +6,8 @@ import { createGame, projectForPlayer } from '@maaars/engine';
 import { App } from '../App';
 import { CardView, buildWsrvCardUrl } from '../components/CardView';
 import { decomposeResourceCubes, PlayerBoardMat } from '../components/PlayerBoardMat';
+import { MarsBoardStage } from '../components/MarsBoardStage';
+import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
 
 describe('@maaars/web tabletop UI', () => {
   it('renders CardView schematic frame with live discount, token, and action cube overlays', () => {
@@ -158,5 +160,44 @@ describe('@maaars/web tabletop UI', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /8 🌿 → 🌳/i }));
     expect(onCommand).toHaveBeenCalledWith({ type: 'CONVERT_PLANTS', playerId: 'p1' });
+  });
+
+  it('renders original Tharsis board, all 61 hexes, and interactive Standard Projects', () => {
+    const state = createGame({
+      seed: 'board-test',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'blue' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.players[0].stock.megacredits = 20;
+
+    const view = projectForPlayer(state, 'p1');
+    const onCommand = vi.fn();
+
+    const { container } = render(
+      <MarsBoardStage view={view} canAct onCommand={onCommand} />,
+    );
+
+    const img = screen.getByAltText('Original Tharsis Board') as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe(
+      buildWsrvAssetUrl(TABLETOP_ASSET_URLS.tharsisBoard, 1773, 88),
+    );
+    expect(container.querySelectorAll('[data-hex-id]')).toHaveLength(61);
+    expect(screen.getByTestId('board-oxygen-marker')).toBeTruthy();
+    expect(screen.getByTestId('board-temp-marker')).toBeTruthy();
+    expect(screen.getByTestId('board-gen-marker')).toBeTruthy();
+
+    expect(screen.getByRole('button', { name: 'Milestone: Terraformer' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Award: Landlord' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Standard Project: Power Plant' }));
+    expect(onCommand).toHaveBeenCalledWith({
+      type: 'STANDARD_PROJECT',
+      playerId: 'p1',
+      projectId: 'power_plant',
+      payment: { megacredits: 11, steel: 0, titanium: 0, heat: 0, microbes: 0 },
+    });
   });
 });
