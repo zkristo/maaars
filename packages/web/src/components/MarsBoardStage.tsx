@@ -112,7 +112,8 @@ function renderPlayerCubeSvg(
   const half = size / 2;
   const x = cx - half;
   const y = cy - half;
-  const bg = PLAYER_COLOR_HEX[color].bg;
+  const rx = Math.max(2, size * 0.16);
+  const palette = PLAYER_COLOR_HEX[color];
   return (
     <g key={key} style={{ pointerEvents: 'none' }}>
       {title && <title>{title}</title>}
@@ -121,22 +122,83 @@ function renderPlayerCubeSvg(
         y={y + 3}
         width={size}
         height={size}
-        rx={Math.max(2, size * 0.16)}
-        fill="rgba(0,0,0,0.65)"
+        rx={rx}
+        fill="rgba(0,0,0,0.55)"
       />
       <rect
         x={x}
         y={y}
         width={size}
         height={size}
-        rx={Math.max(2, size * 0.16)}
-        fill={bg}
-        stroke="#ffffff"
-        strokeWidth={2}
+        rx={rx}
+        fill={palette.glass}
+        stroke={palette.edge}
+        strokeWidth={2.2}
+      />
+      <path
+        d={`M ${x + size - 2} ${y + 3} L ${x + size - 2} ${y + size - 2} L ${x + 3} ${y + size - 2}`}
+        fill="none"
+        stroke={palette.shadow}
+        strokeWidth={2.5}
       />
       <polygon
-        points={`${x + 2},${y + 2} ${x + size - 2},${y + 2} ${x + 2},${y + size * 0.65}`}
-        fill="rgba(255,255,255,0.34)"
+        points={`${x + 2},${y + 2} ${x + size - 3},${y + 2} ${x + 2},${y + size * 0.62}`}
+        fill="rgba(255,255,255,0.38)"
+      />
+    </g>
+  );
+}
+
+function renderWhiteGlobalCubeSvg(
+  cx: number,
+  cy: number,
+  size: number,
+  testId: string,
+  title: string,
+) {
+  const half = size / 2;
+  const x = cx - half;
+  const y = cy - half;
+  return (
+    <g style={{ pointerEvents: 'none' }} data-testid={testId}>
+      <title>{title}</title>
+      <rect
+        x={x + 2.5}
+        y={y + 3.5}
+        width={size}
+        height={size}
+        rx={7}
+        fill="rgba(0,0,0,0.62)"
+      />
+      <rect
+        x={x - 1}
+        y={y - 1}
+        width={size + 2}
+        height={size + 2}
+        rx={7.5}
+        fill="none"
+        stroke="rgba(15,23,42,0.72)"
+        strokeWidth={2}
+      />
+      <rect
+        x={x}
+        y={y}
+        width={size}
+        height={size}
+        rx={7}
+        fill="rgba(255, 255, 255, 0.48)"
+        stroke="#ffffff"
+        strokeWidth={2.8}
+      />
+      <path
+        d={`M ${x + size - 3} ${y + 4} L ${x + size - 3} ${y + size - 3} L ${x + 4} ${y + size - 3}`}
+        fill="none"
+        stroke="rgba(203, 213, 225, 0.75)"
+        strokeWidth={2.4}
+      />
+      <polygon
+        points={`${x + 3},${y + 3} ${x + size - 4},${y + 3} ${x + 3},${y + size * 0.62}`}
+        fill="rgba(255, 255, 255, 0.52)"
       />
     </g>
   );
@@ -432,7 +494,7 @@ export const MarsBoardStage: React.FC<{
   const genPos = getTrTrackPos(view.generation);
 
   return (
-    <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-zinc-800 bg-[#040308] shadow-2xl">
+    <main className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#040308]">
       {/* Reliable image preloader to drive wsrv -> direct -> vector fallback */}
       {bgStage !== 'vector' && (
         <img
@@ -690,20 +752,15 @@ export const MarsBoardStage: React.FC<{
           );
         })}
 
-        {/* 4. Ocean Tile Supply Counter Overlay (when < 9 left) */}
+        {/* 4. Ocean Supply Reserve & Larger White Cube (0 - 9) */}
         {view.globals.oceansPlaced > 0 && (
           <g style={{ pointerEvents: 'none' }}>
-            <polygon
-              points={hexPolygonPoints(1413, 188, 60)}
-              fill="#0369a1"
-              stroke="#7dd3fc"
-              strokeWidth={4}
-            />
+            <circle cx={1413} cy={188} r={34} fill="#0369a1" />
             <text
               x={1413}
               y={202}
               textAnchor="middle"
-              fontSize="44"
+              fontSize="40"
               fontWeight="900"
               fill={oceansRemaining === 0 ? '#86efac' : '#facc15'}
             >
@@ -711,52 +768,31 @@ export const MarsBoardStage: React.FC<{
             </text>
           </g>
         )}
+        {renderWhiteGlobalCubeSvg(
+          1413,
+          188,
+          46,
+          'board-ocean-marker',
+          `Oceans: ${view.globals.oceansPlaced}/9 (${oceansRemaining} remaining)`,
+        )}
 
-        {/* 5. Curved Oxygen Marker (0% - 14%) */}
-        <g style={{ pointerEvents: 'none' }} data-testid="board-oxygen-marker">
-          <title>Oxygen: {view.globals.oxygen}%</title>
-          <rect
-            x={o2X - 15}
-            y={o2Y - 15}
-            width={30}
-            height={30}
-            rx={5}
-            fill="rgba(224, 242, 254, 0.9)"
-            stroke="#0284c7"
-            strokeWidth={3}
-          />
-          <rect
-            x={o2X - 11}
-            y={o2Y - 11}
-            width={22}
-            height={10}
-            rx={2}
-            fill="rgba(255,255,255,0.65)"
-          />
-        </g>
+        {/* 5. Curved Oxygen White Cube (0% - 14%) */}
+        {renderWhiteGlobalCubeSvg(
+          o2X,
+          o2Y,
+          44,
+          'board-oxygen-marker',
+          `Oxygen: ${view.globals.oxygen}%`,
+        )}
 
-        {/* 6. Vertical Thermometer Marker (-30°C to +8°C) */}
-        <g style={{ pointerEvents: 'none' }} data-testid="board-temp-marker">
-          <title>Temperature: {view.globals.temperature}°C</title>
-          <rect
-            x={1582 - 15}
-            y={tempY - 15}
-            width={30}
-            height={30}
-            rx={5}
-            fill="rgba(254, 226, 226, 0.92)"
-            stroke="#dc2626"
-            strokeWidth={3}
-          />
-          <rect
-            x={1582 - 11}
-            y={tempY - 11}
-            width={22}
-            height={10}
-            rx={2}
-            fill="rgba(255,255,255,0.65)"
-          />
-        </g>
+        {/* 6. Vertical Thermometer White Cube (-30°C to +8°C) */}
+        {renderWhiteGlobalCubeSvg(
+          1582,
+          tempY,
+          44,
+          'board-temp-marker',
+          `Temperature: ${view.globals.temperature}°C`,
+        )}
 
         {/* Quick Plant & Heat Conversion Buttons on Board when Eligible */}
         {canConvertPlants && viewer && (
@@ -1066,22 +1102,30 @@ export const MarsBoardStage: React.FC<{
         <g style={{ pointerEvents: 'none' }} data-testid="board-gen-marker">
           <title>Generation {view.generation}</title>
           <rect
-            x={genPos.x - 14}
-            y={genPos.y - 14}
-            width={28}
-            height={28}
-            rx={4}
-            fill="#18181b"
+            x={genPos.x - 15}
+            y={genPos.y - 15}
+            width={34}
+            height={34}
+            rx={5}
+            fill="rgba(0,0,0,0.6)"
+          />
+          <rect
+            x={genPos.x - 17}
+            y={genPos.y - 17}
+            width={34}
+            height={34}
+            rx={5}
+            fill="rgba(255, 255, 255, 0.48)"
             stroke="#facc15"
-            strokeWidth={3}
+            strokeWidth={2.8}
           />
           <text
             x={genPos.x}
             y={genPos.y + 5}
             textAnchor="middle"
-            fontSize="13"
+            fontSize="14"
             fontWeight="900"
-            fill="#fde047"
+            fill="#09090b"
           >
             G{view.generation}
           </text>

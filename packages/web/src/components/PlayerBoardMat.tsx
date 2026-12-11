@@ -91,11 +91,15 @@ const CubeCluster: React.FC<{ amount: number; compact: boolean }> = ({ amount, c
         <span
           key={`g-${i}`}
           data-cube-tier="gold"
-          title="10 Resource Cube (Gold)"
-          style={{ transform: `rotate(${CUBE_ROTATIONS[i % CUBE_ROTATIONS.length]}deg)` }}
+          title="10 Resource Cube (Gold Crystal)"
+          style={{
+            transform: `rotate(${CUBE_ROTATIONS[i % CUBE_ROTATIONS.length]}deg)`,
+            background:
+              'linear-gradient(135deg, rgba(254,240,138,0.72) 0%, rgba(250,204,21,0.58) 48%, rgba(180,83,9,0.72) 100%)',
+          }}
           className={`${
             compact ? 'h-3 w-3 sm:h-3.5 sm:w-3.5' : 'h-3.5 w-3.5 sm:h-4 sm:w-4'
-          } inline-block shrink-0 rounded-[2px] border border-yellow-100/90 bg-gradient-to-br from-yellow-200 via-amber-400 to-yellow-800 shadow-[0_2px_4px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.75)]`}
+          } inline-block shrink-0 rounded-[3px] border border-yellow-100/90 shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.85)] backdrop-blur-[1px]`}
         />
       ))}
       {overflow > 0 && (
@@ -107,26 +111,30 @@ const CubeCluster: React.FC<{ amount: number; compact: boolean }> = ({ amount, c
         <span
           key={`s-${i}`}
           data-cube-tier="silver"
-          title="5 Resource Cube (Silver)"
+          title="5 Resource Cube (Silver Crystal)"
           style={{
             transform: `rotate(${CUBE_ROTATIONS[(goldShown + i) % CUBE_ROTATIONS.length]}deg)`,
+            background:
+              'linear-gradient(135deg, rgba(255,255,255,0.76) 0%, rgba(226,232,240,0.52) 48%, rgba(100,116,139,0.68) 100%)',
           }}
           className={`${
             compact ? 'h-2.5 w-2.5 sm:h-3 sm:w-3' : 'h-3 w-3 sm:h-3.5 sm:w-3.5'
-          } inline-block shrink-0 rounded-[2px] border border-white/90 bg-gradient-to-br from-white via-slate-300 to-slate-600 shadow-[0_2px_4px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.85)]`}
+          } inline-block shrink-0 rounded-[3px] border border-white/95 shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.9)] backdrop-blur-[1px]`}
         />
       ))}
       {Array.from({ length: copper }).map((_, i) => (
         <span
           key={`c-${i}`}
           data-cube-tier="copper"
-          title="1 Resource Cube (Copper)"
+          title="1 Resource Cube (Copper Crystal)"
           style={{
             transform: `rotate(${CUBE_ROTATIONS[(goldShown + silver + i) % CUBE_ROTATIONS.length]}deg)`,
+            background:
+              'linear-gradient(135deg, rgba(254,215,170,0.74) 0%, rgba(234,88,12,0.56) 48%, rgba(124,45,18,0.72) 100%)',
           }}
           className={`${
             compact ? 'h-2 w-2 sm:h-2.5 sm:w-2.5' : 'h-2.5 w-2.5 sm:h-3 sm:w-3'
-          } inline-block shrink-0 rounded-[2px] border border-orange-200/85 bg-gradient-to-br from-orange-200 via-orange-500 to-amber-950 shadow-[0_2px_4px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.6)]`}
+          } inline-block shrink-0 rounded-[3px] border border-orange-200/90 shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.7)] backdrop-blur-[1px]`}
         />
       ))}
     </div>
@@ -278,6 +286,7 @@ export const PlayerBoardMat: React.FC<{
   inspectedPlayerId: string;
   canAct?: boolean;
   compact?: boolean;
+  bare?: boolean;
   onInspectCard?: (card: CardDef) => void;
   onCommand?: (cmd: PlayerCommand) => void;
 }> = ({
@@ -285,6 +294,7 @@ export const PlayerBoardMat: React.FC<{
   inspectedPlayerId,
   canAct = false,
   compact = false,
+  bare = false,
   onInspectCard,
   onCommand,
 }) => {
@@ -297,7 +307,8 @@ export const PlayerBoardMat: React.FC<{
 
   const corp = inspected.corporationId ? getCardOrThrow(inspected.corporationId) : null;
   const isFirstPlayer = view.players[view.firstPlayerIndex]?.id === inspected.id;
-  const colorHex = PLAYER_COLOR_HEX[inspected.color].bg;
+  const palette = PLAYER_COLOR_HEX[inspected.color];
+  const colorHex = palette.bg;
 
   const caps = getPaymentCapabilities(queryState, inspected.id, { cost: 0 });
   const plantCost = getGreeneryPlantCost(queryState, inspected.id);
@@ -330,10 +341,14 @@ export const PlayerBoardMat: React.FC<{
   return (
     <section
       data-testid="player-board-mat"
-      style={{ borderTopColor: colorHex }}
-      className="tm-player-board rounded-xl border border-zinc-700/80 border-t-4 p-1.5 sm:p-2"
+      style={bare ? undefined : { borderTopColor: colorHex }}
+      className={
+        bare
+          ? 'w-full'
+          : 'tm-player-board rounded-xl border border-zinc-700/80 border-t-4 p-1.5 sm:p-2'
+      }
     >
-      {!compact && (
+      {!compact && !bare && (
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-700/60 pb-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span
@@ -384,7 +399,13 @@ export const PlayerBoardMat: React.FC<{
           onCommand={onCommand}
         />
       ) : (
-        <div className="relative aspect-[2062/1500] w-full overflow-hidden rounded-lg border border-zinc-700/80 shadow-xl">
+        <div
+          className={
+            bare
+              ? 'relative aspect-[2062/1500] w-full overflow-hidden'
+              : 'relative aspect-[2062/1500] w-full overflow-hidden rounded-lg border border-zinc-700/80 shadow-xl'
+          }
+        >
           <img
             src={playerBoardUrl}
             alt="Original Terraforming Mars Player Board"
@@ -499,11 +520,14 @@ export const PlayerBoardMat: React.FC<{
                 >
                   <span
                     data-testid={`prod-marker-${key}`}
-                    style={{ backgroundColor: colorHex }}
-                    className="flex h-full w-full items-center justify-center rounded-[3px] border-2 border-white font-mono text-[9px] font-black text-white shadow-[0_2px_6px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.45)] sm:text-xs"
+                    style={{
+                      background: `linear-gradient(135deg, rgba(255,255,255,0.42) 0%, ${palette.glass} 42%, ${palette.shadow} 100%)`,
+                      borderColor: palette.edge,
+                    }}
+                    className="flex h-full w-full items-center justify-center rounded-[4px] border-2 shadow-[0_2px_6px_rgba(0,0,0,0.75),inset_0_1px_1px_rgba(255,255,255,0.65)]"
                     title={`${key} production: ${prod}`}
                   >
-                    {onesSlot}
+                    <span className="sr-only">{onesSlot}</span>
                   </span>
                 </div>
 
@@ -518,10 +542,16 @@ export const PlayerBoardMat: React.FC<{
                     className="absolute p-[1px]"
                   >
                     <span
-                      className="flex h-full w-full items-center justify-center rounded-[3px] border-2 border-amber-200 bg-amber-600/95 font-mono text-[8px] font-black text-white shadow-[0_2px_6px_rgba(0,0,0,0.9)] sm:text-[10px]"
+                      style={{
+                        background: `linear-gradient(135deg, rgba(255,255,255,0.42) 0%, ${palette.glass} 42%, ${palette.shadow} 100%)`,
+                        borderColor: palette.edge,
+                      }}
+                      className="relative flex h-full w-full items-center justify-center rounded-[4px] border-2 shadow-[0_2px_6px_rgba(0,0,0,0.75),inset_0_1px_1px_rgba(255,255,255,0.65)]"
                       title={`+${tensBonus} production tier`}
                     >
-                      +{tensBonus}
+                      <span className="font-mono text-[8px] font-black text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] sm:text-[10px]">
+                        +{tensBonus}
+                      </span>
                     </span>
                   </div>
                 )}

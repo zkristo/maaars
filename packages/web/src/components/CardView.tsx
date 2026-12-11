@@ -203,7 +203,7 @@ export const CardView: React.FC<CardViewProps> = ({
   effectiveCost,
   resourceCount = 0,
   actionUsed = false,
-  playerColor = 'blue',
+  playerColor = 'yellow',
   selected = false,
   lockedReason,
   preferSchematic = false,
@@ -289,8 +289,11 @@ export const CardView: React.FC<CardViewProps> = ({
           title="Action used this generation"
         >
           <span
-            className="inline-block h-2.5 w-2.5 rounded-[2px] border border-white/80"
-            style={{ backgroundColor: PLAYER_COLOR_HEX[playerColor].bg }}
+            className="inline-block h-2.5 w-2.5 rounded-[2px] border"
+            style={{
+              backgroundColor: PLAYER_COLOR_HEX[playerColor].glass,
+              borderColor: PLAYER_COLOR_HEX[playerColor].ring,
+            }}
           />
           <span className="text-[8.5px] font-bold uppercase text-zinc-200">Used</span>
         </div>

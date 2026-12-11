@@ -15,10 +15,10 @@ import { hashSeed, shuffleWithRng } from './rng';
 export type PlayerColor = 'blue' | 'red' | 'green' | 'yellow' | 'purple';
 
 export const PLAYER_COLORS: readonly PlayerColor[] = [
-  'blue',
-  'red',
-  'green',
   'yellow',
+  'red',
+  'blue',
+  'green',
   'purple',
 ];
 

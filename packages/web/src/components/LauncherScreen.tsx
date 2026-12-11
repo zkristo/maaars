@@ -86,9 +86,9 @@ export const LauncherScreen: React.FC<{
   const handleLaunchLocal = () => {
     const players: CreateGameConfig['players'] = [];
     if (localPreset === 'solo') {
-      players.push({ id: 'p1', name: playerName || 'Solo Pioneer', color: 'blue' });
+      players.push({ id: 'p1', name: playerName || 'Solo Pioneer', color: 'yellow' });
     } else if (localPreset === 'bots') {
-      players.push({ id: 'p1', name: playerName || 'You', color: 'blue' });
+      players.push({ id: 'p1', name: playerName || 'You', color: 'yellow' });
       for (let i = 0; i < botCount; i++) {
         players.push({
           id: `p${i + 2}`,

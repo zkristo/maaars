@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { CARDS_BY_ID } from '@maaars/cards';
-import { createGame, projectForPlayer } from '@maaars/engine';
+import { createGame, PLAYER_COLORS, projectForPlayer } from '@maaars/engine';
 import { App } from '../App';
 import { CardView, buildWsrvCardUrl } from '../components/CardView';
 import { decomposeResourceCubes, PlayerBoardMat } from '../components/PlayerBoardMat';
@@ -76,21 +76,25 @@ describe('@maaars/web tabletop UI', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: /Confirm Setup & Launch/i }));
 
-    // Mobile 4-tab bottom navigation bar is mounted
-    const mapTab = screen.getByTestId('mobile-tab-board');
+    expect(screen.getByTestId('mobile-tab-board')).toBeTruthy();
     const handTab = screen.getByTestId('mobile-tab-hand');
     const tableauTab = screen.getByTestId('mobile-tab-tableau');
     const actionsTab = screen.getByTestId('mobile-tab-actions');
-    expect(mapTab).toBeTruthy();
     expect(handTab).toBeTruthy();
     expect(tableauTab).toBeTruthy();
     expect(actionsTab).toBeTruthy();
 
-    // Switch to Hand tab and verify hand controls appear
+    // Nothing above the map (<header> removed), and both Tharsis Board + Player Mat stay visible together
+    expect(document.querySelector('header')).toBeNull();
+    expect(screen.getByAltText('Original Tharsis Board')).toBeTruthy();
+    expect(screen.getByTestId('player-board-mat')).toBeTruthy();
+    expect(PLAYER_COLORS[0]).toBe('yellow');
+
+    // Open Hand drawer and verify hand filter controls appear
     fireEvent.click(handTab);
     expect(screen.getByRole('button', { name: 'Playable' })).toBeTruthy();
 
-    // Switch to Actions tab and verify global controls / standard projects render
+    // Open Actions drawer and verify global controls / standard projects render
     fireEvent.click(actionsTab);
     expect(screen.getAllByText(/Standard Projects/i).length).toBeGreaterThanOrEqual(1);
   });
@@ -185,8 +189,12 @@ describe('@maaars/web tabletop UI', () => {
       buildWsrvAssetUrl(TABLETOP_ASSET_URLS.tharsisBoard, 1773, 88),
     );
     expect(container.querySelectorAll('[data-hex-id]')).toHaveLength(61);
-    expect(screen.getByTestId('board-oxygen-marker')).toBeTruthy();
-    expect(screen.getByTestId('board-temp-marker')).toBeTruthy();
+    const o2Cube = screen.getByTestId('board-oxygen-marker');
+    const tempCube = screen.getByTestId('board-temp-marker');
+    const oceanCube = screen.getByTestId('board-ocean-marker');
+    expect(o2Cube.querySelector('rect[width="44"][fill="rgba(255, 255, 255, 0.48)"]')).toBeTruthy();
+    expect(tempCube.querySelector('rect[width="44"][fill="rgba(255, 255, 255, 0.48)"]')).toBeTruthy();
+    expect(oceanCube.querySelector('rect[width="46"][fill="rgba(255, 255, 255, 0.48)"]')).toBeTruthy();
     expect(screen.getByTestId('board-gen-marker')).toBeTruthy();
 
     expect(screen.getByRole('button', { name: 'Milestone: Terraformer' })).toBeTruthy();

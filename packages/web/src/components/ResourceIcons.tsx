@@ -2,13 +2,58 @@ import React from 'react';
 import { CardResource, Resource, Tag } from '@maaars/cards';
 import { PlayerColor } from '@maaars/engine';
 
-export const PLAYER_COLOR_HEX: Record<PlayerColor | 'neutral', { bg: string; ring: string; label: string }> = {
-  blue: { bg: '#3b82f6', ring: '#93c5fd', label: 'Blue' },
-  red: { bg: '#ef4444', ring: '#fca5a5', label: 'Red' },
-  green: { bg: '#22c55e', ring: '#86efac', label: 'Green' },
-  yellow: { bg: '#eab308', ring: '#fde047', label: 'Yellow' },
-  purple: { bg: '#a855f7', ring: '#d8b4fe', label: 'Purple' },
-  neutral: { bg: '#94a3b8', ring: '#cbd5e1', label: 'Neutral' },
+export const PLAYER_COLOR_HEX: Record<
+  PlayerColor | 'neutral',
+  { bg: string; glass: string; edge: string; shadow: string; ring: string; label: string }
+> = {
+  yellow: {
+    bg: '#eab308',
+    glass: 'rgba(250, 204, 21, 0.46)',
+    edge: 'rgba(254, 249, 195, 0.95)',
+    shadow: 'rgba(161, 98, 7, 0.65)',
+    ring: '#fde047',
+    label: 'Yellow',
+  },
+  red: {
+    bg: '#ef4444',
+    glass: 'rgba(239, 68, 68, 0.46)',
+    edge: 'rgba(254, 202, 202, 0.92)',
+    shadow: 'rgba(153, 27, 27, 0.65)',
+    ring: '#fca5a5',
+    label: 'Red',
+  },
+  blue: {
+    bg: '#3b82f6',
+    glass: 'rgba(59, 130, 246, 0.46)',
+    edge: 'rgba(191, 219, 254, 0.92)',
+    shadow: 'rgba(30, 58, 138, 0.65)',
+    ring: '#93c5fd',
+    label: 'Blue',
+  },
+  green: {
+    bg: '#22c55e',
+    glass: 'rgba(34, 197, 94, 0.46)',
+    edge: 'rgba(187, 247, 208, 0.92)',
+    shadow: 'rgba(20, 83, 45, 0.65)',
+    ring: '#86efac',
+    label: 'Green',
+  },
+  purple: {
+    bg: '#a855f7',
+    glass: 'rgba(168, 85, 247, 0.46)',
+    edge: 'rgba(233, 213, 255, 0.92)',
+    shadow: 'rgba(88, 28, 135, 0.65)',
+    ring: '#d8b4fe',
+    label: 'Purple',
+  },
+  neutral: {
+    bg: '#94a3b8',
+    glass: 'rgba(148, 163, 184, 0.46)',
+    edge: 'rgba(241, 245, 249, 0.9)',
+    shadow: 'rgba(51, 65, 85, 0.65)',
+    ring: '#cbd5e1',
+    label: 'Neutral',
+  },
 };
 
 export const ResourceBadge: React.FC<{
