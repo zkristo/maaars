@@ -1,20 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import { CardDef } from '@maaars/cards';
-import { CreateGameConfig, PlayerCommand } from '@maaars/engine';
+import { CardDef, getCardOrThrow } from '@maaars/cards';
+import {
+  CreateGameConfig,
+  getGreeneryPlantCost,
+  PlayerCommand,
+} from '@maaars/engine';
 import {
   GameSessionSnapshot,
   LocalTransport,
   PartyTransport,
 } from '@maaars/multiplayer';
-import { X } from 'lucide-react';
+import { Globe2, Layers, LayoutGrid, X, Zap } from 'lucide-react';
 import { BottomCardDock } from './components/BottomCardDock';
 import { CardLightbox } from './components/CardLightbox';
 import { LauncherScreen } from './components/LauncherScreen';
 import { LeftGlobalRail } from './components/LeftGlobalRail';
 import { MarsBoardStage } from './components/MarsBoardStage';
+import { MobileCardPane } from './components/MobileCardPane';
 import { GameOverModal, ResearchModal, SetupModal } from './components/PhaseOverlays';
 import { RightContextRail } from './components/RightContextRail';
 import { TopPlayerMat } from './components/TopPlayerMat';
+import { viewToQueryState } from './utils/viewHelpers';
 
 export function App() {
   const [localTransport, setLocalTransport] = useState<LocalTransport | null>(null);
@@ -24,6 +30,7 @@ export function App() {
   const [selectedHandCardId, setSelectedHandCardId] = useState<string | null>(null);
   const [lightboxCard, setLightboxCard] = useState<CardDef | null>(null);
   const [showLog, setShowLog] = useState(false);
+  const [mobileTab, setMobileTab] = useState<'board' | 'hand' | 'tableau' | 'actions'>('board');
 
   const activeTransport = localTransport ?? partyTransport;
 
@@ -98,6 +105,22 @@ export function App() {
   };
 
   const view = snapshot?.view ?? null;
+  const pendingPromptId = view?.pendingPrompt?.id;
+  const pendingPromptKind = view?.pendingPrompt?.kind;
+  const pendingPromptPlayer = view?.pendingPrompt?.playerId;
+  const currentViewerId = view?.viewerId;
+
+  useEffect(() => {
+    if (
+      currentViewerId &&
+      pendingPromptPlayer === currentViewerId &&
+      pendingPromptKind === 'selectSpace'
+    ) {
+      setMobileTab('board');
+      setSelectedHandCardId(null);
+    }
+  }, [pendingPromptId, pendingPromptKind, pendingPromptPlayer, currentViewerId]);
+
   if (!view || snapshot?.status !== 'playing') {
     return (
       <>
@@ -125,13 +148,56 @@ export function App() {
   const canAct = Boolean(viewer && (isViewerTurn || isPromptForViewer));
 
   const inspectedId = inspectedPlayerId || viewer?.id || view.players[0].id;
+  const inspectedPlayer =
+    view.players.find((p) => p.id === inspectedId) ?? viewer ?? view.players[0];
+
+  const hasValidSelectedCard = Boolean(
+    selectedHandCardId && view.viewerPrivate?.hand.includes(selectedHandCardId),
+  );
+
+  const showMobileSheet = Boolean(
+    viewer &&
+      ((isPromptForViewer && view.pendingPrompt?.kind !== 'selectSpace') ||
+        (!isPromptForViewer && hasValidSelectedCard) ||
+        (!isPromptForViewer &&
+          canAct &&
+          view.phase === 'PRELUDE_PHASE' &&
+          (view.viewerPrivate?.preludeHand.length ?? 0) > 0) ||
+        (!isPromptForViewer && canAct && view.phase === 'FINAL_GREENERY_PHASE')),
+  );
+
+  const queryState = viewToQueryState(view);
+  const hasReadyActionsOrConv = (() => {
+    if (!canAct || !viewer || view.phase !== 'ACTION_PHASE') return false;
+    const plantCost = getGreeneryPlantCost(queryState, viewer.id);
+    if (viewer.stock.plants >= plantCost) return true;
+    if (viewer.stock.heat >= 8 && view.globals.temperature < 8) return true;
+    if (
+      viewer.corporationId &&
+      !viewer.usedActionCardIds.includes(viewer.corporationId)
+    ) {
+      const corp = getCardOrThrow(viewer.corporationId);
+      if (corp.action || corp.bespoke === 'unmi' || corp.bespoke === 'robinson_industries') {
+        return true;
+      }
+    }
+    return viewer.tableau.some((id) => {
+      if (viewer.usedActionCardIds.includes(id)) return false;
+      const c = getCardOrThrow(id);
+      return Boolean(
+        c.action || c.bespoke === 'search_for_life' || c.bespoke === 'power_infrastructure',
+      );
+    });
+  })();
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100">
+    <div className="flex h-dvh-screen w-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100">
       <TopPlayerMat
         view={view}
         inspectedPlayerId={inspectedId}
         isPassAndPlay={Boolean(snapshot?.isPassAndPlay)}
+        canAct={canAct}
+        onCommand={handleCommand}
         onSelectInspected={setInspectedPlayerId}
         onSwitchPassAndPlaySeat={
           localTransport ? (pid) => localTransport.setViewerSeat(pid) : undefined
@@ -154,8 +220,8 @@ export function App() {
         </div>
       )}
 
-      {/* Main 3-Column Tabletop Stage */}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 lg:flex-row">
+      {/* Desktop 3-Column Tabletop Stage (>= 1024px) */}
+      <div className="hidden min-h-0 flex-1 flex-row gap-2 overflow-hidden p-2 lg:flex">
         <LeftGlobalRail view={view} canAct={canAct} onCommand={handleCommand} />
         <MarsBoardStage view={view} canAct={canAct} onCommand={handleCommand} />
         <RightContextRail
@@ -169,8 +235,8 @@ export function App() {
         />
       </div>
 
-      {/* Bottom Hand / Tableau Dock */}
-      <div className="px-2 pb-2">
+      {/* Desktop Bottom Hand / Tableau Dock (>= 1024px) */}
+      <div className="hidden px-2 pb-2 lg:block">
         <BottomCardDock
           view={view}
           inspectedPlayerId={inspectedId}
@@ -180,6 +246,144 @@ export function App() {
           onInspectCard={setLightboxCard}
           onCommand={handleCommand}
         />
+      </div>
+
+      {/* Mobile-First Main View + Contextual Slide-Up Sheet + 4-Tab Bar (< 1024px) */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          {mobileTab === 'board' && (
+            <div className="flex min-h-0 flex-1 flex-col p-1.5">
+              <MarsBoardStage view={view} canAct={canAct} onCommand={handleCommand} />
+            </div>
+          )}
+
+          {mobileTab === 'hand' && (
+            <MobileCardPane
+              mode="hand"
+              view={view}
+              inspectedPlayerId={inspectedId}
+              selectedHandCardId={selectedHandCardId}
+              canAct={canAct}
+              onSelectHandCard={setSelectedHandCardId}
+              onInspectCard={setLightboxCard}
+              onCommand={handleCommand}
+            />
+          )}
+
+          {mobileTab === 'tableau' && (
+            <MobileCardPane
+              mode="tableau"
+              view={view}
+              inspectedPlayerId={inspectedId}
+              selectedHandCardId={selectedHandCardId}
+              canAct={canAct}
+              onSelectHandCard={setSelectedHandCardId}
+              onInspectCard={setLightboxCard}
+              onCommand={handleCommand}
+            />
+          )}
+
+          {mobileTab === 'actions' && (
+            <div className="thin-scroll flex-1 space-y-2.5 overflow-y-auto p-2">
+              <LeftGlobalRail view={view} canAct={canAct} onCommand={handleCommand} />
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900/90 p-2.5">
+                <RightContextRail
+                  view={view}
+                  inspectedPlayerId={inspectedId}
+                  selectedHandCardId={null}
+                  canAct={canAct}
+                  mode="actionsOnly"
+                  onClearSelectedCard={() => {}}
+                  onInspectCard={setLightboxCard}
+                  onCommand={handleCommand}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {showMobileSheet && (
+          <div className="thin-scroll max-h-[55dvh] shrink-0 overflow-y-auto border-t-2 border-amber-400/80 bg-zinc-900/98 px-3 py-2.5 shadow-[0_-10px_30px_rgba(0,0,0,0.75)]">
+            <RightContextRail
+              view={view}
+              inspectedPlayerId={inspectedId}
+              selectedHandCardId={selectedHandCardId}
+              canAct={canAct}
+              mode="sheet"
+              onClearSelectedCard={() => setSelectedHandCardId(null)}
+              onInspectCard={setLightboxCard}
+              onCommand={handleCommand}
+            />
+          </div>
+        )}
+
+        <nav
+          aria-label="Mobile Navigation"
+          className="grid shrink-0 grid-cols-4 border-t border-zinc-800 bg-zinc-950/98 pb-safe"
+        >
+          {(
+            [
+              {
+                id: 'board' as const,
+                label: 'Map',
+                icon: Globe2,
+                badge: isPromptForViewer && view.pendingPrompt?.kind === 'selectSpace' ? '!' : null,
+                highlight: true,
+              },
+              {
+                id: 'hand' as const,
+                label: 'Hand',
+                icon: Layers,
+                badge: String(view.viewerPrivate?.hand.length ?? 0),
+                highlight: false,
+              },
+              {
+                id: 'tableau' as const,
+                label: 'Tableau',
+                icon: LayoutGrid,
+                badge: String(inspectedPlayer.tableau.length),
+                highlight: false,
+              },
+              {
+                id: 'actions' as const,
+                label: 'Actions',
+                icon: Zap,
+                badge: hasReadyActionsOrConv ? '•' : null,
+                highlight: true,
+              },
+            ]
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = mobileTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-testid={`mobile-tab-${item.id}`}
+                onClick={() => setMobileTab(item.id)}
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-bold transition ${
+                  active ? 'bg-amber-500/10 text-amber-300' : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                <div className="relative">
+                  <Icon className="h-4 w-4" />
+                  {item.badge && (
+                    <span
+                      className={`absolute -right-3 -top-1.5 rounded-full px-1 text-[9px] font-black leading-tight ${
+                        item.highlight
+                          ? 'animate-pulse bg-amber-400 text-zinc-950'
+                          : 'bg-zinc-800 text-zinc-200'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </div>
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
       {/* Phase Modals */}

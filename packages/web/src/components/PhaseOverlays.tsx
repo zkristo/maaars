@@ -46,8 +46,8 @@ export const SetupModal: React.FC<{
   const canSubmit = Boolean(corpId) && remainingMc >= 0 && validPreludes;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="thin-scroll flex max-h-[92vh] w-full max-w-5xl flex-col overflow-y-auto rounded-2xl border border-amber-500/40 bg-zinc-900 p-5 shadow-2xl">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4">
+      <div className="thin-scroll flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-y-auto rounded-2xl border border-amber-500/40 bg-zinc-900 p-3 shadow-2xl sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
           <div>
             <h2 className="font-display text-lg font-black uppercase tracking-wider text-amber-300">
@@ -74,7 +74,7 @@ export const SetupModal: React.FC<{
           <div className="mb-2 text-xs font-bold uppercase tracking-wider text-zinc-300">
             1. Select Corporation
           </div>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap justify-center gap-3 sm:justify-start">
             {offer.corporationIds.map((id) => (
               <CardView
                 key={id}
@@ -94,7 +94,7 @@ export const SetupModal: React.FC<{
             <div className="mb-2 text-xs font-bold uppercase tracking-wider text-fuchsia-300">
               2. Select 2 Preludes ({preludeIds.length} / 2)
             </div>
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap justify-center gap-3 sm:justify-start">
               {offer.preludeIds.map((id) => {
                 const selected = preludeIds.includes(id);
                 return (
@@ -126,7 +126,7 @@ export const SetupModal: React.FC<{
             {view.options.prelude ? '3.' : '2.'} Select Project Cards to Keep (
             {isBeginner ? 'All 10 free!' : `${keepIds.length} kept · ${projectCost} M€`})
           </div>
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap justify-center gap-2.5 sm:justify-start">
             {offer.projectIds.map((id) => {
               const selected = isBeginner || keepIds.includes(id);
               return (
@@ -148,7 +148,17 @@ export const SetupModal: React.FC<{
           </div>
         </div>
 
-        <div className="mt-5 flex justify-end border-t border-zinc-800 pt-3">
+        <div className="sticky bottom-0 -mx-3 -mb-3 mt-4 flex items-center justify-between gap-2 border-t border-zinc-800 bg-zinc-900/95 px-3 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5">
+          <div className="text-xs font-bold text-zinc-300">
+            Remaining:{' '}
+            <span
+              className={`font-display font-black ${
+                remainingMc < 0 ? 'text-red-400' : 'text-emerald-300'
+              }`}
+            >
+              {remainingMc} M€
+            </span>
+          </div>
           <button
             type="button"
             disabled={!canSubmit}
@@ -161,7 +171,7 @@ export const SetupModal: React.FC<{
                 keepCardIds: isBeginner ? offer.projectIds : keepIds,
               })
             }
-            className="rounded-lg bg-gradient-to-b from-amber-400 to-amber-600 px-6 py-2 font-display text-sm font-black uppercase text-zinc-950 shadow-lg hover:from-amber-300 disabled:opacity-40"
+            className="rounded-lg bg-gradient-to-b from-amber-400 to-amber-600 px-4 py-2 font-display text-xs font-black uppercase text-zinc-950 shadow-lg hover:from-amber-300 disabled:opacity-40 sm:px-6 sm:text-sm"
           >
             Confirm Setup &amp; Launch
           </button>
@@ -207,8 +217,8 @@ export const ResearchModal: React.FC<{
 
   if (isDrafting) {
     return (
-      <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-        <div className="w-full max-w-4xl rounded-2xl border border-sky-500/40 bg-zinc-900 p-5 shadow-2xl">
+      <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4">
+        <div className="thin-scroll max-h-[94dvh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-sky-500/40 bg-zinc-900 p-3 shadow-2xl sm:p-5">
           <div className="border-b border-zinc-800 pb-3">
             <h2 className="font-display text-lg font-black text-sky-300">
               Generation {view.generation} · Research Draft ({viewer.name})
@@ -240,8 +250,8 @@ export const ResearchModal: React.FC<{
   const canAfford = totalCost <= viewer.stock.megacredits;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-4xl rounded-2xl border border-amber-500/40 bg-zinc-900 p-5 shadow-2xl">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4">
+      <div className="thin-scroll max-h-[94dvh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-amber-500/40 bg-zinc-900 p-3 shadow-2xl sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
           <div>
             <h2 className="font-display text-lg font-black text-amber-300">
@@ -276,7 +286,7 @@ export const ResearchModal: React.FC<{
           })}
         </div>
 
-        <div className="mt-5 flex justify-end border-t border-zinc-800 pt-3">
+        <div className="sticky bottom-0 -mx-3 -mb-3 mt-4 flex justify-end border-t border-zinc-800 bg-zinc-900/95 px-3 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5">
           <button
             type="button"
             disabled={!canAfford}
@@ -304,8 +314,8 @@ export const GameOverModal: React.FC<{
   if (view.phase !== 'GAME_OVER' || !view.finalScores) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-3xl rounded-2xl border border-amber-400/50 bg-zinc-900 p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-2 backdrop-blur-sm sm:p-4">
+      <div className="thin-scroll max-h-[94dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-amber-400/50 bg-zinc-900 p-4 shadow-2xl sm:p-6">
         <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
           <div className="flex items-center gap-3">
             <Trophy className="h-7 w-7 text-amber-400" />

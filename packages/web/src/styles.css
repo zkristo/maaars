@@ -20,6 +20,15 @@ body {
   font-family: var(--font-serif);
 }
 
+.h-dvh-screen {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 /* Physical Terraforming Mars diagonal-striped brown production box */
 .tm-prod-box {
   background: repeating-linear-gradient(

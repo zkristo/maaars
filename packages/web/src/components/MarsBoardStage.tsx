@@ -78,11 +78,13 @@ export const MarsBoardStage: React.FC<{
               promptId: selectSpacePrompt.id,
               spaceId: hex.id,
             });
+          } else {
+            setHoveredHex((prev) => (prev?.id === hex.id ? null : hex));
           }
         }}
         onMouseEnter={() => setHoveredHex(hex)}
         onMouseLeave={() => setHoveredHex(null)}
-        className={isTarget ? 'cursor-pointer' : ''}
+        className="cursor-pointer"
       >
         <circle
           cx={x}
@@ -150,7 +152,7 @@ export const MarsBoardStage: React.FC<{
               {hoveredHex.tile ? ` · Tile: ${hoveredHex.tile.kind}` : ''}
             </span>
           ) : (
-            <span className="text-zinc-500">Hover hex for bonuses &amp; adjacency</span>
+            <span className="text-zinc-500">Tap or hover hex for bonuses &amp; adjacency</span>
           )}
         </div>
       </div>
@@ -266,9 +268,11 @@ export const MarsBoardStage: React.FC<{
                       promptId: selectSpacePrompt.id,
                       spaceId: hex.id,
                     });
+                  } else {
+                    setHoveredHex((prev) => (prev?.id === hex.id ? null : hex));
                   }
                 }}
-                className={isTarget ? 'cursor-pointer' : ''}
+                className="cursor-pointer"
               >
                 <polygon
                   points={hexPolygonPoints(cx, cy, r - 0.8)}
@@ -384,7 +388,7 @@ export const MarsBoardStage: React.FC<{
                     })
                   }
                   title={`${m.description}${evalMe ? ` (Yours: ${evalMe.value}/${evalMe.target})` : ''}`}
-                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold transition ${
+                  className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-bold transition sm:px-1.5 sm:py-0.5 sm:text-[10px] ${
                     stateEntry.claimedBy
                       ? 'border-amber-500/50 bg-amber-950/50 text-amber-200'
                       : claimable
@@ -439,7 +443,7 @@ export const MarsBoardStage: React.FC<{
                     })
                   }
                   title={`${a.description} (Leader: ${leader?.name} · ${leader ? evaluateAwardValue(queryState, leader.id, a.id) : 0})`}
-                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold transition ${
+                  className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-bold transition sm:px-1.5 sm:py-0.5 sm:text-[10px] ${
                     entry.fundedBy
                       ? 'border-sky-400/50 bg-sky-950/60 text-sky-100'
                       : canFund

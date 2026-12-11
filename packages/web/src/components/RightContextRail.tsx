@@ -17,6 +17,7 @@ export const RightContextRail: React.FC<{
   inspectedPlayerId: string;
   selectedHandCardId: string | null;
   canAct: boolean;
+  mode?: 'full' | 'sheet' | 'actionsOnly';
   onClearSelectedCard: () => void;
   onInspectCard: (card: CardDef) => void;
   onCommand: (cmd: PlayerCommand) => void;
@@ -25,10 +26,13 @@ export const RightContextRail: React.FC<{
   inspectedPlayerId,
   selectedHandCardId,
   canAct,
+  mode = 'full',
   onClearSelectedCard,
   onInspectCard,
   onCommand,
 }) => {
+  const showPromptAndPlay = mode === 'full' || mode === 'sheet';
+  const showActionsAndPassives = mode === 'full' || mode === 'actionsOnly';
   const queryState = viewToQueryState(view);
   const viewer = view.players.find((p) => p.id === view.viewerId);
   const inspected =
@@ -126,10 +130,10 @@ export const RightContextRail: React.FC<{
         payment.microbes * selectedCaps.microbeValue
       : 0;
 
-  return (
-    <aside className="thin-scroll flex w-full shrink-0 flex-col gap-2.5 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-900/90 p-2.5 lg:w-64">
+  const content = (
+    <>
       {/* 1. Active Pending Prompt */}
-      {prompt && viewer && (
+      {showPromptAndPlay && prompt && viewer && (
         <div className="rounded-lg border-2 border-amber-400 bg-amber-950/35 p-2.5 shadow-lg">
           <div className="text-xs font-extrabold text-amber-200">{prompt.title}</div>
 
@@ -326,7 +330,7 @@ export const RightContextRail: React.FC<{
       )}
 
       {/* 2. Smart Card Play & Payment Tray */}
-      {!prompt && selectedCard && viewer && selectedCheck && selectedCaps && (
+      {showPromptAndPlay && !prompt && selectedCard && viewer && selectedCheck && selectedCaps && (
         <div className="rounded-lg border border-amber-500/60 bg-zinc-950/85 p-2.5">
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -341,7 +345,7 @@ export const RightContextRail: React.FC<{
             <button
               type="button"
               onClick={onClearSelectedCard}
-              className="text-[10px] text-zinc-400 hover:text-zinc-200"
+              className="rounded border border-zinc-700 px-2 py-0.5 text-[11px] font-semibold text-zinc-300 hover:border-zinc-500 hover:text-white"
             >
               Clear
             </button>
@@ -412,11 +416,11 @@ export const RightContextRail: React.FC<{
                             [row.key]: Math.max(0, p[row.key] - 1),
                           }))
                         }
-                        className="h-4 w-4 rounded bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
+                        className="h-7 w-7 rounded bg-zinc-800 text-sm font-bold text-zinc-100 hover:bg-zinc-700 active:bg-amber-500 active:text-zinc-950"
                       >
                         -
                       </button>
-                      <span className="w-5 text-center font-bold">{payment[row.key]}</span>
+                      <span className="w-6 text-center font-bold">{payment[row.key]}</span>
                       <button
                         type="button"
                         onClick={() =>
@@ -425,7 +429,7 @@ export const RightContextRail: React.FC<{
                             [row.key]: Math.min(row.max, p[row.key] + 1),
                           }))
                         }
-                        className="h-4 w-4 rounded bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
+                        className="h-7 w-7 rounded bg-zinc-800 text-sm font-bold text-zinc-100 hover:bg-zinc-700 active:bg-amber-500 active:text-zinc-950"
                       >
                         +
                       </button>
@@ -449,7 +453,7 @@ export const RightContextRail: React.FC<{
                   });
                   onClearSelectedCard();
                 }}
-                className="w-full rounded-md bg-gradient-to-b from-amber-400 to-amber-600 py-1.5 text-xs font-black text-zinc-950 shadow hover:from-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
+                className="w-full rounded-md bg-gradient-to-b from-amber-400 to-amber-600 py-2 text-xs font-black text-zinc-950 shadow hover:from-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Play Card ({paidTotal}/{selectedCheck.effectiveCost} M€)
               </button>
@@ -459,7 +463,8 @@ export const RightContextRail: React.FC<{
       )}
 
       {/* 3. Prelude Phase Quick Trigger when viewer has Preludes */}
-      {!prompt &&
+      {showPromptAndPlay &&
+        !prompt &&
         view.phase === 'PRELUDE_PHASE' &&
         canAct &&
         viewer &&
@@ -492,7 +497,7 @@ export const RightContextRail: React.FC<{
         )}
 
       {/* 4. Final Greenery Prompt */}
-      {!prompt && view.phase === 'FINAL_GREENERY_PHASE' && canAct && viewer && (
+      {showPromptAndPlay && !prompt && view.phase === 'FINAL_GREENERY_PHASE' && canAct && viewer && (
         <div className="rounded-lg border-2 border-emerald-500/70 bg-emerald-950/35 p-2.5">
           <div className="text-xs font-extrabold text-emerald-200">
             Final Greenery Conversions
@@ -524,10 +529,11 @@ export const RightContextRail: React.FC<{
       )}
 
       {/* 5. Ready 1/Gen Blue & Corp Actions */}
-      <div>
-        <div className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-400">
-          1/Gen Actions ({inspected.name})
-        </div>
+      {showActionsAndPassives && (
+        <div>
+          <div className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-400">
+            1/Gen Actions ({inspected.name})
+          </div>
         {actionCards.length === 0 ? (
           <div className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-2.5 py-2 text-[11px] text-zinc-500">
             No repeatable Blue or Corporation actions in play yet.
@@ -619,7 +625,7 @@ export const RightContextRail: React.FC<{
                               : undefined,
                         });
                       }}
-                      className={`shrink-0 rounded px-2 py-1 text-[10px] font-extrabold transition ${
+                      className={`shrink-0 rounded px-3 py-1.5 text-[11px] font-extrabold transition ${
                         used
                           ? 'border border-zinc-700 bg-zinc-800 text-zinc-500'
                           : canUse
@@ -635,10 +641,11 @@ export const RightContextRail: React.FC<{
             })}
           </div>
         )}
-      </div>
+        </div>
+      )}
 
       {/* 6. Active Observers & Modifiers Summary */}
-      {passiveCards.length > 0 && (
+      {showActionsAndPassives && passiveCards.length > 0 && (
         <div>
           <div className="mb-1 text-[10px] font-bold uppercase tracking-widest text-zinc-400">
             Active Triggers &amp; Modifiers
@@ -657,6 +664,16 @@ export const RightContextRail: React.FC<{
           </div>
         </div>
       )}
+    </>
+  );
+
+  if (mode !== 'full') {
+    return <div className="flex w-full flex-col gap-2.5">{content}</div>;
+  }
+
+  return (
+    <aside className="thin-scroll flex w-full shrink-0 flex-col gap-2.5 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-900/90 p-2.5 lg:w-64">
+      {content}
     </aside>
   );
 };

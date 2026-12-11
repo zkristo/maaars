@@ -28,10 +28,10 @@ export const CardLightbox: React.FC<{
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 shadow-2xl md:flex-row"
+        className="thin-scroll flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-900 shadow-2xl md:flex-row md:overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex flex-col items-center justify-center gap-3 border-b border-zinc-800 bg-zinc-950/70 p-6 md:border-b-0 md:border-r">
+        <div className="flex flex-col items-center justify-center gap-3 border-b border-zinc-800 bg-zinc-950/70 p-4 md:border-b-0 md:border-r md:p-6">
           <CardView
             card={card}
             size="lg"
@@ -48,7 +48,7 @@ export const CardLightbox: React.FC<{
           </button>
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden p-5">
+        <div className="flex min-w-0 flex-1 flex-col p-4 md:overflow-hidden md:p-5">
           <div className="flex items-start justify-between gap-4 border-b border-zinc-800 pb-3">
             <div>
               <div className="flex flex-wrap items-center gap-2">

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CardDef, Resource } from '@maaars/cards';
 import { PlayerColor } from '@maaars/engine';
 import { Maximize2 } from 'lucide-react';
@@ -7,6 +7,7 @@ import { PLAYER_COLOR_HEX, ResourceBadge, TagBadge } from './ResourceIcons';
 export interface CardViewProps {
   card: CardDef;
   size?: 'xs' | 'sm' | 'md' | 'lg';
+  fluid?: boolean;
   effectiveCost?: number;
   resourceCount?: number;
   actionUsed?: boolean;
@@ -19,11 +20,32 @@ export interface CardViewProps {
 }
 
 const SIZE_CLASSES: Record<'xs' | 'sm' | 'md' | 'lg', { portrait: string; landscape: string }> = {
-  xs: { portrait: 'w-24 h-[134px]', landscape: 'w-36 h-[100px]' },
-  sm: { portrait: 'w-[126px] h-[176px]', landscape: 'w-[186px] h-[130px]' },
-  md: { portrait: 'w-[156px] h-[218px]', landscape: 'w-[228px] h-[158px]' },
-  lg: { portrait: 'w-[280px] h-[392px]', landscape: 'w-[370px] h-[258px]' },
+  xs: { portrait: 'w-[96px] h-[134px]', landscape: 'w-[140px] h-[100px]' },
+  sm: { portrait: 'w-[130px] h-[182px]', landscape: 'w-[182px] h-[130px]' },
+  md: { portrait: 'w-[160px] h-[224px]', landscape: 'w-[224px] h-[160px]' },
+  lg: {
+    portrait: 'w-[240px] h-[336px] sm:w-[280px] sm:h-[392px]',
+    landscape: 'w-[308px] h-[220px] sm:w-[378px] sm:h-[270px]',
+  },
 };
+
+const IMAGE_WIDTHS: Record<
+  'xs' | 'sm' | 'md' | 'lg',
+  { portrait: [number, number]; landscape: [number, number] }
+> = {
+  xs: { portrait: [220, 360], landscape: [280, 440] },
+  sm: { portrait: [300, 520], landscape: [380, 600] },
+  md: { portrait: [360, 600], landscape: [460, 720] },
+  lg: { portrait: [600, 960], landscape: [760, 1140] },
+};
+
+/**
+ * Build a crisp WebP proxy URL from a full-resolution card scan URL.
+ */
+export function buildWsrvCardUrl(fullUrl: string, width: number, quality = 86): string {
+  const encoded = encodeURIComponent(fullUrl).replace(/'/g, '%27');
+  return `https://wsrv.nl/?url=${encoded}&w=${width}&output=webp&q=${quality}`;
+}
 
 const TYPE_RIBBON: Record<CardDef['type'], { rim: string; banner: string }> = {
   active: {
@@ -177,6 +199,7 @@ const SchematicCardFace: React.FC<{ card: CardDef; compact?: boolean }> = ({ car
 export const CardView: React.FC<CardViewProps> = ({
   card,
   size = 'md',
+  fluid = false,
   effectiveCost,
   resourceCount = 0,
   actionUsed = false,
@@ -187,17 +210,29 @@ export const CardView: React.FC<CardViewProps> = ({
   onClick,
   onInspect,
 }) => {
-  const [imgFailed, setImgFailed] = useState(false);
-  const isCorp = card.type === 'corporation';
-  const cls = isCorp ? SIZE_CLASSES[size].landscape : SIZE_CLASSES[size].portrait;
-  const showSchematic = preferSchematic || imgFailed;
+  const [imgStage, setImgStage] = useState<'wsrv' | 'direct' | 'schematic'>('wsrv');
+
+  useEffect(() => {
+    setImgStage('wsrv');
+  }, [card.id]);
+
+  const isLandscape = card.type === 'corporation' || card.type === 'prelude';
+  const cls = fluid
+    ? isLandscape
+      ? 'w-full aspect-[7/5]'
+      : 'w-full aspect-[5/7]'
+    : isLandscape
+      ? SIZE_CLASSES[size].landscape
+      : SIZE_CLASSES[size].portrait;
+  const [w1, w2] = isLandscape ? IMAGE_WIDTHS[size].landscape : IMAGE_WIDTHS[size].portrait;
+  const showSchematic = preferSchematic || imgStage === 'schematic';
   const hasDiscount =
     effectiveCost !== undefined && card.cost !== undefined && effectiveCost !== card.cost;
 
   return (
     <div
       onClick={onClick}
-      className={`group relative shrink-0 select-none rounded-[10px] transition-all duration-150 ${cls} ${
+      className={`group relative ${fluid ? '' : 'shrink-0'} select-none rounded-[10px] transition-all duration-150 ${cls} ${
         onClick ? 'cursor-pointer' : ''
       } ${
         selected
@@ -207,13 +242,24 @@ export const CardView: React.FC<CardViewProps> = ({
       title={lockedReason ? `${card.name} — ${lockedReason}` : card.name}
     >
       {showSchematic ? (
-        <SchematicCardFace card={card} compact={size === 'xs' || size === 'sm'} />
+        <SchematicCardFace card={card} compact={!fluid && (size === 'xs' || size === 'sm')} />
+      ) : imgStage === 'wsrv' ? (
+        <img
+          src={buildWsrvCardUrl(card.image.fullUrl, w2)}
+          srcSet={`${buildWsrvCardUrl(card.image.fullUrl, w1)} 1x, ${buildWsrvCardUrl(card.image.fullUrl, w2)} 2x`}
+          alt={card.name}
+          decoding="async"
+          loading={size === 'lg' ? 'eager' : 'lazy'}
+          onError={() => setImgStage('direct')}
+          className="h-full w-full rounded-[9px] border border-zinc-700/80 bg-zinc-900 object-cover shadow-lg"
+        />
       ) : (
         <img
-          src={size === 'lg' ? card.image.fullUrl : card.image.thumbUrl}
+          src={card.image.fullUrl}
           alt={card.name}
-          loading="lazy"
-          onError={() => setImgFailed(true)}
+          decoding="async"
+          loading={size === 'lg' ? 'eager' : 'lazy'}
+          onError={() => setImgStage('schematic')}
           className="h-full w-full rounded-[9px] border border-zinc-700/80 bg-zinc-900 object-cover shadow-lg"
         />
       )}
@@ -265,10 +311,10 @@ export const CardView: React.FC<CardViewProps> = ({
             e.stopPropagation();
             onInspect(card);
           }}
-          className="absolute right-1 bottom-1 z-20 rounded bg-zinc-950/80 p-1 text-zinc-200 opacity-0 transition group-hover:opacity-100 hover:bg-amber-500 hover:text-zinc-950"
+          className="absolute right-1 bottom-1 z-20 rounded bg-zinc-950/85 p-1.5 text-zinc-200 opacity-95 transition lg:opacity-0 lg:group-hover:opacity-100 hover:bg-amber-500 hover:text-zinc-950"
           title="Inspect card & JSON trigger rules"
         >
-          <Maximize2 className="h-3 w-3" />
+          <Maximize2 className="h-3.5 w-3.5" />
         </button>
       )}
     </div>
