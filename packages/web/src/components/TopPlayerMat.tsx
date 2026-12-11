@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { CardDef, getCardOrThrow, Resource, Tag } from '@maaars/cards';
 import { countAllTagTypesInPlay, PlayerCommand, PlayerView } from '@maaars/engine';
-import { FastForward, Home, ScrollText, SkipForward, Users } from 'lucide-react';
+import { ChevronDown, ChevronUp, FastForward, Home, ScrollText, SkipForward, Users } from 'lucide-react';
 import { viewToQueryState } from '../utils/viewHelpers';
+import { PlayerBoardMat } from './PlayerBoardMat';
 import { PLAYER_COLOR_HEX, ResourceBadge, TagBadge } from './ResourceIcons';
 
 const RESOURCES: Array<{ key: Resource; label: string }> = [
@@ -51,6 +52,9 @@ export const TopPlayerMat: React.FC<{
   onToggleLog,
   onLeaveToMenu,
 }) => {
+  const [matOpen, setMatOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : false,
+  );
   const queryState = viewToQueryState(view);
   const viewer = view.players.find((p) => p.id === view.viewerId);
   const inspected =
@@ -127,6 +131,21 @@ export const TopPlayerMat: React.FC<{
               </span>
             </button>
           )}
+
+          <button
+            type="button"
+            data-testid="toggle-physical-mat"
+            onClick={() => setMatOpen((v) => !v)}
+            className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-xs font-semibold transition lg:py-0.5 ${
+              matOpen
+                ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                : 'border-zinc-700 bg-zinc-800 text-zinc-200 hover:border-amber-400'
+            }`}
+            title={matOpen ? 'Collapse physical Player Board' : 'Expand physical Player Board'}
+          >
+            <span>Mat</span>
+            {matOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </button>
 
           <button
             type="button"
@@ -223,60 +242,88 @@ export const TopPlayerMat: React.FC<{
         </div>
       </div>
 
-      {/* Physical-style Resource Tracks + Tag Summary */}
-      <div className="mt-1.5 grid grid-cols-6 gap-1 lg:mt-2 lg:grid-cols-7 lg:gap-1.5">
-        {RESOURCES.map(({ key, label }) => {
-          const stock = inspected.stock[key];
-          const prod = inspected.production[key];
-          return (
-            <div
-              key={key}
-              className="flex flex-col items-center justify-center gap-0.5 rounded-md border border-zinc-700/80 bg-zinc-950/75 px-1 py-1 sm:flex-row sm:justify-between sm:px-2"
-            >
-              <div className="flex items-center gap-1 sm:gap-1.5">
-                <ResourceBadge resource={key} size={15} />
-                <div>
-                  <div className="hidden text-[9px] font-bold uppercase tracking-wider text-zinc-400 sm:block">
-                    {label}
-                  </div>
-                  <div className="font-display text-xs font-black leading-none text-zinc-100 sm:text-sm">
-                    {stock}
-                  </div>
-                </div>
-              </div>
-              <span
-                className="tm-prod-box rounded px-1 py-0 font-mono text-[9.5px] font-bold text-white sm:px-1.5 sm:py-0.5 sm:text-[11px]"
-                title={`${label} production: ${prod}`}
-              >
-                {prod >= 0 ? `+${prod}` : prod}
-              </span>
+      {/* Physical-style Resource Tracks / Collapsible Dual-Layer Mat + Tag Summary */}
+      {matOpen ? (
+        <div className="mt-1.5 space-y-1.5">
+          <PlayerBoardMat
+            view={view}
+            inspectedPlayerId={inspected.id}
+            canAct={canAct}
+            compact
+            onInspectCard={onInspectCard}
+            onCommand={onCommand}
+          />
+          {visibleTags.length > 0 && (
+            <div className="thin-scroll flex items-center gap-1.5 overflow-x-auto rounded-md border border-zinc-700/80 bg-zinc-950/75 px-2 py-1">
+              {visibleTags.map((t) => (
+                <span
+                  key={t}
+                  className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-bold text-zinc-200"
+                >
+                  <TagBadge tag={t} size={13} />
+                  <span>{tagCounts[t]}</span>
+                </span>
+              ))}
             </div>
-          );
-        })}
-
-        {/* Tag Counts Pill Box (hidden on mobile when empty so Gen 1 stays compact) */}
-        <div
-          className={`rounded-md border border-zinc-700/80 bg-zinc-950/75 px-2 py-1 ${
-            visibleTags.length > 0
-              ? 'thin-scroll col-span-6 flex items-center gap-1.5 overflow-x-auto lg:col-span-1 lg:flex-wrap lg:overflow-visible'
-              : 'hidden lg:col-span-1 lg:flex lg:flex-wrap lg:items-center lg:gap-1'
-          }`}
-        >
-          {visibleTags.length === 0 ? (
-            <span className="text-[10px] text-zinc-500">No tags yet</span>
-          ) : (
-            visibleTags.map((t) => (
-              <span
-                key={t}
-                className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-bold text-zinc-200"
-              >
-                <TagBadge tag={t} size={13} />
-                <span>{tagCounts[t]}</span>
-              </span>
-            ))
           )}
         </div>
-      </div>
+      ) : (
+        <div className="mt-1.5 grid grid-cols-6 gap-1 lg:mt-2 lg:grid-cols-7 lg:gap-1.5">
+          {RESOURCES.map(({ key, label }) => {
+            const stock = inspected.stock[key];
+            const prod = inspected.production[key];
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setMatOpen(true)}
+                title={`${label}: ${stock} (${prod >= 0 ? `+${prod}` : prod} prod) — Tap to expand physical Player Mat`}
+                className="flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md border border-zinc-700/80 bg-zinc-950/75 px-1 py-1 text-left transition hover:border-amber-400/60 sm:flex-row sm:justify-between sm:px-2"
+              >
+                <div className="flex items-center gap-1 sm:gap-1.5">
+                  <ResourceBadge resource={key} size={15} />
+                  <div>
+                    <div className="hidden text-[9px] font-bold uppercase tracking-wider text-zinc-400 sm:block">
+                      {label}
+                    </div>
+                    <div className="font-display text-xs font-black leading-none text-zinc-100 sm:text-sm">
+                      {stock}
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className="tm-prod-box rounded px-1 py-0 font-mono text-[9.5px] font-bold text-white sm:px-1.5 sm:py-0.5 sm:text-[11px]"
+                >
+                  {prod >= 0 ? `+${prod}` : prod}
+                </span>
+              </button>
+            );
+          })}
+
+          {/* Tag Counts Pill Box (hidden on mobile when empty so Gen 1 stays compact) */}
+          <div
+            className={`rounded-md border border-zinc-700/80 bg-zinc-950/75 px-2 py-1 ${
+              visibleTags.length > 0
+                ? 'thin-scroll col-span-6 flex items-center gap-1.5 overflow-x-auto lg:col-span-1 lg:flex-wrap lg:overflow-visible'
+                : 'hidden lg:col-span-1 lg:flex lg:flex-wrap lg:items-center lg:gap-1'
+            }`}
+          >
+            {visibleTags.length === 0 ? (
+              <span className="text-[10px] text-zinc-500">No tags yet</span>
+            ) : (
+              visibleTags.map((t) => (
+                <span
+                  key={t}
+                  className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-bold text-zinc-200"
+                >
+                  <TagBadge tag={t} size={13} />
+                  <span>{tagCounts[t]}</span>
+                </span>
+              ))
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 };

@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { CARDS_BY_ID } from '@maaars/cards';
+import { createGame, projectForPlayer } from '@maaars/engine';
 import { App } from '../App';
 import { CardView, buildWsrvCardUrl } from '../components/CardView';
+import { decomposeResourceCubes, PlayerBoardMat } from '../components/PlayerBoardMat';
 
 describe('@maaars/web tabletop UI', () => {
   it('renders CardView schematic frame with live discount, token, and action cube overlays', () => {
@@ -89,5 +91,72 @@ describe('@maaars/web tabletop UI', () => {
     // Switch to Actions tab and verify global controls / standard projects render
     fireEvent.click(actionsTab);
     expect(screen.getAllByText(/Standard Projects/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('renders physical dual-layer PlayerBoardMat with 10/5/1 cubes, tracks, and conversions', () => {
+    expect(decomposeResourceCubes(26)).toEqual({ gold: 2, silver: 1, copper: 1 });
+    expect(decomposeResourceCubes(0)).toEqual({ gold: 0, silver: 0, copper: 0 });
+
+    const state = createGame({
+      seed: 'mat-test',
+      players: [{ id: 'p1', name: 'Alice', color: 'blue' }],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.players[0].corporationId = 'phobolog';
+    state.players[0].stock = {
+      megacredits: 26,
+      steel: 7,
+      titanium: 3,
+      plants: 8,
+      energy: 2,
+      heat: 9,
+    };
+    state.players[0].production = {
+      megacredits: -2,
+      steel: 1,
+      titanium: 2,
+      plants: 3,
+      energy: 4,
+      heat: 12,
+    };
+
+    const view = projectForPlayer(state, 'p1');
+    const onCommand = vi.fn();
+
+    render(
+      <PlayerBoardMat
+        view={view}
+        inspectedPlayerId="p1"
+        canAct
+        onCommand={onCommand}
+      />,
+    );
+
+    const mcWell = screen.getByTestId('cube-well-megacredits');
+    expect(mcWell.querySelectorAll('[data-cube-tier="gold"]')).toHaveLength(2);
+    expect(mcWell.querySelectorAll('[data-cube-tier="silver"]')).toHaveLength(1);
+    expect(mcWell.querySelectorAll('[data-cube-tier="copper"]')).toHaveLength(1);
+
+    expect(screen.getByTestId('cube-well-steel')).toBeTruthy();
+    expect(screen.getByTestId('cube-well-titanium')).toBeTruthy();
+    expect(screen.getByTestId('cube-well-plants')).toBeTruthy();
+    expect(screen.getByTestId('cube-well-energy')).toBeTruthy();
+    expect(screen.getByTestId('cube-well-heat')).toBeTruthy();
+    expect(screen.getByTestId('energy-to-heat-arrow')).toBeTruthy();
+
+    // PhoboLog raises titanium value to 4 M€
+    expect(screen.getByText('1 = 4 M€')).toBeTruthy();
+
+    // Production markers reflect negative M€ (-2) and overflow tier (+10 & 2 for 12 heat)
+    expect(screen.getByTestId('prod-marker-megacredits').textContent).toBe('-2');
+    expect(screen.getByTestId('prod-marker-heat').textContent).toBe('2');
+    expect(screen.getByTestId('prod-track-heat').textContent).toContain('+10');
+
+    // Interactive Heat & Plant conversions
+    fireEvent.click(screen.getByRole('button', { name: /8 🔥 → \+2°C/i }));
+    expect(onCommand).toHaveBeenCalledWith({ type: 'CONVERT_HEAT', playerId: 'p1' });
+
+    fireEvent.click(screen.getByRole('button', { name: /8 🌿 → 🌳/i }));
+    expect(onCommand).toHaveBeenCalledWith({ type: 'CONVERT_PLANTS', playerId: 'p1' });
   });
 });

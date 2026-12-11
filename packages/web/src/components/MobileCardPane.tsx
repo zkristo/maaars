@@ -7,6 +7,7 @@ import {
 } from '@maaars/engine';
 import { viewToQueryState } from '../utils/viewHelpers';
 import { CardView } from './CardView';
+import { PlayerBoardMat } from './PlayerBoardMat';
 import { RightContextRail } from './RightContextRail';
 
 export const MobileCardPane: React.FC<{
@@ -145,6 +146,14 @@ export const MobileCardPane: React.FC<{
       <div className="thin-scroll flex-1 space-y-3 overflow-y-auto p-2.5">
         {effectiveSubTab === 'tableau' && (
           <>
+            <PlayerBoardMat
+              view={view}
+              inspectedPlayerId={inspected.id}
+              canAct={canAct}
+              onInspectCard={onInspectCard}
+              onCommand={onCommand}
+            />
+
             {corpCard && (
               <div className="space-y-1.5">
                 <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">

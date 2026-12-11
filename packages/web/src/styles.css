@@ -42,6 +42,26 @@ body {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 
+/* Brushed gunmetal physical Terraforming Mars player board */
+.tm-player-board {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(245, 158, 11, 0.08), transparent 45%),
+    linear-gradient(145deg, #262932 0%, #171920 48%, #101217 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.7),
+    0 10px 24px rgba(0, 0, 0, 0.55);
+}
+
+/* Dual-layer recessed cardboard/acrylic resource cube tray */
+.tm-cube-well {
+  background: radial-gradient(circle at 50% 35%, #181a20 0%, #090a0d 100%);
+  box-shadow:
+    inset 0 3px 7px rgba(0, 0, 0, 0.92),
+    inset 0 1px 2px rgba(0, 0, 0, 0.98),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
 /* Brushed metallic card body for schematic fallback */
 .tm-card-metal {
   background: linear-gradient(

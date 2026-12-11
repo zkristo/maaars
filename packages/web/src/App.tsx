@@ -339,7 +339,7 @@ export function App() {
               },
               {
                 id: 'tableau' as const,
-                label: 'Tableau',
+                label: 'Player Mat',
                 icon: LayoutGrid,
                 badge: String(inspectedPlayer.tableau.length),
                 highlight: false,
