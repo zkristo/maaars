@@ -7,7 +7,7 @@ import { App } from '../App';
 import { CardView, buildWsrvCardUrl } from '../components/CardView';
 import { decomposeResourceCubes, PlayerBoardMat } from '../components/PlayerBoardMat';
 import { MarsBoardStage } from '../components/MarsBoardStage';
-import { MobileCardPane } from '../components/MobileCardPane';
+import { PlayedCardsArea } from '../components/PlayedCardsArea';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
 
@@ -59,7 +59,7 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.getByText('Allied Bank')).toBeTruthy();
   });
 
-  it('launches local game, peeks hand below Player Mat, and supports swipe-up Hand sheet without Scans/Zoom/Global Actions buttons', () => {
+  it('launches local game, shows played cards below Player Mat, swipes up anywhere to 3D rotating Hand carousel, and swipes down to minimize', () => {
     localStorage.clear();
     render(<App />);
 
@@ -76,69 +76,76 @@ describe('@maaars/web tabletop UI', () => {
 
     expect(screen.getByText(/Corporation & Initial Research/i)).toBeTruthy();
 
+    // Keep 3 initial project cards so the Hand carousel has multiple cards to rotate
     const setupImgs = screen.getAllByRole('img');
-    if (setupImgs.length > 0) {
-      fireEvent.click(setupImgs[setupImgs.length - 1]);
+    for (let i = 1; i <= 3; i++) {
+      if (setupImgs.length >= i) {
+        fireEvent.click(setupImgs[setupImgs.length - i]);
+      }
     }
     fireEvent.click(screen.getByRole('button', { name: /Confirm Setup & Launch/i }));
 
-    const handTab = screen.getByTestId('mobile-tab-hand');
-    const tableauTab = screen.getByTestId('mobile-tab-tableau');
-    expect(handTab).toBeTruthy();
-    expect(tableauTab).toBeTruthy();
+    expect(screen.getByTestId('mobile-tab-hand')).toBeTruthy();
+    expect(screen.queryByTestId('mobile-tab-tableau')).toBeNull();
     expect(screen.queryByTestId('mobile-tab-actions')).toBeNull();
     expect(screen.queryByText(/Global Actions & Card Abilities/i)).toBeNull();
+    expect(screen.queryByTestId('peeking-hand-strip')).toBeNull();
     expect(screen.queryByRole('button', { name: /Zoom in/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /Zoom out/i })).toBeNull();
 
-    // Nothing above the map (<header> removed), and Tharsis Board + Player Mat + peeking hand dock stay visible
+    // Nothing above the map (<header> removed); Tharsis Board, Player Mat, and Played Cards stay visible together
     expect(document.querySelector('header')).toBeNull();
     expect(screen.getByAltText('Original Tharsis Board')).toBeTruthy();
-    expect(screen.getByTestId('player-board-mat')).toBeTruthy();
-    const peekStrip = screen.getByTestId('peeking-hand-strip');
-    expect(peekStrip).toBeTruthy();
+    const playerMat = screen.getByTestId('player-board-mat');
+    expect(playerMat).toBeTruthy();
+    expect(screen.getByTestId('played-cards-area')).toBeTruthy();
     expect(PLAYER_COLORS[0]).toBe('yellow');
 
-    // Downward pull on collapsed dock calls preventDefault() so mobile browser never reloads
-    fireEvent.touchStart(peekStrip, {
-      touches: [{ clientX: 180, clientY: 700 }],
+    const carouselOverlay = screen.getByTestId('hand-carousel-overlay');
+    expect(carouselOverlay.getAttribute('data-hand-open')).toBe('false');
+
+    // Swiping UP directly on the Player Mat opens the 3D Hand carousel smoothly
+    fireEvent.touchStart(playerMat, {
+      touches: [{ clientX: 180, clientY: 520 }],
     });
-    const pullDownNotPrevented = fireEvent.touchMove(peekStrip, {
-      touches: [{ clientX: 180, clientY: 740 }],
+    const openSwipeNotPrevented = fireEvent.touchMove(playerMat, {
+      touches: [{ clientX: 180, clientY: 420 }],
     });
-    expect(pullDownNotPrevented).toBe(false);
-    fireEvent.touchEnd(peekStrip, {
-      changedTouches: [{ clientX: 180, clientY: 740 }],
+    expect(openSwipeNotPrevented).toBe(false);
+    fireEvent.touchEnd(playerMat, {
+      changedTouches: [{ clientX: 180, clientY: 420 }],
     });
 
-    // Swipe up on peeking dock opens Hand sheet
-    fireEvent.touchStart(peekStrip, {
-      touches: [{ clientX: 180, clientY: 700 }],
-    });
-    fireEvent.touchMove(peekStrip, {
-      touches: [{ clientX: 180, clientY: 620 }],
-    });
-    fireEvent.touchEnd(peekStrip, {
-      changedTouches: [{ clientX: 180, clientY: 620 }],
-    });
-
+    expect(carouselOverlay.getAttribute('data-hand-open')).toBe('true');
     expect(screen.getByRole('button', { name: 'Playable' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^(Scans|Schematic)$/i })).toBeNull();
 
-    // Swipe down on the expanded sheet handle calls preventDefault() and collapses back to peeking state
-    const dock = screen.getByTestId('bottom-card-dock');
-    const sheetHandle = dock.firstElementChild as HTMLElement;
-    fireEvent.touchStart(sheetHandle, {
-      touches: [{ clientX: 180, clientY: 220 }],
+    // 3D Carousel rotates smoothly when swiping left across cards
+    const carouselStage = screen.getByTestId('hand-carousel-stage');
+    expect(carouselStage.getAttribute('data-active-index')).toBe('0');
+    fireEvent.touchStart(carouselStage, {
+      touches: [{ clientX: 280, clientY: 360 }],
     });
-    const sheetSwipeNotPrevented = fireEvent.touchMove(sheetHandle, {
-      touches: [{ clientX: 180, clientY: 310 }],
+    fireEvent.touchMove(carouselStage, {
+      touches: [{ clientX: 140, clientY: 362 }],
     });
-    expect(sheetSwipeNotPrevented).toBe(false);
-    fireEvent.touchEnd(sheetHandle, {
-      changedTouches: [{ clientX: 180, clientY: 310 }],
+    fireEvent.touchEnd(carouselStage, {
+      changedTouches: [{ clientX: 140, clientY: 362 }],
     });
-    expect(screen.getByTestId('peeking-hand-strip')).toBeTruthy();
+    expect(carouselStage.getAttribute('data-active-index')).toBe('1');
+
+    // Swiping DOWN anywhere on the Hand overlay prevents browser reload and minimizes Hand
+    fireEvent.touchStart(carouselOverlay, {
+      touches: [{ clientX: 180, clientY: 240 }],
+    });
+    const closeSwipeNotPrevented = fireEvent.touchMove(carouselOverlay, {
+      touches: [{ clientX: 180, clientY: 350 }],
+    });
+    expect(closeSwipeNotPrevented).toBe(false);
+    fireEvent.touchEnd(carouselOverlay, {
+      changedTouches: [{ clientX: 180, clientY: 350 }],
+    });
+
+    expect(carouselOverlay.getAttribute('data-hand-open')).toBe('false');
   });
 
   it('renders clean PlayerBoardMat with crystal cubes, no black stock badges, and "Are you sure?" conversion confirmations', () => {
@@ -246,12 +253,13 @@ describe('@maaars/web tabletop UI', () => {
 
     const o2Cube = screen.getByTestId('board-oxygen-marker');
     const tempCube = screen.getByTestId('board-temp-marker');
-    const oceanCube = screen.getByTestId('board-ocean-marker');
+    const genCube = screen.getByTestId('board-gen-marker');
+    expect(screen.queryByTestId('board-ocean-marker')).toBeNull();
     expect(o2Cube.getAttribute('transform')).toContain('rotate(');
     expect(o2Cube.querySelector('rect[width="44"][fill="rgba(255, 255, 255, 0.72)"]')).toBeTruthy();
     expect(tempCube.querySelector('rect[width="44"][fill="rgba(255, 255, 255, 0.72)"]')).toBeTruthy();
-    expect(oceanCube.querySelector('rect[width="46"][fill="rgba(255, 255, 255, 0.72)"]')).toBeTruthy();
-    expect(screen.getByTestId('board-gen-marker')).toBeTruthy();
+    expect(genCube.querySelector('rect[width="44"][fill="rgba(255, 255, 255, 0.72)"]')).toBeTruthy();
+    expect(genCube.querySelector('text')).toBeNull();
 
     // Pure transparent Standard Projects hitbox (no yellow outline or graying box)
     const powerPlantBtn = screen.getByRole('button', { name: 'Standard Project: Power Plant' });
@@ -300,7 +308,7 @@ describe('@maaars/web tabletop UI', () => {
     expect(zoomedViewBox[2]).toBeLessThan(1773);
   });
 
-  it('activates 1/Gen Blue card actions directly from Played cards view', () => {
+  it('activates 1/Gen Blue card actions directly from PlayedCardsArea below Player Mat', () => {
     const state = createGame({
       seed: 'played-action-test',
       players: [{ id: 'p1', name: 'Alice', color: 'yellow' }],
@@ -314,14 +322,10 @@ describe('@maaars/web tabletop UI', () => {
     const onCommand = vi.fn();
 
     render(
-      <MobileCardPane
-        mode="tableau"
+      <PlayedCardsArea
         view={view}
         inspectedPlayerId="p1"
-        selectedHandCardId={null}
         canAct
-        hidePlayerBoard
-        onSelectHandCard={() => {}}
         onInspectCard={() => {}}
         onCommand={onCommand}
       />,

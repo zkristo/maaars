@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import {
   BOARD_H,
   BOARD_W,
@@ -258,6 +259,15 @@ export function useBoardCamera() {
   };
 
   const isZoomed = camera.w < BOARD_W - 2;
+  const setBoardZoomed = useTabletopUiStore((s) => s.setBoardZoomed);
+
+  useEffect(() => {
+    setBoardZoomed(isZoomed);
+  }, [isZoomed, setBoardZoomed]);
+
+  useEffect(() => {
+    return () => setBoardZoomed(false);
+  }, [setBoardZoomed]);
 
   return {
     camera,

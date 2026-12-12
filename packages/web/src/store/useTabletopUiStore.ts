@@ -1,17 +1,19 @@
 import { CardDef } from '@maaars/cards';
 import { create } from 'zustand';
 
-export type DrawerTab = 'none' | 'hand' | 'tableau';
-
 interface TabletopUiState {
-  activeDrawer: DrawerTab;
+  handOpen: boolean;
+  handIndex: number;
+  boardZoomed: boolean;
   inspectedPlayerId: string;
   selectedHandCardId: string | null;
   lightboxCard: CardDef | null;
   showLog: boolean;
   wideMode: boolean;
-  setActiveDrawer: (tab: DrawerTab) => void;
-  toggleDrawer: (tab: 'hand' | 'tableau') => void;
+  setHandOpen: (open: boolean) => void;
+  toggleHand: () => void;
+  setHandIndex: (index: number) => void;
+  setBoardZoomed: (zoomed: boolean) => void;
   setInspectedPlayerId: (id: string) => void;
   setSelectedHandCardId: (id: string | null) => void;
   setLightboxCard: (card: CardDef | null) => void;
@@ -21,15 +23,18 @@ interface TabletopUiState {
 }
 
 export const useTabletopUiStore = create<TabletopUiState>((set) => ({
-  activeDrawer: 'none',
+  handOpen: false,
+  handIndex: 0,
+  boardZoomed: false,
   inspectedPlayerId: '',
   selectedHandCardId: null,
   lightboxCard: null,
   showLog: false,
   wideMode: false,
-  setActiveDrawer: (activeDrawer) => set({ activeDrawer }),
-  toggleDrawer: (tab) =>
-    set((s) => ({ activeDrawer: s.activeDrawer === tab ? 'none' : tab })),
+  setHandOpen: (handOpen) => set({ handOpen }),
+  toggleHand: () => set((s) => ({ handOpen: !s.handOpen })),
+  setHandIndex: (handIndex) => set({ handIndex }),
+  setBoardZoomed: (boardZoomed) => set({ boardZoomed }),
   setInspectedPlayerId: (inspectedPlayerId) => set({ inspectedPlayerId }),
   setSelectedHandCardId: (selectedHandCardId) => set({ selectedHandCardId }),
   setLightboxCard: (lightboxCard) => set({ lightboxCard }),
@@ -40,7 +45,9 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
   toggleWideMode: () => set((s) => ({ wideMode: !s.wideMode })),
   resetUi: () =>
     set({
-      activeDrawer: 'none',
+      handOpen: false,
+      handIndex: 0,
+      boardZoomed: false,
       inspectedPlayerId: '',
       selectedHandCardId: null,
       lightboxCard: null,

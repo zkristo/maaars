@@ -277,6 +277,7 @@ export const MarsBoardStage: React.FC<{
       {/* Main Board SVG Container (Original 1773x1500 Coordinate System) */}
       <svg
         ref={svgRef}
+        data-board-svg="true"
         viewBox={`${camera.x} ${camera.y} ${camera.w} ${camera.h}`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -452,7 +453,7 @@ export const MarsBoardStage: React.FC<{
           );
         })}
 
-        {/* 4. Ocean Supply Reserve & Larger White Cube (0 - 9) */}
+        {/* 4. Ocean Supply Reserve Count (0 - 9 remaining) */}
         {view.globals.oceansPlaced > 0 && (
           <g style={{ pointerEvents: 'none' }}>
             <circle cx={1413} cy={188} r={34} fill="#0369a1" />
@@ -467,13 +468,6 @@ export const MarsBoardStage: React.FC<{
               {oceansRemaining}
             </text>
           </g>
-        )}
-        {renderWhiteGlobalCubeSvg(
-          1413,
-          188,
-          46,
-          'board-ocean-marker',
-          `Oceans: ${view.globals.oceansPlaced}/9 (${oceansRemaining} remaining)`,
         )}
 
         {/* 5. Curved Oxygen White Cube (0% - 14%) */}
@@ -715,38 +709,14 @@ export const MarsBoardStage: React.FC<{
             );
           })}
 
-        {/* 10. Perimeter TR Marker Cubes & Generation Marker Cube */}
-        <g style={{ pointerEvents: 'none' }} data-testid="board-gen-marker">
-          <title>Generation {view.generation}</title>
-          <rect
-            x={genPos.x - 15}
-            y={genPos.y - 15}
-            width={34}
-            height={34}
-            rx={5}
-            fill="rgba(0,0,0,0.6)"
-          />
-          <rect
-            x={genPos.x - 17}
-            y={genPos.y - 17}
-            width={34}
-            height={34}
-            rx={5}
-            fill="rgba(255, 255, 255, 0.72)"
-            stroke="#facc15"
-            strokeWidth={1.6}
-          />
-          <text
-            x={genPos.x}
-            y={genPos.y + 5}
-            textAnchor="middle"
-            fontSize="14"
-            fontWeight="900"
-            fill="#09090b"
-          >
-            G{view.generation}
-          </text>
-        </g>
+        {/* 10. Perimeter TR Marker Cubes & Plain White Generation Cube */}
+        {renderWhiteGlobalCubeSvg(
+          genPos.x,
+          genPos.y,
+          44,
+          'board-gen-marker',
+          `Generation ${view.generation}`,
+        )}
 
         {Array.from(playersByTr.entries()).map(([slot, group]) => {
           const base = getTrTrackPos(slot);

@@ -47,8 +47,8 @@ body {
 }
 
 .tabletop-column-fit {
-  width: min(100vw, calc((100dvh - 7.75rem - env(safe-area-inset-bottom, 0px)) * 0.635));
-  width: min(100cqw, calc(100cqh * 0.635));
+  width: min(100vw, calc((100dvh - 10.5rem - env(safe-area-inset-bottom, 0px)) * 0.635));
+  width: min(100cqw, calc((100cqh - 10.5rem) * 0.635));
 }
 
 /* Physical Terraforming Mars diagonal-striped brown production box */
