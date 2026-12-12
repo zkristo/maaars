@@ -6,8 +6,10 @@ import { PLAYER_COLOR_HEX, ResourceBadge, TagBadge } from './ResourceIcons';
 
 export interface CardViewProps {
   card: CardDef;
-  size?: 'xs' | 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'stack' | 'carousel';
   fluid?: boolean;
+  stacked?: boolean;
+  coveredBelow?: boolean;
   effectiveCost?: number;
   resourceCount?: number;
   actionUsed?: boolean;
@@ -21,7 +23,10 @@ export interface CardViewProps {
   onUseAction?: () => void;
 }
 
-const SIZE_CLASSES: Record<'xs' | 'sm' | 'md' | 'lg', { portrait: string; landscape: string }> = {
+const SIZE_CLASSES: Record<
+  'xs' | 'sm' | 'md' | 'lg' | 'stack' | 'carousel',
+  { portrait: string; landscape: string }
+> = {
   xs: { portrait: 'w-[96px] h-[134px]', landscape: 'w-[140px] h-[100px]' },
   sm: { portrait: 'w-[130px] h-[182px]', landscape: 'w-[182px] h-[130px]' },
   md: { portrait: 'w-[160px] h-[224px]', landscape: 'w-[224px] h-[160px]' },
@@ -29,16 +34,23 @@ const SIZE_CLASSES: Record<'xs' | 'sm' | 'md' | 'lg', { portrait: string; landsc
     portrait: 'w-[240px] h-[336px] sm:w-[280px] sm:h-[392px]',
     landscape: 'w-[308px] h-[220px] sm:w-[378px] sm:h-[270px]',
   },
+  stack: { portrait: 'w-[90px] h-[126px]', landscape: 'w-[126px] h-[90px]' },
+  carousel: {
+    portrait: 'w-[192px] h-[269px] sm:w-[224px] sm:h-[314px]',
+    landscape: 'w-[252px] h-[180px] sm:w-[294px] sm:h-[210px]',
+  },
 };
 
 const IMAGE_WIDTHS: Record<
-  'xs' | 'sm' | 'md' | 'lg',
+  'xs' | 'sm' | 'md' | 'lg' | 'stack' | 'carousel',
   { portrait: [number, number]; landscape: [number, number] }
 > = {
   xs: { portrait: [220, 360], landscape: [280, 440] },
   sm: { portrait: [300, 520], landscape: [380, 600] },
   md: { portrait: [360, 600], landscape: [460, 720] },
   lg: { portrait: [600, 960], landscape: [760, 1140] },
+  stack: { portrait: [200, 360], landscape: [260, 460] },
+  carousel: { portrait: [460, 760], landscape: [560, 900] },
 };
 
 /**
@@ -202,6 +214,8 @@ export const CardView: React.FC<CardViewProps> = ({
   card,
   size = 'md',
   fluid = false,
+  stacked = false,
+  coveredBelow = false,
   effectiveCost,
   resourceCount = 0,
   actionUsed = false,
@@ -232,6 +246,8 @@ export const CardView: React.FC<CardViewProps> = ({
   const showSchematic = preferSchematic || imgStage === 'schematic';
   const hasDiscount =
     effectiveCost !== undefined && card.cost !== undefined && effectiveCost !== card.cost;
+  const hasTopLeftActionBadge = Boolean((canUseAction && onUseAction && !actionUsed) || actionUsed);
+  const imgLoading = size === 'lg' || size === 'carousel' ? 'eager' : 'lazy';
 
   return (
     <div
@@ -242,18 +258,21 @@ export const CardView: React.FC<CardViewProps> = ({
         selected
           ? 'ring-2 ring-amber-400 shadow-[0_0_18px_rgba(245,158,11,0.45)] -translate-y-1'
           : 'hover:-translate-y-0.5'
-      } ${lockedReason ? 'opacity-65 saturate-75' : ''}`}
+      }`}
       title={lockedReason ? `${card.name} — ${lockedReason}` : card.name}
     >
       {showSchematic ? (
-        <SchematicCardFace card={card} compact={!fluid && (size === 'xs' || size === 'sm')} />
+        <SchematicCardFace
+          card={card}
+          compact={!fluid && (size === 'xs' || size === 'sm' || size === 'stack')}
+        />
       ) : imgStage === 'wsrv' ? (
         <img
           src={buildWsrvCardUrl(card.image.fullUrl, w2)}
           srcSet={`${buildWsrvCardUrl(card.image.fullUrl, w1)} 1x, ${buildWsrvCardUrl(card.image.fullUrl, w2)} 2x`}
           alt={card.name}
           decoding="async"
-          loading={size === 'lg' ? 'eager' : 'lazy'}
+          loading={imgLoading}
           onError={() => setImgStage('direct')}
           className="h-full w-full rounded-[9px] border border-zinc-700/80 bg-zinc-900 object-cover shadow-lg"
         />
@@ -262,14 +281,14 @@ export const CardView: React.FC<CardViewProps> = ({
           src={card.image.fullUrl}
           alt={card.name}
           decoding="async"
-          loading={size === 'lg' ? 'eager' : 'lazy'}
+          loading={imgLoading}
           onError={() => setImgStage('schematic')}
           className="h-full w-full rounded-[9px] border border-zinc-700/80 bg-zinc-900 object-cover shadow-lg"
         />
       )}
 
       {/* Live Discounted Cost Badge */}
-      {hasDiscount && (
+      {!stacked && hasDiscount && (
         <div className="absolute -left-1.5 -top-1.5 z-10 flex items-center gap-0.5 rounded-md border border-emerald-300 bg-emerald-900/95 px-1.5 py-0.5 font-display text-[11px] font-black text-emerald-200 shadow-lg">
           <span className="text-[9px] line-through opacity-65">{card.cost}</span>
           <span>{effectiveCost}</span>
@@ -278,7 +297,13 @@ export const CardView: React.FC<CardViewProps> = ({
 
       {/* Resource Cubes Stored on Card */}
       {card.resourceType && resourceCount > 0 && (
-        <div className="absolute bottom-1.5 left-1.5 z-10 flex items-center gap-1 rounded-full border border-zinc-200/40 bg-zinc-950/90 px-1.5 py-0.5 shadow-lg">
+        <div
+          className={`absolute z-10 flex items-center gap-1 rounded-full border border-zinc-200/40 bg-zinc-950/90 px-1.5 py-0.5 shadow-lg ${
+            stacked && coveredBelow
+              ? `top-1 ${hasTopLeftActionBadge ? 'left-[46px]' : 'left-1'}`
+              : 'bottom-1.5 left-1.5'
+          }`}
+        >
           <ResourceBadge resource={card.resourceType} size={13} />
           <span className="font-display text-[10px] font-black text-amber-300">
             ×{resourceCount}
@@ -295,7 +320,9 @@ export const CardView: React.FC<CardViewProps> = ({
             e.stopPropagation();
             onUseAction();
           }}
-          className="absolute right-1.5 top-1.5 z-20 rounded border border-sky-200 bg-sky-500 px-1.5 py-0.5 text-[9.5px] font-black uppercase text-zinc-950 shadow-lg hover:bg-sky-400"
+          className={`absolute ${
+            stacked ? 'left-1 top-1' : 'right-1.5 top-1.5'
+          } z-20 rounded border border-sky-200 bg-sky-500 px-1.5 py-0.5 text-[9.5px] font-black uppercase text-zinc-950 shadow-lg hover:bg-sky-400`}
           title={`Use 1/Generation action on ${card.name}`}
         >
           Tap ⚡
@@ -305,7 +332,9 @@ export const CardView: React.FC<CardViewProps> = ({
       {/* Player Ownership Cube on Tapped 1/Gen Action Card */}
       {actionUsed && (
         <div
-          className="absolute right-1.5 top-1.5 z-10 flex items-center gap-1 rounded border border-white/70 bg-zinc-950/85 px-1.5 py-0.5 shadow-lg"
+          className={`absolute ${
+            stacked ? 'left-1 top-1' : 'right-1.5 top-1.5'
+          } z-10 flex items-center gap-1 rounded border border-white/70 bg-zinc-950/85 px-1.5 py-0.5 shadow-lg`}
           title="Action used this generation"
         >
           <span
@@ -320,14 +349,14 @@ export const CardView: React.FC<CardViewProps> = ({
       )}
 
       {/* Lock Reason Overlay */}
-      {lockedReason && size !== 'lg' && (
+      {lockedReason && size !== 'lg' && size !== 'carousel' && (
         <div className="pointer-events-none absolute inset-x-1 bottom-1 z-10 truncate rounded bg-zinc-950/88 px-1.5 py-0.5 text-center text-[9px] font-semibold text-red-300 border border-red-500/40">
           {lockedReason}
         </div>
       )}
 
       {/* Inspect / Lightbox Button */}
-      {onInspect && size !== 'lg' && (
+      {onInspect && size !== 'lg' && size !== 'carousel' && !stacked && (
         <button
           type="button"
           onClick={(e) => {

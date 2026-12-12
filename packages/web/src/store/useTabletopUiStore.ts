@@ -9,7 +9,6 @@ interface TabletopUiState {
   selectedHandCardId: string | null;
   lightboxCard: CardDef | null;
   showLog: boolean;
-  wideMode: boolean;
   setHandOpen: (open: boolean) => void;
   toggleHand: () => void;
   setHandIndex: (index: number) => void;
@@ -18,7 +17,6 @@ interface TabletopUiState {
   setSelectedHandCardId: (id: string | null) => void;
   setLightboxCard: (card: CardDef | null) => void;
   setShowLog: (show: boolean | ((prev: boolean) => boolean)) => void;
-  toggleWideMode: () => void;
   resetUi: () => void;
 }
 
@@ -30,9 +28,16 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
   selectedHandCardId: null,
   lightboxCard: null,
   showLog: false,
-  wideMode: false,
-  setHandOpen: (handOpen) => set({ handOpen }),
-  toggleHand: () => set((s) => ({ handOpen: !s.handOpen })),
+  setHandOpen: (handOpen) =>
+    set((s) => ({
+      handOpen,
+      selectedHandCardId: handOpen ? s.selectedHandCardId : null,
+    })),
+  toggleHand: () =>
+    set((s) => ({
+      handOpen: !s.handOpen,
+      selectedHandCardId: s.handOpen ? null : s.selectedHandCardId,
+    })),
   setHandIndex: (handIndex) => set({ handIndex }),
   setBoardZoomed: (boardZoomed) => set({ boardZoomed }),
   setInspectedPlayerId: (inspectedPlayerId) => set({ inspectedPlayerId }),
@@ -42,7 +47,6 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
     set((s) => ({
       showLog: typeof show === 'function' ? show(s.showLog) : show,
     })),
-  toggleWideMode: () => set((s) => ({ wideMode: !s.wideMode })),
   resetUi: () =>
     set({
       handOpen: false,

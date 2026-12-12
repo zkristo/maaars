@@ -1,173 +1,301 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { CardDef, getCardOrThrow } from '@maaars/cards';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { getCardOrThrow } from '@maaars/cards';
 import { canPlayProjectCard, PlayerView } from '@maaars/engine';
-import { ChevronDown, ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { viewToQueryState } from '../utils/viewHelpers';
 import { CardView } from './CardView';
 
-type HandFilter = 'all' | 'playable' | 'active';
+const STEP_PX = 92;
+
+interface VelocitySample {
+  x: number;
+  t: number;
+}
 
 interface CarouselGesture {
   mode: 'touch' | 'mouse';
   startX: number;
   startY: number;
+  lastX: number;
   startTime: number;
   axis: 'pending' | 'horizontal' | 'vertical';
   moved: boolean;
+  caughtSpin: boolean;
+}
+
+function normalizePos(pos: number, count: number): number {
+  if (count <= 1) return 0;
+  if (count >= 3) return ((pos % count) + count) % count;
+  return Math.max(0, Math.min(count - 1, pos));
+}
+
+function normalizeIndex(idx: number, count: number): number {
+  if (count <= 1) return 0;
+  const rounded = Math.round(idx);
+  if (count >= 3) return ((rounded % count) + count) % count;
+  return Math.max(0, Math.min(count - 1, rounded));
 }
 
 function getCarouselTransform(offset: number) {
   const abs = Math.abs(offset);
-  const sign = offset < 0 ? -1 : offset > 0 ? 1 : 0;
+  const theta = Math.max(-1.45, Math.min(1.45, offset * 0.46));
 
-  let tx: number;
-  if (abs <= 1) {
-    tx = sign * 108 * abs;
-  } else if (abs <= 2) {
-    tx = sign * (108 + 68 * (abs - 1));
-  } else {
-    tx = sign * Math.min(215, 176 + 24 * (abs - 2));
-  }
-
-  const ty = abs <= 2 ? abs * 14 : 28 + (abs - 2) * 8;
-
-  let scale: number;
-  if (abs <= 1) {
-    scale = 1 - 0.16 * abs;
-  } else if (abs <= 2) {
-    scale = 0.84 - 0.14 * (abs - 1);
-  } else {
-    scale = Math.max(0.52, 0.7 - 0.12 * (abs - 2));
-  }
-
-  const rotY =
-    abs <= 1 ? -sign * 22 * abs : -sign * Math.min(42, 22 + 12 * (abs - 1));
-  const rotZ = abs <= 2 ? sign * 3.8 * abs : sign * 8;
-
-  let opacity: number;
-  if (abs <= 1) {
-    opacity = 1 - 0.08 * abs;
-  } else if (abs <= 2) {
-    opacity = 0.92 - 0.18 * (abs - 1);
-  } else {
-    opacity = Math.max(0, 0.74 - 0.42 * (abs - 2));
-  }
-
-  const brightness = Math.max(0.55, 1 - 0.16 * Math.min(2.5, abs));
-  const zIndex = Math.max(1, Math.round(50 - abs * 10));
+  const tx = Math.sin(theta) * 230;
+  const ty = (1 - Math.cos(theta)) * 42;
+  const scale = Math.max(0.56, 1 - 0.13 * abs);
+  const rotY = -Math.max(-62, Math.min(62, offset * 23));
+  const rotZ = Math.max(-9, Math.min(9, offset * 2.8));
+  const opacity = abs <= 2.6 ? 1 : Math.max(0, 1 - (abs - 2.6));
+  const brightness = Math.max(0.72, 1 - 0.09 * Math.min(3, abs));
+  const zIndex = Math.max(1, Math.round(60 - abs * 10));
 
   return { tx, ty, scale, rotY, rotZ, opacity, brightness, zIndex };
 }
 
 export const HandCarouselOverlay: React.FC<{
   view: PlayerView;
-  canAct: boolean;
   openProgress: number;
   isDraggingVertical: boolean;
   onClose: () => void;
   onSelectHandCard: (cardId: string | null) => void;
-  onInspectCard: (card: CardDef) => void;
-}> = ({
-  view,
-  canAct,
-  openProgress,
-  isDraggingVertical,
-  onClose,
-  onSelectHandCard,
-  onInspectCard,
-}) => {
+}> = ({ view, openProgress, isDraggingVertical, onClose, onSelectHandCard }) => {
   const { handOpen, handIndex, selectedHandCardId, setHandIndex } = useTabletopUiStore();
-  const [filter, setFilter] = useState<HandFilter>('all');
-  const [dragDeltaX, setDragDeltaX] = useState(0);
-  const [draggingHoriz, setDraggingHoriz] = useState(false);
+  const [renderPos, setRenderPos] = useState<number>(handIndex);
+  const [isDraggingHoriz, setIsDraggingHoriz] = useState(false);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const gestureRef = useRef<CarouselGesture | null>(null);
-  const dragDeltaRef = useRef(0);
+  const samplesRef = useRef<VelocitySample[]>([]);
+  const posRef = useRef<number>(handIndex);
+  const velRef = useRef<number>(0);
+  const targetSnapRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const lastFrameTimeRef = useRef<number>(0);
   const ignoreCardClickRef = useRef(false);
 
   const queryState = viewToQueryState(view);
   const viewer = view.players.find((p) => p.id === view.viewerId);
   const handIds = view.viewerPrivate?.hand ?? [];
 
-  const cardsWithMeta = handIds
-    .map((id) => {
-      const card = getCardOrThrow(id);
-      const check = viewer ? canPlayProjectCard(queryState, viewer.id, card) : null;
-      return { card, check };
-    })
-    .filter(({ card, check }) => {
-      if (filter === 'playable') return Boolean(check?.ok);
-      if (filter === 'active') return card.type === 'active';
-      return true;
-    });
+  const cardsWithMeta = handIds.map((id) => {
+    const card = getCardOrThrow(id);
+    const check = viewer ? canPlayProjectCard(queryState, viewer.id, card) : null;
+    return { card, check };
+  });
 
   const count = cardsWithMeta.length;
-  const safeIndex = count > 0 ? (((handIndex % count) + count) % count) : 0;
-
   const countRef = useRef(count);
-  const safeIndexRef = useRef(safeIndex);
   countRef.current = count;
-  safeIndexRef.current = safeIndex;
+  const handOpenRef = useRef(handOpen);
+  handOpenRef.current = handOpen;
 
-  const rotateBy = (delta: number) => {
-    const n = countRef.current;
-    if (n <= 1 || delta === 0) return;
-    const cur = safeIndexRef.current;
-    if (n >= 3) {
-      setHandIndex((((cur + delta) % n) + n) % n);
-    } else {
-      setHandIndex(Math.max(0, Math.min(n - 1, cur + delta)));
+  const stopAnimation = useCallback(() => {
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
     }
-  };
+  }, []);
+
+  const startPhysicsLoop = useCallback(() => {
+    if (rafRef.current !== null) return;
+    lastFrameTimeRef.current = performance.now();
+
+    const step = (now: number) => {
+      rafRef.current = null;
+      const n = countRef.current;
+      if (n <= 1) {
+        posRef.current = 0;
+        velRef.current = 0;
+        targetSnapRef.current = null;
+        setRenderPos(0);
+        return;
+      }
+
+      const dt = Math.min(0.05, Math.max(0.004, (now - lastFrameTimeRef.current) / 1000));
+      lastFrameTimeRef.current = now;
+
+      const prevRounded = normalizeIndex(posRef.current, n);
+      let done = false;
+
+      if (targetSnapRef.current === null && Math.abs(velRef.current) >= 1.6) {
+        // Free Wheel-of-Fortune coasting with viscous friction
+        velRef.current *= Math.exp(-2.6 * dt);
+        let nextPos = posRef.current + velRef.current * dt;
+        if (n >= 3) {
+          nextPos = ((nextPos % n) + n) % n;
+        } else if (nextPos < 0) {
+          nextPos = 0;
+          velRef.current = 0;
+        } else if (nextPos > n - 1) {
+          nextPos = n - 1;
+          velRef.current = 0;
+        }
+        posRef.current = nextPos;
+      } else {
+        // Critically damped magnetic settle onto nearest integer or clicked card
+        const rawSnap = targetSnapRef.current ?? Math.round(posRef.current);
+        const snapTarget = n >= 3 ? rawSnap : Math.max(0, Math.min(n - 1, rawSnap));
+        const hasTarget = targetSnapRef.current !== null;
+        const err =
+          n >= 3 && hasTarget
+            ? ((((snapTarget - posRef.current) % n) + n + n / 2) % n) - n / 2
+            : snapTarget - posRef.current;
+
+        velRef.current += (140 * err - 22 * velRef.current) * dt;
+        posRef.current += velRef.current * dt;
+
+        const postErr =
+          n >= 3 && hasTarget
+            ? ((((snapTarget - posRef.current) % n) + n + n / 2) % n) - n / 2
+            : snapTarget - posRef.current;
+
+        if (Math.abs(postErr) < 0.005 && Math.abs(velRef.current) < 0.05) {
+          const settled = normalizeIndex(snapTarget, n);
+          posRef.current = settled;
+          velRef.current = 0;
+          targetSnapRef.current = null;
+          done = true;
+          setHandIndex(settled);
+        }
+      }
+
+      posRef.current = normalizePos(posRef.current, n);
+
+      const nextRounded = normalizeIndex(posRef.current, n);
+      if (!done && nextRounded !== prevRounded) {
+        try {
+          navigator.vibrate?.(4);
+        } catch {
+          // Ignore haptics errors when unsupported
+        }
+      }
+
+      setRenderPos(posRef.current);
+
+      if (!done) {
+        rafRef.current = window.requestAnimationFrame(step);
+      }
+    };
+
+    rafRef.current = window.requestAnimationFrame(step);
+  }, [setHandIndex]);
+
+  useEffect(() => {
+    const clamped = normalizeIndex(posRef.current, count);
+    if (count === 0) {
+      stopAnimation();
+      posRef.current = 0;
+      velRef.current = 0;
+      targetSnapRef.current = null;
+      setRenderPos(0);
+      return;
+    }
+    if (posRef.current >= count || posRef.current < 0) {
+      posRef.current = clamped;
+      velRef.current = 0;
+      targetSnapRef.current = null;
+      setRenderPos(clamped);
+      setHandIndex(clamped);
+    }
+  }, [count, setHandIndex, stopAnimation]);
+
+  useEffect(() => {
+    if (!handOpen) {
+      stopAnimation();
+      velRef.current = 0;
+      targetSnapRef.current = null;
+      const settled = normalizeIndex(handIndex, countRef.current);
+      posRef.current = settled;
+      setRenderPos(settled);
+    }
+  }, [handOpen, handIndex, stopAnimation]);
 
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
 
-    const finishSwipe = (endX: number) => {
+    const armClickSuppress = () => {
+      ignoreCardClickRef.current = true;
+      window.setTimeout(() => {
+        ignoreCardClickRef.current = false;
+      }, 90);
+    };
+
+    const beginDrag = (mode: 'touch' | 'mouse', clientX: number, clientY: number) => {
+      const wasSpinning =
+        Math.abs(velRef.current) > 1.2 ||
+        targetSnapRef.current !== null ||
+        rafRef.current !== null;
+      stopAnimation();
+      velRef.current = 0;
+      targetSnapRef.current = null;
+      const now = performance.now();
+      samplesRef.current = [{ x: clientX, t: now }];
+      gestureRef.current = {
+        mode,
+        startX: clientX,
+        startY: clientY,
+        lastX: clientX,
+        startTime: now,
+        axis: 'pending',
+        moved: false,
+        caughtSpin: wasSpinning,
+      };
+    };
+
+    const finishDrag = (endX: number) => {
       const g = gestureRef.current;
       gestureRef.current = null;
-      const dx = g ? endX - g.startX : dragDeltaRef.current;
-      const dt = g ? Math.max(40, performance.now() - g.startTime) : 120;
-      const vx = Math.max(-1.2, Math.min(1.2, dx / dt));
+      setIsDraggingHoriz(false);
+      if (!g) return;
 
-      if (g?.axis === 'horizontal' && countRef.current > 1) {
-        let steps = Math.round(-dx / 135);
-        if (steps === 0 && (Math.abs(dx) >= 38 || Math.abs(vx) >= 0.35)) {
-          steps = dx < 0 ? 1 : -1;
+      const n = countRef.current;
+      const now = performance.now();
+
+      if (g.axis === 'horizontal' && g.moved && n > 1) {
+        const recent = samplesRef.current.filter((s) => now - s.t <= 90);
+        let vPxPerSec = 0;
+
+        if (recent.length >= 2) {
+          const first = recent[0];
+          const last = recent[recent.length - 1];
+          const spanMs = last.t - first.t;
+          if (spanMs >= 15) {
+            vPxPerSec = ((last.x - first.x) / spanMs) * 1000;
+          } else {
+            const dtMs = Math.max(40, now - g.startTime);
+            vPxPerSec = ((endX - g.startX) / dtMs) * 1000;
+          }
+        } else if (now - g.startTime < 90) {
+          const dtMs = Math.max(40, now - g.startTime);
+          vPxPerSec = ((endX - g.startX) / dtMs) * 1000;
         }
-        if (steps !== 0) {
-          rotateBy(steps);
-        }
-        if (g.moved) {
-          ignoreCardClickRef.current = true;
-          window.setTimeout(() => {
-            ignoreCardClickRef.current = false;
-          }, 80);
-        }
+
+        const cardsPerSec = (-vPxPerSec / STEP_PX) * 1.45;
+        velRef.current = Math.max(-28, Math.min(28, cardsPerSec));
+        armClickSuppress();
+        startPhysicsLoop();
+        return;
       }
 
-      dragDeltaRef.current = 0;
-      setDragDeltaX(0);
-      setDraggingHoriz(false);
+      if (g.caughtSpin) {
+        armClickSuppress();
+        if (Math.abs(posRef.current - Math.round(posRef.current)) > 0.01) {
+          startPhysicsLoop();
+        }
+      } else if (g.axis === 'vertical' && Math.abs(posRef.current - Math.round(posRef.current)) > 0.01) {
+        startPhysicsLoop();
+      }
     };
 
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) {
         gestureRef.current = null;
+        setIsDraggingHoriz(false);
         return;
       }
       const t = e.touches[0];
-      gestureRef.current = {
-        mode: 'touch',
-        startX: t.clientX,
-        startY: t.clientY,
-        startTime: performance.now(),
-        axis: 'pending',
-        moved: false,
-      };
+      beginDrag('touch', t.clientX, t.clientY);
     };
 
     const onTouchMove = (e: TouchEvent) => {
@@ -189,10 +317,21 @@ export const HandCarouselOverlay: React.FC<{
 
       if (g.axis === 'horizontal') {
         e.preventDefault();
-        g.moved = true;
-        dragDeltaRef.current = dx;
-        setDragDeltaX(dx);
-        setDraggingHoriz(true);
+        const stepDx = t.clientX - g.lastX;
+        g.lastX = t.clientX;
+        if (Math.abs(dx) >= 6) g.moved = true;
+        setIsDraggingHoriz(true);
+
+        const n = countRef.current;
+        if (n > 1) {
+          posRef.current = normalizePos(posRef.current - stepDx / STEP_PX, n);
+          setRenderPos(posRef.current);
+          const now = performance.now();
+          samplesRef.current = [
+            ...samplesRef.current.filter((s) => now - s.t <= 90),
+            { x: t.clientX, t: now },
+          ];
+        }
       }
     };
 
@@ -200,36 +339,52 @@ export const HandCarouselOverlay: React.FC<{
       const g = gestureRef.current;
       if (!g || g.mode !== 'touch') return;
       const t = e.changedTouches[0];
-      finishSwipe(t ? t.clientX : g.startX + dragDeltaRef.current);
+      finishDrag(t ? t.clientX : g.lastX);
     };
 
     const onMouseDown = (e: MouseEvent) => {
       if (e.button !== 0 || (e.target as HTMLElement)?.closest('button')) return;
-      gestureRef.current = {
-        mode: 'mouse',
-        startX: e.clientX,
-        startY: e.clientY,
-        startTime: performance.now(),
-        axis: 'horizontal',
-        moved: false,
-      };
+      beginDrag('mouse', e.clientX, e.clientY);
     };
 
     const onWindowMouseMove = (e: MouseEvent) => {
       const g = gestureRef.current;
       if (!g || g.mode !== 'mouse') return;
       const dx = e.clientX - g.startX;
-      if (!g.moved && Math.abs(dx) < 6) return;
+      if (g.axis === 'pending') {
+        if (Math.abs(dx) < 6) return;
+        g.axis = 'horizontal';
+      }
       g.moved = true;
-      dragDeltaRef.current = dx;
-      setDragDeltaX(dx);
-      setDraggingHoriz(true);
+      const stepDx = e.clientX - g.lastX;
+      g.lastX = e.clientX;
+      setIsDraggingHoriz(true);
+
+      const n = countRef.current;
+      if (n > 1) {
+        posRef.current = normalizePos(posRef.current - stepDx / STEP_PX, n);
+        setRenderPos(posRef.current);
+        const now = performance.now();
+        samplesRef.current = [
+          ...samplesRef.current.filter((s) => now - s.t <= 90),
+          { x: e.clientX, t: now },
+        ];
+      }
     };
 
     const onWindowMouseUp = (e: MouseEvent) => {
       const g = gestureRef.current;
       if (!g || g.mode !== 'mouse') return;
-      finishSwipe(e.clientX);
+      finishDrag(e.clientX);
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (!handOpenRef.current || countRef.current <= 1) return;
+      e.preventDefault();
+      const rawDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      targetSnapRef.current = null;
+      velRef.current = Math.max(-24, Math.min(24, velRef.current + rawDelta * 0.045));
+      startPhysicsLoop();
     };
 
     stage.addEventListener('touchstart', onTouchStart, { passive: false });
@@ -237,42 +392,52 @@ export const HandCarouselOverlay: React.FC<{
     stage.addEventListener('touchend', onTouchEnd, { passive: false });
     stage.addEventListener('touchcancel', onTouchEnd, { passive: false });
     stage.addEventListener('mousedown', onMouseDown);
+    stage.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('mousemove', onWindowMouseMove);
     window.addEventListener('mouseup', onWindowMouseUp);
+
     return () => {
+      stopAnimation();
       stage.removeEventListener('touchstart', onTouchStart);
       stage.removeEventListener('touchmove', onTouchMove);
       stage.removeEventListener('touchend', onTouchEnd);
       stage.removeEventListener('touchcancel', onTouchEnd);
       stage.removeEventListener('mousedown', onMouseDown);
+      stage.removeEventListener('wheel', onWheel);
       window.removeEventListener('mousemove', onWindowMouseMove);
       window.removeEventListener('mouseup', onWindowMouseUp);
     };
-  }, []);
+  }, [startPhysicsLoop, stopAnimation]);
 
   useEffect(() => {
     if (!handOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft') {
+      const n = countRef.current;
+      if (e.key === 'ArrowLeft' && n > 1) {
         e.preventDefault();
-        rotateBy(-1);
-      } else if (e.key === 'ArrowRight') {
+        const base = targetSnapRef.current ?? normalizeIndex(posRef.current, n);
+        const next = n >= 3 ? (((base - 1) % n) + n) % n : Math.max(0, base - 1);
+        targetSnapRef.current = next;
+        startPhysicsLoop();
+      } else if (e.key === 'ArrowRight' && n > 1) {
         e.preventDefault();
-        rotateBy(1);
+        const base = targetSnapRef.current ?? normalizeIndex(posRef.current, n);
+        const next = n >= 3 ? (((base + 1) % n) + n) % n : Math.min(n - 1, base + 1);
+        targetSnapRef.current = next;
+        startPhysicsLoop();
       } else if (e.key === 'Escape') {
         onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handOpen, onClose]);
+  }, [handOpen, onClose, startPhysicsLoop]);
 
-  const frontEntry = count > 0 ? cardsWithMeta[safeIndex] : null;
-  const virtualIndex = safeIndex - dragDeltaX / 135;
+  const activeIndex = normalizeIndex(renderPos, count);
 
   return (
     <>
-      {/* Dim backdrop behind 3D hand carousel */}
+      {/* Dim blurred backdrop behind Wheel-of-Fortune 3D Hand carousel */}
       <div
         aria-hidden="true"
         onClick={onClose}
@@ -284,7 +449,7 @@ export const HandCarouselOverlay: React.FC<{
         className="fixed inset-0 z-30 bg-black/75 backdrop-blur-sm"
       />
 
-      {/* Fullscreen Smooth Swipe-Up 3D Card Fan Overlay */}
+      {/* Fullscreen Pure 3D Cylindrical Card Wheel (swipe down anywhere to close) */}
       <div
         data-testid="hand-carousel-overlay"
         data-hand-open={handOpen ? 'true' : 'false'}
@@ -301,184 +466,69 @@ export const HandCarouselOverlay: React.FC<{
           pointerEvents: handOpen || openProgress > 0.05 ? 'auto' : 'none',
           touchAction: 'none',
         }}
-        className="fixed inset-0 z-[35] flex flex-col items-center justify-between px-3 pt-3 pb-5 pb-safe"
+        className="fixed inset-0 z-[35] flex flex-col items-center justify-center px-3 pb-safe"
       >
-        {/* Top Handle, Filter Pills & Minimize Button */}
-        <div className="flex w-full max-w-lg flex-col items-center gap-2">
-          <div className="h-1.5 w-12 rounded-full bg-zinc-400/70" />
-          <div className="flex w-full items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              {(
-                [
-                  { id: 'all' as const, label: `All (${handIds.length})` },
-                  { id: 'playable' as const, label: 'Playable' },
-                  { id: 'active' as const, label: 'Blue' },
-                ]
-              ).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => {
-                    setFilter(f.id);
-                    setHandIndex(0);
-                  }}
-                  className={`rounded-md border px-2.5 py-1 text-xs font-bold transition ${
-                    filter === f.id
-                      ? 'border-amber-400 bg-amber-500/20 text-amber-200'
-                      : 'border-zinc-700 bg-zinc-900/90 text-zinc-300 hover:border-zinc-500'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              data-testid="hand-carousel-close"
-              aria-label="Minimize Hand"
-              onClick={onClose}
-              className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900/90 px-2.5 py-1 text-xs font-bold text-zinc-200 hover:border-amber-400"
-            >
-              <ChevronDown className="h-4 w-4" />
-              <span className="hidden sm:inline">Minimize</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Center 3D Rotating Card Ring */}
         <div
           ref={stageRef}
           data-testid="hand-carousel-stage"
-          data-active-index={safeIndex}
+          data-active-index={activeIndex}
+          data-scroll-pos={renderPos.toFixed(2)}
+          onClick={(e) => {
+            if (ignoreCardClickRef.current) return;
+            if (!(e.target as Element)?.closest('[data-carousel-card-id]')) {
+              onClose();
+            }
+          }}
           style={{ perspective: '1100px', transformStyle: 'preserve-3d' }}
-          className="relative flex w-full flex-1 items-center justify-center overflow-hidden select-none"
+          className="relative flex h-full w-full flex-1 items-center justify-center overflow-hidden select-none"
         >
-          {count === 0 ? (
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/85 px-6 py-8 text-center text-sm text-zinc-400">
-              No cards in hand match this filter.
-            </div>
-          ) : (
-            <>
-              {count > 1 && (
-                <>
-                  <button
-                    type="button"
-                    aria-label="Previous card"
-                    onClick={() => rotateBy(-1)}
-                    className="hidden sm:inline-flex absolute left-4 z-50 rounded-full border border-zinc-700 bg-zinc-900/90 p-2 text-zinc-200 shadow-xl hover:border-amber-400"
-                  >
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Next card"
-                    onClick={() => rotateBy(1)}
-                    className="hidden sm:inline-flex absolute right-4 z-50 rounded-full border border-zinc-700 bg-zinc-900/90 p-2 text-zinc-200 shadow-xl hover:border-amber-400"
-                  >
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
-                </>
-              )}
+          {count > 0 &&
+            cardsWithMeta.map(({ card, check }, idx) => {
+              const offset =
+                count >= 3
+                  ? ((((idx - renderPos) % count) + count + count / 2) % count) - count / 2
+                  : idx - renderPos;
+              const absOffset = Math.abs(offset);
+              const xform = getCarouselTransform(offset);
+              const hidden = absOffset > 3.65;
 
-              {cardsWithMeta.map(({ card, check }, idx) => {
-                const offset =
-                  count >= 3
-                    ? ((((idx - virtualIndex) % count) + count + count / 2) % count) -
-                      count / 2
-                    : idx - virtualIndex;
-                const absOffset = Math.abs(offset);
-                const xform = getCarouselTransform(offset);
-                const hidden = absOffset > 3.2;
-
-                return (
-                  <div
-                    key={card.id}
-                    data-carousel-card-id={card.id}
-                    data-carousel-offset={Math.round(offset)}
-                    style={{
-                      left: '50%',
-                      top: '50%',
-                      zIndex: xform.zIndex,
-                      opacity: hidden ? 0 : xform.opacity,
-                      pointerEvents: hidden ? 'none' : 'auto',
-                      filter: `brightness(${xform.brightness.toFixed(2)})`,
-                      transform: `translate(-50%, -50%) translate3d(${xform.tx.toFixed(1)}px, ${xform.ty.toFixed(1)}px, 0) scale(${xform.scale.toFixed(3)}) rotateY(${xform.rotY.toFixed(1)}deg) rotateZ(${xform.rotZ.toFixed(1)}deg)`,
-                      transition: draggingHoriz
-                        ? 'none'
-                        : 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease, filter 240ms ease',
+              return (
+                <div
+                  key={card.id}
+                  data-carousel-card-id={card.id}
+                  data-carousel-offset={Math.round(offset)}
+                  style={{
+                    left: '50%',
+                    top: '50%',
+                    zIndex: xform.zIndex,
+                    opacity: hidden ? 0 : xform.opacity,
+                    pointerEvents: hidden ? 'none' : 'auto',
+                    filter: `brightness(${xform.brightness.toFixed(2)})`,
+                    transform: `translate(-50%, -50%) translate3d(${xform.tx.toFixed(1)}px, ${xform.ty.toFixed(1)}px, 0) scale(${xform.scale.toFixed(3)}) rotateY(${xform.rotY.toFixed(1)}deg) rotateZ(${xform.rotZ.toFixed(1)}deg)`,
+                    transition:
+                      isDraggingHoriz || rafRef.current !== null ? 'none' : undefined,
+                  }}
+                  className="absolute will-change-transform"
+                >
+                  <CardView
+                    card={card}
+                    size="carousel"
+                    effectiveCost={check?.effectiveCost}
+                    playerColor={viewer?.color}
+                    selected={selectedHandCardId === card.id}
+                    onClick={() => {
+                      if (ignoreCardClickRef.current) return;
+                      if (absOffset >= 0.45) {
+                        targetSnapRef.current = idx;
+                        startPhysicsLoop();
+                      } else {
+                        onSelectHandCard(selectedHandCardId === card.id ? null : card.id);
+                      }
                     }}
-                    className="absolute will-change-transform"
-                  >
-                    <CardView
-                      card={card}
-                      size="lg"
-                      effectiveCost={check?.effectiveCost}
-                      playerColor={viewer?.color}
-                      selected={selectedHandCardId === card.id}
-                      lockedReason={check && !check.ok ? check.reason : undefined}
-                      onInspect={onInspectCard}
-                      onClick={() => {
-                        if (ignoreCardClickRef.current) return;
-                        if (absOffset >= 0.45) {
-                          setHandIndex(idx);
-                        } else {
-                          onSelectHandCard(selectedHandCardId === card.id ? null : card.id);
-                        }
-                      }}
-                    />
-                  </div>
-                );
-              })}
-            </>
-          )}
-        </div>
-
-        {/* Bottom Front-Card Footer: Counter, Play Trigger, Inspect */}
-        <div className="flex w-full max-w-md flex-col items-center gap-2">
-          {frontEntry ? (
-            <>
-              <div className="flex w-full items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/90 px-3 py-2 shadow-xl backdrop-blur-md">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-display text-xs font-black text-amber-200">
-                    {frontEntry.card.name}
-                  </div>
-                  <div className="text-[10.5px] text-zinc-400">
-                    {safeIndex + 1} / {count} · Swipe left/right to rotate · Swipe down to close
-                  </div>
+                  />
                 </div>
-
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-label={`Inspect ${frontEntry.card.name}`}
-                    onClick={() => onInspectCard(frontEntry.card)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 text-xs font-bold text-zinc-200 hover:border-amber-400"
-                  >
-                    <Maximize2 className="h-3.5 w-3.5" />
-                  </button>
-
-                  {frontEntry.check?.ok && canAct && view.phase === 'ACTION_PHASE' ? (
-                    <button
-                      type="button"
-                      onClick={() => onSelectHandCard(frontEntry.card.id)}
-                      className="rounded-lg bg-gradient-to-b from-amber-400 to-amber-600 px-3.5 py-1.5 text-xs font-black text-zinc-950 shadow hover:from-amber-300"
-                    >
-                      Play ({frontEntry.check.effectiveCost} M€)
-                    </button>
-                  ) : (
-                    <span className="max-w-[140px] truncate rounded-md border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-[10.5px] font-semibold text-zinc-400">
-                      {!canAct || view.phase !== 'ACTION_PHASE'
-                        ? 'Wait turn'
-                        : frontEntry.check?.reason ?? 'Locked'}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="text-[11px] text-zinc-500">Swipe down anywhere to return</div>
-          )}
+              );
+            })}
         </div>
       </div>
     </>

@@ -14,7 +14,7 @@ import { GameOverModal, ResearchModal, SetupModal } from './components/PhaseOver
 import { PlayedCardsArea } from './components/PlayedCardsArea';
 import { PlayerBoardMat } from './components/PlayerBoardMat';
 import { RightContextRail } from './components/RightContextRail';
-import { TabletopBottomBar } from './components/TabletopBottomBar';
+import { TabletopCornerMenu } from './components/TabletopCornerMenu';
 import { useTabletopUiStore } from './store/useTabletopUiStore';
 import { buildCardActionCommand, canActivateCardAction } from './utils/viewHelpers';
 
@@ -24,7 +24,10 @@ interface RootSwipeState {
   lastX: number;
   lastY: number;
   startTime: number;
+  anchorY: number;
+  anchorTime: number;
   wasOpen: boolean;
+  engagedHandDrag: boolean;
   axis: 'pending' | 'vertical' | 'horizontal';
 }
 
@@ -40,8 +43,8 @@ export function App() {
     selectedHandCardId,
     lightboxCard,
     showLog,
-    wideMode,
     setHandOpen,
+    toggleHand,
     setInspectedPlayerId,
     setSelectedHandCardId,
     setLightboxCard,
@@ -50,6 +53,7 @@ export function App() {
   } = useTabletopUiStore();
 
   const tabletopRootRef = useRef<HTMLDivElement | null>(null);
+  const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const swipeStateRef = useRef<RootSwipeState | null>(null);
   const blockedGlobalSwipeRef = useRef(false);
 
@@ -199,7 +203,9 @@ export function App() {
 
       const target = e.target as Element | null;
       if (
-        target?.closest('[data-testid="contextual-sheet"], [role="dialog"], input, select, textarea')
+        target?.closest(
+          '[data-testid="contextual-sheet"], [data-testid="tabletop-corner-menu"], [role="dialog"], input, select, textarea',
+        )
       ) {
         swipeStateRef.current = null;
         return;
@@ -212,13 +218,17 @@ export function App() {
       }
 
       const t = e.touches[0];
+      const now = performance.now();
       swipeStateRef.current = {
         startX: t.clientX,
         startY: t.clientY,
         lastX: t.clientX,
         lastY: t.clientY,
-        startTime: performance.now(),
+        startTime: now,
+        anchorY: t.clientY,
+        anchorTime: now,
         wasOpen: ui.handOpen,
+        engagedHandDrag: false,
         axis: 'pending',
       };
     };
@@ -249,12 +259,50 @@ export function App() {
       }
 
       if (s.axis === 'vertical') {
-        e.preventDefault();
         const range = getDragRange();
-        const nextProgress = s.wasOpen
-          ? Math.max(0, Math.min(1, 1 - dy / range))
-          : Math.max(0, Math.min(1, -dy / range));
-        setDragProgress(nextProgress);
+
+        if (s.wasOpen) {
+          if (!s.engagedHandDrag) {
+            s.engagedHandDrag = true;
+            s.anchorY = s.startY;
+            s.anchorTime = s.startTime;
+          }
+          e.preventDefault();
+          const dragDy = t.clientY - s.anchorY;
+          setDragProgress(Math.max(0, Math.min(1, 1 - dragDy / range)));
+          return;
+        }
+
+        const stage = stageScrollRef.current;
+        if (dy > 0) {
+          if ((stage?.scrollTop ?? 0) <= 1) {
+            e.preventDefault();
+          }
+          return;
+        }
+
+        const hasScrollRemaining = Boolean(
+          stage &&
+            stage.scrollHeight > stage.clientHeight + 4 &&
+            stage.scrollTop + stage.clientHeight < stage.scrollHeight - 4,
+        );
+        if (hasScrollRemaining && !s.engagedHandDrag) {
+          return;
+        }
+
+        if (!s.engagedHandDrag) {
+          s.engagedHandDrag = true;
+          const startedNearBottom = Boolean(
+            !stage ||
+              stage.scrollHeight <= stage.clientHeight + 4 ||
+              stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 4,
+          );
+          s.anchorY = startedNearBottom ? s.startY : t.clientY;
+          s.anchorTime = startedNearBottom ? s.startTime : performance.now();
+        }
+        e.preventDefault();
+        const dragDy = t.clientY - s.anchorY;
+        setDragProgress(Math.max(0, Math.min(1, -dragDy / range)));
       }
     };
 
@@ -262,17 +310,17 @@ export function App() {
       const s = swipeStateRef.current;
       swipeStateRef.current = null;
       setDragProgress(null);
-      if (!s || s.axis !== 'vertical') return;
+      if (!s || s.axis !== 'vertical' || !s.engagedHandDrag) return;
 
       const t = e.changedTouches[0];
       const endX = t ? t.clientX : s.lastX;
       const endY = t ? t.clientY : s.lastY;
       const dx = endX - s.startX;
-      const dy = endY - s.startY;
-      const dt = Math.max(40, performance.now() - s.startTime);
+      const dy = endY - s.anchorY;
+      const dt = Math.max(40, performance.now() - s.anchorTime);
       const vy = dy / dt;
 
-      if (Math.abs(dy) < Math.abs(dx)) return;
+      if (Math.abs(endY - s.startY) < Math.abs(dx)) return;
 
       if (!s.wasOpen && (dy < -36 || vy < -0.35)) {
         setHandOpen(true);
@@ -292,6 +340,27 @@ export function App() {
       root.removeEventListener('touchcancel', onTouchEnd);
     };
   }, [isPlaying, setHandOpen]);
+
+  // Desktop keyboard shortcut: 'h' toggles Hand carousel when playing
+  useEffect(() => {
+    if (!isPlaying) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (blockedGlobalSwipeRef.current || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest('input, select, textarea, [contenteditable="true"], [role="dialog"]') ||
+        document.querySelector('[role="dialog"]')
+      ) {
+        return;
+      }
+      if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        toggleHand();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isPlaying, toggleHand]);
 
   if (!view || snapshot?.status !== 'playing') {
     return (
@@ -320,39 +389,26 @@ export function App() {
       data-testid="tabletop-root"
       className="relative flex h-full w-full flex-col overflow-hidden bg-zinc-950 text-zinc-100 select-none"
     >
-      {/* Locked Tabletop Stage: Original Tharsis Board + Player Mat + Played Cards Directly Below */}
+      {/* Full-Width Tabletop Stage: Tharsis Board + Player Mat + Stacked Played Cards */}
       <div
-        className={`flex min-h-0 flex-1 flex-col items-center bg-zinc-950 ${
-          wideMode
-            ? 'thin-scroll overflow-y-auto overscroll-contain'
-            : 'tabletop-stage-fit overflow-hidden'
-        }`}
+        ref={stageScrollRef}
+        data-testid="tabletop-stage"
+        className="thin-scroll flex min-h-0 flex-1 w-full flex-col overflow-y-auto overscroll-contain bg-zinc-950"
       >
-        <div
-          className={`flex flex-col shrink-0 ${
-            wideMode ? 'w-full max-w-5xl' : 'tabletop-column-fit'
-          }`}
-        >
-          <div className="aspect-[1773/1500] w-full shrink-0">
-            <MarsBoardStage view={view} canAct={canAct} onCommand={handleCommand} />
-          </div>
-          <div className="aspect-[2062/1500] w-full shrink-0">
-            <PlayerBoardMat
-              view={view}
-              inspectedPlayerId={inspectedId}
-              canAct={canAct}
-              bare
-              onInspectCard={setLightboxCard}
-              onCommand={handleCommand}
-            />
-          </div>
+        <div className="aspect-[1773/1500] w-full shrink-0">
+          <MarsBoardStage view={view} canAct={canAct} onCommand={handleCommand} />
         </div>
-
-        <div
-          className={`flex w-full max-w-4xl flex-col ${
-            wideMode ? 'min-h-[168px] shrink-0' : 'min-h-0 flex-1'
-          }`}
-        >
+        <div className="aspect-[2062/1500] w-full shrink-0">
+          <PlayerBoardMat
+            view={view}
+            inspectedPlayerId={inspectedId}
+            canAct={canAct}
+            bare
+            onInspectCard={setLightboxCard}
+            onCommand={handleCommand}
+          />
+        </div>
+        <div className="flex w-full min-h-[140px] flex-1 flex-col pb-safe">
           <PlayedCardsArea
             view={view}
             inspectedPlayerId={inspectedId}
@@ -363,8 +419,8 @@ export function App() {
         </div>
       </div>
 
-      {/* Slim Bottom Bar */}
-      <TabletopBottomBar
+      {/* Discreet Corner Utility Menu */}
+      <TabletopCornerMenu
         view={view}
         canAct={canAct}
         isPassAndPlay={snapshot?.isPassAndPlay}
@@ -373,15 +429,13 @@ export function App() {
         onLeaveToMenu={handleLeaveToMenu}
       />
 
-      {/* 3D Rotating Hand Carousel Overlay (smooth swipe-up / swipe-down) */}
+      {/* Wheel-of-Fortune 3D Hand Carousel Overlay (smooth swipe-up / swipe-down) */}
       <HandCarouselOverlay
         view={view}
-        canAct={canAct}
         openProgress={openProgress}
         isDraggingVertical={isDraggingVertical}
         onClose={() => setHandOpen(false)}
         onSelectHandCard={setSelectedHandCardId}
-        onInspectCard={setLightboxCard}
       />
 
       {/* Floating Error Toast */}

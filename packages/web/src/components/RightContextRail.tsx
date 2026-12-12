@@ -339,13 +339,22 @@ export const RightContextRail: React.FC<{
                   : ''}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onClearSelectedCard}
-              className="rounded border border-zinc-700 px-2 py-0.5 text-[11px] font-semibold text-zinc-300 hover:border-zinc-500 hover:text-white"
-            >
-              Clear
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => onInspectCard(selectedCard)}
+                className="rounded border border-zinc-700 px-2 py-0.5 text-[11px] font-semibold text-zinc-300 hover:border-amber-400 hover:text-amber-200"
+              >
+                Inspect
+              </button>
+              <button
+                type="button"
+                onClick={onClearSelectedCard}
+                className="rounded border border-zinc-700 px-2 py-0.5 text-[11px] font-semibold text-zinc-300 hover:border-zinc-500 hover:text-white"
+              >
+                Clear
+              </button>
+            </div>
           </div>
 
           <p className="mt-1.5 text-[10.5px] leading-snug text-zinc-300">

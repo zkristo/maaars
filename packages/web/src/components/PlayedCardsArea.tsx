@@ -1,8 +1,25 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { CardDef, getCardOrThrow } from '@maaars/cards';
 import { PlayerCommand, PlayerView } from '@maaars/engine';
 import { buildCardActionCommand, canActivateCardAction } from '../utils/viewHelpers';
 import { CardView } from './CardView';
+
+const LAND_W = 126;
+const LAND_H = 90;
+const PRELUDE_PEEK = 19;
+
+const PORT_W = 90;
+const PORT_H = 126;
+const PROJECT_PEEK = 27;
+const MAX_PER_STACK = 4;
+
+function chunkCards(cards: CardDef[], size: number): CardDef[][] {
+  const chunks: CardDef[][] = [];
+  for (let i = 0; i < cards.length; i += size) {
+    chunks.push(cards.slice(i, i + size));
+  }
+  return chunks;
+}
 
 export const PlayedCardsArea: React.FC<{
   view: PlayerView;
@@ -11,15 +28,12 @@ export const PlayedCardsArea: React.FC<{
   onInspectCard: (card: CardDef) => void;
   onCommand: (cmd: PlayerCommand) => void;
 }> = ({ view, inspectedPlayerId, canAct, onInspectCard, onCommand }) => {
-  const [subTab, setSubTab] = useState<'played' | 'events'>('played');
-
   const viewer = view.players.find((p) => p.id === view.viewerId);
   const inspected =
     view.players.find((p) => p.id === inspectedPlayerId) ?? viewer ?? view.players[0];
 
   const isViewingSelf = viewer?.id === inspected.id;
   const eventIds = isViewingSelf ? view.viewerPrivate?.playedEvents ?? [] : [];
-  const effectiveTab = isViewingSelf && eventIds.length > 0 ? subTab : 'played';
 
   const corpCard = inspected.corporationId ? getCardOrThrow(inspected.corporationId) : null;
   const tableauCards = inspected.tableau.map(getCardOrThrow);
@@ -27,75 +41,105 @@ export const PlayedCardsArea: React.FC<{
   const projectCards = tableauCards.filter((c) => c.type !== 'prelude');
   const eventCards = eventIds.map(getCardOrThrow);
 
-  const displayCards: CardDef[] =
-    effectiveTab === 'events'
-      ? eventCards
-      : [...(corpCard ? [corpCard] : []), ...preludeCards, ...projectCards];
+  const leftColumnCards: CardDef[] = [
+    ...preludeCards,
+    ...(corpCard ? [corpCard] : []),
+  ];
+
+  const activeProjects = projectCards.filter((c) => c.type === 'active');
+  const otherProjects = projectCards.filter((c) => c.type !== 'active');
+  const projectColumns = [
+    ...chunkCards(activeProjects, MAX_PER_STACK),
+    ...chunkCards(otherProjects, MAX_PER_STACK),
+  ];
+  const eventColumns = chunkCards(eventCards, MAX_PER_STACK);
 
   const handleUseAction = (card: CardDef) => {
     const cmd = buildCardActionCommand(view, card);
     if (cmd) onCommand(cmd);
   };
 
+  const renderStackedColumn = (
+    col: CardDef[],
+    key: string,
+    width: number,
+    height: number,
+    peek: number,
+    allowActions: boolean,
+    testId?: string,
+  ) => (
+    <div
+      key={key}
+      data-testid={testId}
+      style={{
+        width,
+        height: (col.length - 1) * peek + height,
+      }}
+      className="relative shrink-0"
+    >
+      {col.map((card, i) => {
+        const actionAllowed =
+          allowActions && isViewingSelf && canActivateCardAction(view, card, canAct);
+        return (
+          <div
+            key={card.id}
+            data-played-card-id={card.id}
+            style={{ top: i * peek, zIndex: i + 1 }}
+            className="absolute left-0"
+          >
+            <CardView
+              card={card}
+              size="stack"
+              stacked
+              coveredBelow={i < col.length - 1}
+              resourceCount={inspected.cardResources[card.id] ?? 0}
+              actionUsed={allowActions && inspected.usedActionCardIds.includes(card.id)}
+              canUseAction={actionAllowed}
+              playerColor={inspected.color}
+              onUseAction={() => handleUseAction(card)}
+              onClick={() => onInspectCard(card)}
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
+
   return (
     <section
       data-testid="played-cards-area"
       aria-label="Played Cards"
-      className="flex min-h-0 flex-1 flex-col border-t border-zinc-800/80 bg-zinc-950/90 px-2 py-1.5"
+      className="flex min-h-0 flex-1 flex-col bg-zinc-950 px-1.5 py-1.5"
     >
-      <div className="mb-1 flex shrink-0 items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <span className="font-display text-[9.5px] font-bold uppercase tracking-widest text-zinc-400">
-            {isViewingSelf ? 'Played' : inspected.name} ({displayCards.length})
-          </span>
-          {isViewingSelf && eventIds.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setSubTab((t) => (t === 'played' ? 'events' : 'played'))}
-              className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-300 hover:border-amber-400"
-            >
-              {effectiveTab === 'events'
-                ? `Back to Played (${tableauCards.length + (corpCard ? 1 : 0)})`
-                : `Events (${eventIds.length})`}
-            </button>
-          )}
-        </div>
-        <span className="text-[9.5px] font-medium text-zinc-500">
-          Swipe up for Hand
-        </span>
-      </div>
-
       <div
         style={{ touchAction: 'pan-x' }}
-        className="thin-scroll flex flex-1 items-center gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-0.5"
+        className="thin-scroll flex items-start gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-1"
       >
-        {displayCards.length === 0 ? (
-          <div className="flex w-full items-center justify-center py-2 text-[11px] text-zinc-500">
-            No cards played yet.
+        {leftColumnCards.length > 0 &&
+          renderStackedColumn(
+            leftColumnCards,
+            'corp-col',
+            LAND_W,
+            LAND_H,
+            PRELUDE_PEEK,
+            true,
+            'played-corp-column',
+          )}
+
+        {projectColumns.length > 0 && (
+          <div data-testid="played-projects-columns" className="flex shrink-0 items-start gap-2">
+            {projectColumns.map((col, colIdx) =>
+              renderStackedColumn(col, `proj-col-${colIdx}`, PORT_W, PORT_H, PROJECT_PEEK, true),
+            )}
           </div>
-        ) : (
-          displayCards.map((card) => {
-            const actionAllowed =
-              effectiveTab === 'played' &&
-              isViewingSelf &&
-              canActivateCardAction(view, card, canAct);
-            return (
-              <CardView
-                key={card.id}
-                card={card}
-                size="xs"
-                resourceCount={inspected.cardResources[card.id] ?? 0}
-                actionUsed={
-                  effectiveTab === 'played' && inspected.usedActionCardIds.includes(card.id)
-                }
-                canUseAction={actionAllowed}
-                playerColor={inspected.color}
-                onInspect={onInspectCard}
-                onUseAction={() => handleUseAction(card)}
-                onClick={() => onInspectCard(card)}
-              />
-            );
-          })
+        )}
+
+        {eventColumns.length > 0 && (
+          <div data-testid="played-events-columns" className="flex shrink-0 items-start gap-2">
+            {eventColumns.map((col, colIdx) =>
+              renderStackedColumn(col, `event-col-${colIdx}`, PORT_W, PORT_H, PROJECT_PEEK, false),
+            )}
+          </div>
         )}
       </div>
     </section>

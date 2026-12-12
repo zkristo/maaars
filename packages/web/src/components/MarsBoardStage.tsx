@@ -51,6 +51,7 @@ export const MarsBoardStage: React.FC<{
 }> = ({ view, canAct, onCommand }) => {
   const [hoveredHex, setHoveredHex] = useState<HexState | null>(null);
   const [bgStage, setBgStage] = useState<'wsrv' | 'direct' | 'vector'>('wsrv');
+  const [confirmGenAction, setConfirmGenAction] = useState<'pass' | 'end' | null>(null);
 
   const {
     camera,
@@ -64,6 +65,23 @@ export const MarsBoardStage: React.FC<{
 
   const queryState = viewToQueryState(view);
   const viewer = view.players.find((p) => p.id === view.viewerId);
+
+  const canEndTurn = Boolean(
+    canAct &&
+      viewer &&
+      !view.pendingPrompt &&
+      view.phase === 'ACTION_PHASE' &&
+      !view.options.soloMode &&
+      view.actionsTakenThisTurn >= 1,
+  );
+
+  const canPassGen = Boolean(
+    canAct &&
+      viewer &&
+      !view.pendingPrompt &&
+      view.phase === 'ACTION_PHASE' &&
+      (view.options.soloMode || view.actionsTakenThisTurn === 0),
+  );
 
   const selectSpacePrompt =
     view.pendingPrompt?.kind === 'selectSpace' &&
@@ -710,13 +728,40 @@ export const MarsBoardStage: React.FC<{
           })}
 
         {/* 10. Perimeter TR Marker Cubes & Plain White Generation Cube */}
-        {renderWhiteGlobalCubeSvg(
-          genPos.x,
-          genPos.y,
-          44,
-          'board-gen-marker',
-          `Generation ${view.generation}`,
-        )}
+        <g
+          role={canPassGen || canEndTurn ? 'button' : undefined}
+          aria-label={
+            canPassGen
+              ? 'Pass Generation'
+              : canEndTurn
+                ? 'End Turn'
+                : `Generation ${view.generation}`
+          }
+          onClick={() => {
+            if (ignoreNextClickRef.current) return;
+            if (canPassGen) {
+              setConfirmGenAction('pass');
+            } else if (canEndTurn) {
+              setConfirmGenAction('end');
+            }
+          }}
+          className={canPassGen || canEndTurn ? 'cursor-pointer' : 'cursor-default'}
+        >
+          <rect
+            x={genPos.x - 32}
+            y={genPos.y - 32}
+            width={64}
+            height={64}
+            fill="transparent"
+          />
+          {renderWhiteGlobalCubeSvg(
+            genPos.x,
+            genPos.y,
+            44,
+            'board-gen-marker',
+            `Generation ${view.generation}`,
+          )}
+        </g>
 
         {Array.from(playersByTr.entries()).map(([slot, group]) => {
           const base = getTrTrackPos(slot);
@@ -745,6 +790,51 @@ export const MarsBoardStage: React.FC<{
           });
         })}
       </svg>
+
+      {confirmGenAction && viewer && (
+        <div
+          data-testid="gen-pass-confirm-modal"
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setConfirmGenAction(null)}
+        >
+          <div
+            className="w-full max-w-xs rounded-xl border border-amber-400/60 bg-zinc-900 p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="font-display text-sm font-black uppercase tracking-wide text-amber-300">
+              {confirmGenAction === 'pass' ? 'Pass Generation?' : 'End Turn?'}
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-200">
+              {confirmGenAction === 'pass'
+                ? 'Are you sure you want to pass for the rest of this generation?'
+                : 'Are you sure you want to end your turn?'}
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmGenAction(null)}
+                className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-bold text-zinc-200 hover:border-zinc-500"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const cmdType =
+                    confirmGenAction === 'pass' ? 'PASS_GENERATION' : 'END_TURN';
+                  setConfirmGenAction(null);
+                  onCommand({ type: cmdType, playerId: viewer.id });
+                }}
+                className="rounded-md bg-amber-500 px-3.5 py-1.5 text-xs font-black text-zinc-950 hover:bg-amber-400"
+              >
+                Confirm
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 };
