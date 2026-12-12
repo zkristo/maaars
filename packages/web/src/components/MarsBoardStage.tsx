@@ -63,6 +63,7 @@ export const MarsBoardStage: React.FC<{
   const {
     camera,
     isZoomed,
+    loupePoint,
     svgRef,
     ignoreNextClickRef,
     handlePointerDown,
@@ -164,8 +165,15 @@ export const MarsBoardStage: React.FC<{
     );
   };
 
-  const renderTileOverlay = (hex: HexState, cx: number, cy: number, rx: number, ry = rx) => {
-    const clipId = `hex-clip-${hex.id}`;
+  const renderTileOverlay = (
+    hex: HexState,
+    cx: number,
+    cy: number,
+    rx: number,
+    ry = rx,
+    idPrefix = '',
+  ) => {
+    const clipId = `${idPrefix}hex-clip-${hex.id}`;
     const color = hex.tile ? getPlayerColor(hex.tile.ownerId) : 'neutral';
 
     return (
@@ -189,7 +197,16 @@ export const MarsBoardStage: React.FC<{
               <polygon points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)} fill="#15803d" />
               {bgStage !== 'vector' && renderTileImage('greenery', cx, cy, rx, ry)}
             </g>
-            {renderPlayerCubeSvg(cx, cy, BOARD_PLAYER_CUBE_SIZE, color, `own-${hex.id}`)}
+            {renderPlayerCubeSvg(
+              cx,
+              cy,
+              BOARD_PLAYER_CUBE_SIZE,
+              color,
+              `${idPrefix}own-${hex.id}`,
+              undefined,
+              undefined,
+              idPrefix,
+            )}
           </g>
         )}
 
@@ -210,7 +227,16 @@ export const MarsBoardStage: React.FC<{
                 strokeWidth={4}
               />
             )}
-            {renderPlayerCubeSvg(cx, cy, BOARD_PLAYER_CUBE_SIZE, color, `own-${hex.id}`)}
+            {renderPlayerCubeSvg(
+              cx,
+              cy,
+              BOARD_PLAYER_CUBE_SIZE,
+              color,
+              `${idPrefix}own-${hex.id}`,
+              undefined,
+              undefined,
+              idPrefix,
+            )}
           </g>
         )}
 
@@ -223,32 +249,15 @@ export const MarsBoardStage: React.FC<{
                 <polygon points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)} fill="#92400e" />
                 {bgStage !== 'vector' && renderTileImage('special', cx, cy, rx, ry)}
               </g>
-              <rect
-                x={cx - 42}
-                y={cy + 20}
-                width={84}
-                height={18}
-                rx={4}
-                fill="rgba(9,9,11,0.85)"
-                stroke="#fde68a"
-                strokeWidth={1.2}
-              />
-              <text
-                x={cx}
-                y={cy + 33}
-                textAnchor="middle"
-                fontSize="11"
-                fontWeight="800"
-                fill="#fef3c7"
-              >
-                {hex.tile.kind.replace(/_/g, ' ').slice(0, 10).toUpperCase()}
-              </text>
               {renderPlayerCubeSvg(
-                cx + 22,
-                cy - 20,
+                cx,
+                cy,
                 BOARD_PLAYER_CUBE_SIZE,
                 color,
-                `own-${hex.id}`,
+                `${idPrefix}own-${hex.id}`,
+                undefined,
+                undefined,
+                idPrefix,
               )}
             </g>
           )}
@@ -270,138 +279,141 @@ export const MarsBoardStage: React.FC<{
   }
   const genPos = getTrTrackPos(view.generation);
 
-  return (
-    <main className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#040308]">
-      {/* Reliable image preloader to drive wsrv -> direct -> vector fallback */}
-      {bgStage !== 'vector' && (
-        <img
-          src={boardImgUrl}
-          alt="Original Tharsis Board"
-          onError={() =>
-            setBgStage((prev) => (prev === 'wsrv' ? 'direct' : 'vector'))
-          }
-          className="pointer-events-none absolute h-px w-px opacity-0"
+  const renderBoardScene = (idPrefix: string, interactive: boolean) => (
+    <>
+      <defs>
+        <radialGradient id={`${idPrefix}marsFallbackGrad`} cx="42%" cy="38%" r="60%">
+          <stop offset="0%" stopColor="#cf6747" />
+          <stop offset="58%" stopColor="#9c3f27" />
+          <stop offset="100%" stopColor="#3c1109" />
+        </radialGradient>
+        <PlayerCubeGradientDefs idPrefix={idPrefix} />
+      </defs>
+
+      {bgStage !== 'vector' ? (
+        <image
+          href={boardImgUrl}
+          x={0}
+          y={0}
+          width={BOARD_W}
+          height={BOARD_H}
+          preserveAspectRatio="xMidYMid meet"
         />
-      )}
-
-      {/* Floating Top-Left HUD (Prompt Status or Hovered Hex Inspector) */}
-      {(selectSpacePrompt || hoveredHex) && (
-        <div className="pointer-events-none absolute left-2 top-2 z-20 max-w-[68%] rounded-lg border border-zinc-700/80 bg-zinc-950/88 px-2.5 py-1.5 text-xs shadow-xl backdrop-blur-md">
-          {selectSpacePrompt && (
-            <div className="animate-pulse font-display text-[11px] font-black uppercase tracking-wide text-amber-300 sm:text-xs">
-              {selectSpacePrompt.title}
-            </div>
-          )}
-          {hoveredHex && (
-            <div className="font-mono text-[10.5px] text-zinc-200 sm:text-[11px]">
-              <strong className="text-amber-200">
-                {hoveredHex.label ?? `Hex (${hoveredHex.row + 1},${hoveredHex.col + 1})`}
-              </strong>
-              {hoveredHex.bonuses.length > 0 ? ` · Bonus: ${hoveredHex.bonuses.join('+')}` : ''}
-              {hoveredAdjOceans > 0 ? ` · +${hoveredAdjOceans * 2} M€ adj. ocean` : ''}
-              {hoveredHex.tile ? ` · Tile: ${hoveredHex.tile.kind}` : ''}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Main Board SVG Container (Original 1773x1500 Coordinate System) */}
-      <svg
-        ref={svgRef}
-        data-board-svg="true"
-        viewBox={`${camera.x} ${camera.y} ${camera.w} ${camera.h}`}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerEnd}
-        onPointerCancel={handlePointerEnd}
-        style={{ touchAction: 'none' }}
-        className={`h-full w-full select-none ${isZoomed ? 'cursor-grab active:cursor-grabbing' : ''}`}
-      >
-        <defs>
-          <radialGradient id="marsFallbackGrad" cx="42%" cy="38%" r="60%">
-            <stop offset="0%" stopColor="#cf6747" />
-            <stop offset="58%" stopColor="#9c3f27" />
-            <stop offset="100%" stopColor="#3c1109" />
-          </radialGradient>
-          <PlayerCubeGradientDefs />
-        </defs>
-
-        {bgStage !== 'vector' ? (
-          <image
-            href={boardImgUrl}
-            x={0}
-            y={0}
-            width={BOARD_W}
-            height={BOARD_H}
-            preserveAspectRatio="xMidYMid meet"
+      ) : (
+        <g>
+          <rect x={0} y={0} width={BOARD_W} height={BOARD_H} fill="#07070d" />
+          <circle
+            cx={MARS_CX}
+            cy={MARS_CY}
+            r={550}
+            fill={`url(#${idPrefix}marsFallbackGrad)`}
+            stroke="#e07a5f"
+            strokeWidth={4}
           />
-        ) : (
-          <g>
-            <rect x={0} y={0} width={BOARD_W} height={BOARD_H} fill="#07070d" />
+        </g>
+      )}
+
+      {/* 1. Phobos Space Haven (c02) */}
+      {phobos && (() => {
+        const isTarget = validSet.has(phobos.id);
+        const isHovered = hoveredHex?.id === phobos.id;
+        return (
+          <g
+            key={phobos.id}
+            onClick={interactive ? () => handleHexActivate(phobos) : undefined}
+            onMouseEnter={interactive ? () => setHoveredHex(phobos) : undefined}
+            onMouseLeave={interactive ? () => setHoveredHex(null) : undefined}
+            className={interactive ? 'cursor-pointer' : undefined}
+            style={interactive ? undefined : { pointerEvents: 'none' }}
+          >
             <circle
-              cx={MARS_CX}
-              cy={MARS_CY}
-              r={550}
-              fill="url(#marsFallbackGrad)"
-              stroke="#e07a5f"
-              strokeWidth={4}
+              cx={289.5}
+              cy={236}
+              r={71.5}
+              fill={
+                isTarget
+                  ? 'rgba(250, 204, 21, 0.28)'
+                  : isHovered
+                    ? 'rgba(255, 255, 255, 0.14)'
+                    : 'transparent'
+              }
+              stroke={
+                isTarget
+                  ? '#fde047'
+                  : isHovered
+                    ? '#ffffff'
+                    : bgStage === 'vector'
+                      ? '#94a3b8'
+                      : 'transparent'
+              }
+              strokeWidth={isTarget ? 5 : 2.5}
             />
+            {phobos.tile && renderTileOverlay(phobos, 289.5, 236, 66, 66, idPrefix)}
           </g>
-        )}
+        );
+      })()}
 
-        {/* 1. Phobos Space Haven (c02) */}
-        {phobos && (() => {
-          const isTarget = validSet.has(phobos.id);
-          const isHovered = hoveredHex?.id === phobos.id;
-          return (
-            <g
-              key={phobos.id}
-              onClick={() => handleHexActivate(phobos)}
-              onMouseEnter={() => setHoveredHex(phobos)}
-              onMouseLeave={() => setHoveredHex(null)}
-              className="cursor-pointer"
-            >
-              <circle
-                cx={289.5}
-                cy={236}
-                r={71.5}
-                fill={
-                  isTarget
-                    ? 'rgba(250, 204, 21, 0.28)'
-                    : isHovered
-                      ? 'rgba(255, 255, 255, 0.14)'
+      {/* 2. Ganymede Colony (c01) */}
+      {ganymede && (() => {
+        const isTarget = validSet.has(ganymede.id);
+        const isHovered = hoveredHex?.id === ganymede.id;
+        return (
+          <g
+            key={ganymede.id}
+            onClick={interactive ? () => handleHexActivate(ganymede) : undefined}
+            onMouseEnter={interactive ? () => setHoveredHex(ganymede) : undefined}
+            onMouseLeave={interactive ? () => setHoveredHex(null) : undefined}
+            className={interactive ? 'cursor-pointer' : undefined}
+            style={interactive ? undefined : { pointerEvents: 'none' }}
+          >
+            <polygon
+              points={hexPolygonPoints(257, 619, 69, 69)}
+              fill={
+                isTarget
+                  ? 'rgba(250, 204, 21, 0.28)'
+                  : isHovered
+                    ? 'rgba(255, 255, 255, 0.14)'
+                    : 'transparent'
+              }
+              stroke={
+                isTarget
+                  ? '#fde047'
+                  : isHovered
+                    ? '#ffffff'
+                    : bgStage === 'vector'
+                      ? '#94a3b8'
                       : 'transparent'
-                }
-                stroke={
-                  isTarget
-                    ? '#fde047'
-                    : isHovered
-                      ? '#ffffff'
-                      : bgStage === 'vector'
-                        ? '#94a3b8'
-                        : 'transparent'
-                }
-                strokeWidth={isTarget ? 5 : 2.5}
-              />
-              {phobos.tile && renderTileOverlay(phobos, 289.5, 236, 66, 66)}
-            </g>
-          );
-        })()}
+              }
+              strokeWidth={isTarget ? 5 : 2.5}
+            />
+            {ganymede.tile && renderTileOverlay(ganymede, 257, 619, 68, 68, idPrefix)}
+          </g>
+        );
+      })()}
 
-        {/* 2. Ganymede Colony (c01) */}
-        {ganymede && (() => {
-          const isTarget = validSet.has(ganymede.id);
-          const isHovered = hoveredHex?.id === ganymede.id;
-          return (
-            <g
-              key={ganymede.id}
-              onClick={() => handleHexActivate(ganymede)}
-              onMouseEnter={() => setHoveredHex(ganymede)}
-              onMouseLeave={() => setHoveredHex(null)}
-              className="cursor-pointer"
-            >
+      {/* 3. All 61 Mars Surface Hexes */}
+      {marsHexes.map((hex) => {
+        const cnt = ROW_COUNTS[hex.row];
+        const cy = MARS_CY + (hex.row - 4) * HEX_DY;
+        const cx = MARS_CX + (hex.col - (cnt - 1) / 2) * HEX_DX;
+        const isTarget = validSet.has(hex.id);
+        const isHovered = hoveredHex?.id === hex.id;
+
+        return (
+          <g
+            key={hex.id}
+            data-hex-id={interactive ? hex.id : undefined}
+            onMouseEnter={interactive ? () => setHoveredHex(hex) : undefined}
+            onMouseLeave={interactive ? () => setHoveredHex(null) : undefined}
+            onClick={interactive ? () => handleHexActivate(hex) : undefined}
+            className={interactive ? 'cursor-pointer' : undefined}
+            style={interactive ? undefined : { pointerEvents: 'none' }}
+          >
+            {hex.tile ? (
+              renderTileOverlay(hex, cx, cy, HEX_RX, HEX_RY, idPrefix)
+            ) : (
               <polygon
-                points={hexPolygonPoints(257, 619, 69, 69)}
+                points={hexPolygonPoints(cx, cy, HEX_RX - 0.8, HEX_RY - 0.8)}
                 fill={
                   isTarget
                     ? 'rgba(250, 204, 21, 0.28)'
@@ -413,115 +425,73 @@ export const MarsBoardStage: React.FC<{
                   isTarget
                     ? '#fde047'
                     : isHovered
-                      ? '#ffffff'
+                      ? 'rgba(255,255,255,0.8)'
                       : bgStage === 'vector'
-                        ? '#94a3b8'
+                        ? hex.spaceType === 'ocean'
+                          ? '#38bdf8'
+                          : 'rgba(255,255,255,0.28)'
                         : 'transparent'
                 }
-                strokeWidth={isTarget ? 5 : 2.5}
+                strokeWidth={isTarget ? 5.5 : 2.5}
               />
-              {ganymede.tile && renderTileOverlay(ganymede, 257, 619, 68, 68)}
-            </g>
-          );
-        })()}
+            )}
 
-        {/* 3. All 61 Mars Surface Hexes */}
-        {marsHexes.map((hex) => {
-          const cnt = ROW_COUNTS[hex.row];
-          const cy = MARS_CY + (hex.row - 4) * HEX_DY;
-          const cx = MARS_CX + (hex.col - (cnt - 1) / 2) * HEX_DX;
-          const isTarget = validSet.has(hex.id);
-          const isHovered = hoveredHex?.id === hex.id;
-
-          return (
-            <g
-              key={hex.id}
-              data-hex-id={hex.id}
-              onMouseEnter={() => setHoveredHex(hex)}
-              onMouseLeave={() => setHoveredHex(null)}
-              onClick={() => handleHexActivate(hex)}
-              className="cursor-pointer"
-            >
-              {hex.tile ? (
-                renderTileOverlay(hex, cx, cy, HEX_RX, HEX_RY)
-              ) : (
-                <polygon
-                  points={hexPolygonPoints(cx, cy, HEX_RX - 0.8, HEX_RY - 0.8)}
-                  fill={
-                    isTarget
-                      ? 'rgba(250, 204, 21, 0.28)'
-                      : isHovered
-                        ? 'rgba(255, 255, 255, 0.14)'
-                        : 'transparent'
-                  }
-                  stroke={
-                    isTarget
-                      ? '#fde047'
-                      : isHovered
-                        ? 'rgba(255,255,255,0.8)'
-                        : bgStage === 'vector'
-                          ? hex.spaceType === 'ocean'
-                            ? '#38bdf8'
-                            : 'rgba(255,255,255,0.28)'
-                          : 'transparent'
-                  }
-                  strokeWidth={isTarget ? 5.5 : 2.5}
-                />
+            {/* Land Claim Marker Cube */}
+            {!hex.tile &&
+              hex.claimedBy &&
+              renderPlayerCubeSvg(
+                cx,
+                cy,
+                BOARD_PLAYER_CUBE_SIZE,
+                getPlayerColor(hex.claimedBy),
+                `${idPrefix}claim-${hex.id}`,
+                'Land Claim',
+                undefined,
+                idPrefix,
               )}
-
-              {/* Land Claim Marker Cube */}
-              {!hex.tile &&
-                hex.claimedBy &&
-                renderPlayerCubeSvg(
-                  cx,
-                  cy,
-                  BOARD_PLAYER_CUBE_SIZE,
-                  getPlayerColor(hex.claimedBy),
-                  `claim-${hex.id}`,
-                  'Land Claim',
-                )}
-            </g>
-          );
-        })}
-
-        {/* 4. Ocean Supply Reserve Count (0 - 9 remaining) */}
-        {view.globals.oceansPlaced > 0 && (
-          <g style={{ pointerEvents: 'none' }}>
-            <circle cx={1413} cy={188} r={34} fill="#0369a1" />
-            <text
-              x={1413}
-              y={202}
-              textAnchor="middle"
-              fontSize="40"
-              fontWeight="900"
-              fill={oceansRemaining === 0 ? '#86efac' : '#facc15'}
-            >
-              {oceansRemaining}
-            </text>
           </g>
-        )}
+        );
+      })}
 
-        {/* 5. Curved Oxygen White Cube (0% - 14%) */}
-        {renderWhiteGlobalCubeSvg(
-          o2Pos.x,
-          o2Pos.y,
-          44,
-          'board-oxygen-marker',
-          `Oxygen: ${view.globals.oxygen}%`,
-          o2Pos.rotationDeg,
-        )}
+      {/* 4. Ocean Supply Reserve Count (0 - 9 remaining) */}
+      {view.globals.oceansPlaced > 0 && (
+        <g style={{ pointerEvents: 'none' }}>
+          <circle cx={1413} cy={188} r={34} fill="#0369a1" />
+          <text
+            x={1413}
+            y={202}
+            textAnchor="middle"
+            fontSize="40"
+            fontWeight="900"
+            fill={oceansRemaining === 0 ? '#86efac' : '#facc15'}
+          >
+            {oceansRemaining}
+          </text>
+        </g>
+      )}
 
-        {/* 6. Vertical Thermometer White Cube (-30°C to +8°C) */}
-        {renderWhiteGlobalCubeSvg(
-          1578,
-          tempY,
-          44,
-          'board-temp-marker',
-          `Temperature: ${view.globals.temperature}°C`,
-        )}
+      {/* 5. Curved Oxygen White Cube (0% - 14%) */}
+      {renderWhiteGlobalCubeSvg(
+        o2Pos.x,
+        o2Pos.y,
+        44,
+        interactive ? 'board-oxygen-marker' : 'loupe-oxygen-marker',
+        `Oxygen: ${view.globals.oxygen}%`,
+        o2Pos.rotationDeg,
+      )}
 
-        {/* 7. Printed Standard Projects (6 Rows, pure transparent hitboxes) */}
-        {STANDARD_PROJECT_SLOTS.map(({ id, y }) => {
+      {/* 6. Vertical Thermometer White Cube (-30°C to +8°C) */}
+      {renderWhiteGlobalCubeSvg(
+        1578,
+        tempY,
+        44,
+        interactive ? 'board-temp-marker' : 'loupe-temp-marker',
+        `Temperature: ${view.globals.temperature}°C`,
+      )}
+
+      {/* 7. Printed Standard Projects (6 Rows, pure transparent hitboxes) */}
+      {interactive &&
+        STANDARD_PROJECT_SLOTS.map(({ id, y }) => {
           const sp = STANDARD_PROJECTS_BY_ID[id];
           if (!sp) return null;
           const effCost = viewer
@@ -578,240 +548,342 @@ export const MarsBoardStage: React.FC<{
           );
         })}
 
-        {/* 8. Printed Milestones (5 Slots) */}
-        {!view.options.soloMode &&
-          MILESTONE_SLOTS.map(({ id, x }) => {
-            const def = THARSIS_BOARD.milestones.find((m) => m.id === id);
-            const stateEntry = view.milestones.find((ms) => ms.id === id);
-            if (!def || !stateEntry) return null;
-            const evalMe = viewer
-              ? evaluateMilestoneValue(queryState, viewer.id, def.id)
-              : null;
-            const claimable = Boolean(
+      {/* 8. Printed Milestones (5 Slots) */}
+      {!view.options.soloMode &&
+        MILESTONE_SLOTS.map(({ id, x }) => {
+          const def = THARSIS_BOARD.milestones.find((m) => m.id === id);
+          const stateEntry = view.milestones.find((ms) => ms.id === id);
+          if (!def || !stateEntry) return null;
+          const evalMe = viewer
+            ? evaluateMilestoneValue(queryState, viewer.id, def.id)
+            : null;
+          const claimable = Boolean(
+            interactive &&
               canAct &&
-                !view.pendingPrompt &&
-                view.phase === 'ACTION_PHASE' &&
-                !stateEntry.claimedBy &&
-                milestonesClaimed < 3 &&
-                evalMe?.eligible &&
-                viewer &&
-                getPaymentCapabilities(queryState, viewer.id, { cost: 8 }).maxSpendable >= 8,
-            );
-            const claimedOrderIdx = stateEntry.claimedBy
-              ? view.milestones
-                  .filter((ms) => ms.claimedBy !== null)
-                  .findIndex((ms) => ms.id === def.id)
-              : -1;
+              !view.pendingPrompt &&
+              view.phase === 'ACTION_PHASE' &&
+              !stateEntry.claimedBy &&
+              milestonesClaimed < 3 &&
+              evalMe?.eligible &&
+              viewer &&
+              getPaymentCapabilities(queryState, viewer.id, { cost: 8 }).maxSpendable >= 8,
+          );
+          const claimedOrderIdx = stateEntry.claimedBy
+            ? view.milestones
+                .filter((ms) => ms.claimedBy !== null)
+                .findIndex((ms) => ms.id === def.id)
+            : -1;
 
-            return (
-              <g
-                key={def.id}
-                role="button"
-                aria-label={`Milestone: ${def.name}`}
-                onClick={() => {
-                  if (!claimable || !viewer || ignoreNextClickRef.current) return;
-                  onCommand({
-                    type: 'CLAIM_MILESTONE',
-                    playerId: viewer.id,
-                    milestoneId: def.id,
-                    payment: buildDefaultPayment(queryState, viewer.id, { cost: 8 }),
-                  });
-                }}
-                className={claimable ? 'cursor-pointer' : 'cursor-default'}
-              >
-                <title>
-                  {def.name}: {def.description}
-                  {evalMe ? ` (Yours: ${evalMe.value}/${evalMe.target})` : ''}
-                </title>
-                <rect
-                  x={x}
-                  y={1340}
-                  width={143}
-                  height={84}
-                  rx={6}
-                  fill="transparent"
-                  stroke="transparent"
-                  strokeWidth={0}
-                />
-                {stateEntry.claimedBy && (
-                  <>
-                    {renderPlayerCubeSvg(
-                      x + MILESTONE_ICON_OFFSET_X,
-                      MILESTONE_ICON_Y,
+          return (
+            <g
+              key={def.id}
+              role={interactive ? 'button' : undefined}
+              aria-label={interactive ? `Milestone: ${def.name}` : undefined}
+              onClick={
+                interactive
+                  ? () => {
+                      if (!claimable || !viewer || ignoreNextClickRef.current) return;
+                      onCommand({
+                        type: 'CLAIM_MILESTONE',
+                        playerId: viewer.id,
+                        milestoneId: def.id,
+                        payment: buildDefaultPayment(queryState, viewer.id, { cost: 8 }),
+                      });
+                    }
+                  : undefined
+              }
+              className={interactive && claimable ? 'cursor-pointer' : 'cursor-default'}
+              style={interactive ? undefined : { pointerEvents: 'none' }}
+            >
+              {interactive && (
+                <>
+                  <title>
+                    {def.name}: {def.description}
+                    {evalMe ? ` (Yours: ${evalMe.value}/${evalMe.target})` : ''}
+                  </title>
+                  <rect
+                    x={x}
+                    y={1340}
+                    width={143}
+                    height={84}
+                    rx={6}
+                    fill="transparent"
+                    stroke="transparent"
+                    strokeWidth={0}
+                  />
+                </>
+              )}
+              {stateEntry.claimedBy && (
+                <>
+                  {renderPlayerCubeSvg(
+                    x + MILESTONE_ICON_OFFSET_X,
+                    MILESTONE_ICON_Y,
+                    BOARD_PLAYER_CUBE_SIZE,
+                    getPlayerColor(stateEntry.claimedBy),
+                    `${idPrefix}ms-icon-${def.id}`,
+                    `${def.name} claimed`,
+                    interactive ? `ms-icon-${def.id}` : undefined,
+                    idPrefix,
+                  )}
+                  {claimedOrderIdx >= 0 &&
+                    claimedOrderIdx < MILESTONE_CLAIM_ORDER_X.length &&
+                    renderPlayerCubeSvg(
+                      MILESTONE_CLAIM_ORDER_X[claimedOrderIdx],
+                      MILESTONE_CLAIM_ORDER_Y,
                       BOARD_PLAYER_CUBE_SIZE,
                       getPlayerColor(stateEntry.claimedBy),
-                      `ms-icon-${def.id}`,
-                      `${def.name} claimed`,
-                      `ms-icon-${def.id}`,
+                      `${idPrefix}ms-price-${def.id}`,
+                      `${def.name} claim cost (8 M€)`,
+                      interactive ? `ms-price-${def.id}` : undefined,
+                      idPrefix,
                     )}
-                    {claimedOrderIdx >= 0 &&
-                      claimedOrderIdx < MILESTONE_CLAIM_ORDER_X.length &&
-                      renderPlayerCubeSvg(
-                        MILESTONE_CLAIM_ORDER_X[claimedOrderIdx],
-                        MILESTONE_CLAIM_ORDER_Y,
-                        BOARD_PLAYER_CUBE_SIZE,
-                        getPlayerColor(stateEntry.claimedBy),
-                        `ms-price-${def.id}`,
-                        `${def.name} claim cost (8 M€)`,
-                        `ms-price-${def.id}`,
-                      )}
-                  </>
-                )}
-              </g>
-            );
-          })}
+                </>
+              )}
+            </g>
+          );
+        })}
 
-        {/* 9. Printed Awards (5 Slots) */}
-        {!view.options.soloMode &&
-          AWARD_SLOTS.map(({ id, x }) => {
-            const def = THARSIS_BOARD.awards.find((a) => a.id === id);
-            const entry = view.awards.find((aw) => aw.id === id);
-            if (!def || !entry) return null;
-            const leader = [...view.players].sort(
-              (p1, p2) =>
-                evaluateAwardValue(queryState, p2.id, def.id) -
-                evaluateAwardValue(queryState, p1.id, def.id),
-            )[0];
-            const canFund = Boolean(
+      {/* 9. Printed Awards (5 Slots) */}
+      {!view.options.soloMode &&
+        AWARD_SLOTS.map(({ id, x }) => {
+          const def = THARSIS_BOARD.awards.find((a) => a.id === id);
+          const entry = view.awards.find((aw) => aw.id === id);
+          if (!def || !entry) return null;
+          const leader = [...view.players].sort(
+            (p1, p2) =>
+              evaluateAwardValue(queryState, p2.id, def.id) -
+              evaluateAwardValue(queryState, p1.id, def.id),
+          )[0];
+          const canFund = Boolean(
+            interactive &&
               canAct &&
-                !view.pendingPrompt &&
-                view.phase === 'ACTION_PHASE' &&
-                awardCost !== null &&
-                !entry.fundedBy &&
-                viewer &&
-                getPaymentCapabilities(queryState, viewer.id, { cost: awardCost }).maxSpendable >=
-                  awardCost,
-            );
-            const fundedOrderIdx = entry.fundedBy
-              ? view.awards
-                  .filter((aw) => aw.fundedBy !== null)
-                  .findIndex((aw) => aw.id === def.id)
-              : -1;
+              !view.pendingPrompt &&
+              view.phase === 'ACTION_PHASE' &&
+              awardCost !== null &&
+              !entry.fundedBy &&
+              viewer &&
+              getPaymentCapabilities(queryState, viewer.id, { cost: awardCost }).maxSpendable >=
+                awardCost,
+          );
+          const fundedOrderIdx = entry.fundedBy
+            ? view.awards
+                .filter((aw) => aw.fundedBy !== null)
+                .findIndex((aw) => aw.id === def.id)
+            : -1;
 
-            return (
-              <g
-                key={def.id}
-                role="button"
-                aria-label={`Award: ${def.name}`}
-                onClick={() => {
-                  if (!canFund || !viewer || awardCost === null || ignoreNextClickRef.current) {
-                    return;
-                  }
-                  onCommand({
-                    type: 'FUND_AWARD',
-                    playerId: viewer.id,
-                    awardId: def.id,
-                    payment: buildDefaultPayment(queryState, viewer.id, { cost: awardCost }),
-                  });
-                }}
-                className={canFund ? 'cursor-pointer' : 'cursor-default'}
-              >
-                <title>
-                  {def.name}: {def.description} (Leader: {leader?.name} ·{' '}
-                  {leader ? evaluateAwardValue(queryState, leader.id, def.id) : 0})
-                </title>
-                <rect
-                  x={x}
-                  y={1340}
-                  width={146}
-                  height={84}
-                  rx={6}
-                  fill="transparent"
-                  stroke="transparent"
-                  strokeWidth={0}
-                />
-                {entry.fundedBy && (
-                  <>
-                    {renderPlayerCubeSvg(
-                      x + AWARD_ICON_OFFSET_X,
-                      AWARD_ICON_Y,
+          return (
+            <g
+              key={def.id}
+              role={interactive ? 'button' : undefined}
+              aria-label={interactive ? `Award: ${def.name}` : undefined}
+              onClick={
+                interactive
+                  ? () => {
+                      if (!canFund || !viewer || awardCost === null || ignoreNextClickRef.current) {
+                        return;
+                      }
+                      onCommand({
+                        type: 'FUND_AWARD',
+                        playerId: viewer.id,
+                        awardId: def.id,
+                        payment: buildDefaultPayment(queryState, viewer.id, { cost: awardCost }),
+                      });
+                    }
+                  : undefined
+              }
+              className={interactive && canFund ? 'cursor-pointer' : 'cursor-default'}
+              style={interactive ? undefined : { pointerEvents: 'none' }}
+            >
+              {interactive && (
+                <>
+                  <title>
+                    {def.name}: {def.description} (Leader: {leader?.name} ·{' '}
+                    {leader ? evaluateAwardValue(queryState, leader.id, def.id) : 0})
+                  </title>
+                  <rect
+                    x={x}
+                    y={1340}
+                    width={146}
+                    height={84}
+                    rx={6}
+                    fill="transparent"
+                    stroke="transparent"
+                    strokeWidth={0}
+                  />
+                </>
+              )}
+              {entry.fundedBy && (
+                <>
+                  {renderPlayerCubeSvg(
+                    x + AWARD_ICON_OFFSET_X,
+                    AWARD_ICON_Y,
+                    BOARD_PLAYER_CUBE_SIZE,
+                    getPlayerColor(entry.fundedBy),
+                    `${idPrefix}aw-icon-${def.id}`,
+                    `${def.name} funded`,
+                    interactive ? `aw-icon-${def.id}` : undefined,
+                    idPrefix,
+                  )}
+                  {fundedOrderIdx >= 0 &&
+                    fundedOrderIdx < AWARD_FUND_ORDER_X.length &&
+                    renderPlayerCubeSvg(
+                      AWARD_FUND_ORDER_X[fundedOrderIdx],
+                      AWARD_FUND_ORDER_Y,
                       BOARD_PLAYER_CUBE_SIZE,
                       getPlayerColor(entry.fundedBy),
-                      `aw-icon-${def.id}`,
-                      `${def.name} funded`,
-                      `aw-icon-${def.id}`,
+                      `${idPrefix}aw-price-${def.id}`,
+                      `${def.name} funding slot`,
+                      interactive ? `aw-price-${def.id}` : undefined,
+                      idPrefix,
                     )}
-                    {fundedOrderIdx >= 0 &&
-                      fundedOrderIdx < AWARD_FUND_ORDER_X.length &&
-                      renderPlayerCubeSvg(
-                        AWARD_FUND_ORDER_X[fundedOrderIdx],
-                        AWARD_FUND_ORDER_Y,
-                        BOARD_PLAYER_CUBE_SIZE,
-                        getPlayerColor(entry.fundedBy),
-                        `aw-price-${def.id}`,
-                        `${def.name} funding slot`,
-                        `aw-price-${def.id}`,
-                      )}
-                  </>
-                )}
-              </g>
-            );
-          })}
+                </>
+              )}
+            </g>
+          );
+        })}
 
-        {/* 10. Perimeter TR Marker Cubes & Plain White Generation Cube */}
-        <g
-          role={canPassGen || canEndTurn ? 'button' : undefined}
-          aria-label={
-            canPassGen
+      {/* 10. Perimeter TR Marker Cubes & Plain White Generation Cube */}
+      <g
+        role={interactive && (canPassGen || canEndTurn) ? 'button' : undefined}
+        aria-label={
+          interactive
+            ? canPassGen
               ? 'Pass Generation'
               : canEndTurn
                 ? 'End Turn'
                 : `Generation ${view.generation}`
-          }
-          onClick={() => {
-            if (ignoreNextClickRef.current) return;
-            if (canPassGen) {
-              setConfirmGenAction('pass');
-            } else if (canEndTurn) {
-              setConfirmGenAction('end');
-            }
-          }}
-          className={canPassGen || canEndTurn ? 'cursor-pointer' : 'cursor-default'}
-        >
-          <rect
-            x={genPos.x - 32}
-            y={genPos.y - 32}
-            width={64}
-            height={64}
-            fill="transparent"
-          />
-          {renderWhiteGlobalCubeSvg(
-            genPos.x,
-            genPos.y,
-            44,
-            'board-gen-marker',
-            `Generation ${view.generation}`,
-          )}
-        </g>
+            : undefined
+        }
+        onClick={
+          interactive
+            ? () => {
+                if (ignoreNextClickRef.current) return;
+                if (canPassGen) {
+                  setConfirmGenAction('pass');
+                } else if (canEndTurn) {
+                  setConfirmGenAction('end');
+                }
+              }
+            : undefined
+        }
+        className={interactive && (canPassGen || canEndTurn) ? 'cursor-pointer' : 'cursor-default'}
+        style={interactive ? undefined : { pointerEvents: 'none' }}
+      >
+        {interactive && (
+          <rect x={genPos.x - 32} y={genPos.y - 32} width={64} height={64} fill="transparent" />
+        )}
+        {renderWhiteGlobalCubeSvg(
+          genPos.x,
+          genPos.y,
+          44,
+          interactive ? 'board-gen-marker' : 'loupe-gen-marker',
+          `Generation ${view.generation}`,
+        )}
+      </g>
 
-        {Array.from(playersByTr.entries()).map(([slot, group]) => {
-          const base = getTrTrackPos(slot);
-          const offsets: Array<[number, number]> =
-            group.length === 1
-              ? [[0, 0]]
-              : [
-                  [-9, -9],
-                  [9, -9],
-                  [-9, 9],
-                  [9, 9],
-                ];
-          return group.map((p, idx) => {
-            const [ox, oy] = offsets[idx % offsets.length];
-            const isGenCollision =
-              (((view.generation - 1) % 100) + 100) % 100 + 1 === slot;
-            const shiftY = isGenCollision ? 12 : 0;
-            return renderPlayerCubeSvg(
-              base.x + ox,
-              base.y + oy + shiftY,
-              group.length > 1 ? 30 : BOARD_PLAYER_CUBE_SIZE,
-              p.color,
-              `tr-cube-${p.id}`,
-              `${p.name}: TR ${p.tr}`,
-              `tr-cube-${p.id}`,
-            );
-          });
-        })}
+      {Array.from(playersByTr.entries()).map(([slot, group]) => {
+        const base = getTrTrackPos(slot);
+        const offsets: Array<[number, number]> =
+          group.length === 1
+            ? [[0, 0]]
+            : [
+                [-9, -9],
+                [9, -9],
+                [-9, 9],
+                [9, 9],
+              ];
+        return group.map((p, idx) => {
+          const [ox, oy] = offsets[idx % offsets.length];
+          const isGenCollision = (((view.generation - 1) % 100) + 100) % 100 + 1 === slot;
+          const shiftY = isGenCollision ? 12 : 0;
+          return renderPlayerCubeSvg(
+            base.x + ox,
+            base.y + oy + shiftY,
+            group.length > 1 ? 30 : BOARD_PLAYER_CUBE_SIZE,
+            p.color,
+            `${idPrefix}tr-cube-${p.id}`,
+            `${p.name}: TR ${p.tr}`,
+            interactive ? `tr-cube-${p.id}` : undefined,
+            idPrefix,
+          );
+        });
+      })}
+    </>
+  );
+
+  return (
+    <main className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#040308]">
+      {/* Reliable image preloader to drive wsrv -> direct -> vector fallback */}
+      {bgStage !== 'vector' && (
+        <img
+          src={boardImgUrl}
+          alt="Original Tharsis Board"
+          onError={() =>
+            setBgStage((prev) => (prev === 'wsrv' ? 'direct' : 'vector'))
+          }
+          className="pointer-events-none absolute h-px w-px opacity-0"
+        />
+      )}
+
+      {/* Floating Top-Left HUD (Prompt Status or Hovered Hex Inspector) */}
+      {(selectSpacePrompt || hoveredHex) && (
+        <div className="pointer-events-none absolute left-2 top-2 z-20 max-w-[68%] rounded-lg border border-zinc-700/80 bg-zinc-950/88 px-2.5 py-1.5 text-xs shadow-xl backdrop-blur-md">
+          {selectSpacePrompt && (
+            <div className="animate-pulse font-display text-[11px] font-black uppercase tracking-wide text-amber-300 sm:text-xs">
+              {selectSpacePrompt.title}
+            </div>
+          )}
+          {hoveredHex && (
+            <div className="font-mono text-[10.5px] text-zinc-200 sm:text-[11px]">
+              <strong className="text-amber-200">
+                {hoveredHex.label ?? `Hex (${hoveredHex.row + 1},${hoveredHex.col + 1})`}
+              </strong>
+              {hoveredHex.bonuses.length > 0 ? ` · Bonus: ${hoveredHex.bonuses.join('+')}` : ''}
+              {hoveredAdjOceans > 0 ? ` · +${hoveredAdjOceans * 2} M€ adj. ocean` : ''}
+              {hoveredHex.tile ? ` · Tile: ${hoveredHex.tile.kind}` : ''}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Main Board SVG Container (Original 1773x1500 Coordinate System) */}
+      <svg
+        ref={svgRef}
+        data-board-svg="true"
+        viewBox={`${camera.x} ${camera.y} ${camera.w} ${camera.h}`}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+        onPointerLeave={handlePointerEnd}
+        style={{ touchAction: 'none' }}
+        className={`h-full w-full select-none ${isZoomed ? 'cursor-grab active:cursor-grabbing' : ''}`}
+      >
+        {renderBoardScene('main-', true)}
       </svg>
+
+      {/* Bottom 0.5s Hold Zoomed Map Loupe Window */}
+      {loupePoint && (
+        <div
+          data-testid="board-loupe-window"
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-x-2 bottom-2 z-40 mx-auto max-w-md pb-safe"
+        >
+          <div className="relative h-[210px] w-full overflow-hidden rounded-2xl border-2 border-amber-400/75 bg-[#040308] shadow-[0_12px_40px_rgba(0,0,0,0.9)] sm:h-[245px]">
+            <svg
+              data-testid="board-loupe-svg"
+              viewBox={`${(loupePoint.x - 240).toFixed(1)} ${(loupePoint.y - 130).toFixed(1)} 480 260`}
+              preserveAspectRatio="xMidYMid slice"
+              className="h-full w-full select-none"
+            >
+              {renderBoardScene('loupe-', false)}
+            </svg>
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full border border-amber-300/75 shadow-[0_0_0_1px_rgba(0,0,0,0.6)]" />
+            </div>
+          </div>
+        </div>
+      )}
 
       {confirmGenAction && viewer && (
         <div

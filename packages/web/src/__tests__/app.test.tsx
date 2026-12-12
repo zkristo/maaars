@@ -5,11 +5,16 @@ import { CARDS_BY_ID } from '@maaars/cards';
 import { createGame, PLAYER_COLORS, projectForPlayer } from '@maaars/engine';
 import { App } from '../App';
 import { CardLightbox } from '../components/CardLightbox';
-import { CardView, buildWsrvCardUrl } from '../components/CardView';
+import {
+  buildWsrvCardUrl,
+  CardView,
+  getFullCardImageUrl,
+  getSmallCardImageUrl,
+} from '../components/CardView';
 import { MarsBoardStage } from '../components/MarsBoardStage';
 import { decomposeResourceCubes, PlayerBoardMat } from '../components/PlayerBoardMat';
 import { PlayedCardsArea } from '../components/PlayedCardsArea';
-import { TabletopCornerMenu } from '../components/TabletopCornerMenu';
+import { collectActiveCardIds } from '../hooks/usePreloadActiveCardScans';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
 
@@ -19,7 +24,7 @@ describe('@maaars/web tabletop UI', () => {
     localStorage.clear();
   });
 
-  it('renders small cards schematically with real cubes and zero dimming', () => {
+  it('renders small cards with low-res wsrv thumbnail, unified SVG player cube, opaque resource cubes, and zero dimming', () => {
     const card = CARDS_BY_ID.physics_complex;
     const { container } = render(
       <CardView
@@ -35,17 +40,25 @@ describe('@maaars/web tabletop UI', () => {
 
     const rootEl = container.firstElementChild as HTMLElement;
     expect(rootEl.className).not.toContain('opacity-65');
-    expect(container.querySelector('img')).toBeNull();
-    expect(screen.getByText('Physics Complex')).toBeTruthy();
-    expect(screen.getByText('10')).toBeTruthy();
 
-    // Real crystal player cube replaces visible "Used" text pill
+    // Small cards load low-resolution WebP thumbnails only (no 2x full-res srcset)
+    const img = screen.getByAltText('Physics Complex') as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe(buildWsrvCardUrl(card.image.fullUrl, 220, 75));
+    expect(img.getAttribute('srcset')).toBeNull();
+    expect(getSmallCardImageUrl(card, 'stack')).toBe(buildWsrvCardUrl(card.image.fullUrl, 160, 72));
+
+    // Real unified inline-SVG player cube replaces visible "Used" text pill
     const usedCube = screen.getByTestId('card-used-cube');
+    expect(usedCube.querySelector('svg[viewBox="0 0 40 40"]')).toBeTruthy();
+    expect(usedCube.className).not.toContain('border');
     expect(usedCube.textContent).toBe('Used');
 
-    // Real opaque 10/5/1 cubes (16 = 1 gold, 1 silver, 1 copper)
+    // Real opaque 10/5/1 cubes with delicate hairline edge shadow (no thick border class)
     const resourceCubes = screen.getByTestId('card-resource-cubes');
-    expect(resourceCubes.querySelectorAll('[data-cube-tier="gold"]')).toHaveLength(1);
+    const goldCubes = resourceCubes.querySelectorAll('[data-cube-tier="gold"]');
+    expect(goldCubes).toHaveLength(1);
+    expect((goldCubes[0] as HTMLElement).style.background).toContain('0.98');
+    expect((goldCubes[0] as HTMLElement).className).not.toContain('border');
     expect(resourceCubes.querySelectorAll('[data-cube-tier="silver"]')).toHaveLength(1);
     expect(resourceCubes.querySelectorAll('[data-cube-tier="copper"]')).toHaveLength(1);
   });
@@ -58,19 +71,50 @@ describe('@maaars/web tabletop UI', () => {
     expect(cardWrapper.className).toContain('w-[308px]');
 
     const img = screen.getByAltText('Allied Bank') as HTMLImageElement;
-    expect(img.getAttribute('src')).toBe(buildWsrvCardUrl(prelude.image.fullUrl, 1400));
-    expect(img.getAttribute('srcset')).toContain(buildWsrvCardUrl(prelude.image.fullUrl, 960));
-    expect(img.getAttribute('srcset')).toContain(buildWsrvCardUrl(prelude.image.fullUrl, 1400));
+    expect(img.getAttribute('src')).toBe(getFullCardImageUrl(prelude));
+    expect(getFullCardImageUrl(prelude)).toContain('&w=1200&');
+    expect(getFullCardImageUrl(CARDS_BY_ID.birds)).toContain('&w=1000&');
 
     // Stage 1 failure -> Stage 2 direct Hadronikle fullUrl
     fireEvent.error(img);
     const directImg = screen.getByAltText('Allied Bank') as HTMLImageElement;
     expect(directImg.getAttribute('src')).toBe(prelude.image.fullUrl);
-    expect(directImg.getAttribute('srcset')).toBeNull();
 
     // Stage 2 failure -> Stage 3 schematic fallback
     fireEvent.error(directImg);
     expect(screen.getByText('Allied Bank')).toBeTruthy();
+  });
+
+  it('collects only cards active in play, hands, and offers in collectActiveCardIds', () => {
+    const state = createGame({
+      seed: 'preload-active-test',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+    });
+    state.players[0].corporationId = 'helion';
+    state.players[0].tableau = ['allied_bank', 'birds'];
+    state.players[1].corporationId = 'thorgate';
+    state.players[1].tableau = ['power_plant'];
+    state.players[0].hand = ['ants', 'birds'];
+    state.players[0].playedEvents = ['imported_hydrogen'];
+
+    const view = projectForPlayer(state, 'p1');
+    const activeIds = collectActiveCardIds(view);
+    expect(activeIds).toEqual(
+      expect.arrayContaining([
+        'helion',
+        'allied_bank',
+        'birds',
+        'thorgate',
+        'power_plant',
+        'ants',
+        'imported_hydrogen',
+      ]),
+    );
+    expect(activeIds.length).toBeLessThan(30);
+    expect(collectActiveCardIds(null)).toEqual([]);
   });
 
   it('renders pure blurred full-card CardLightbox without JSON dump or bucket chrome', () => {
@@ -87,7 +131,8 @@ describe('@maaars/web tabletop UI', () => {
 
     const dialog = screen.getByTestId('card-lightbox');
     expect(dialog.className).toContain('backdrop-blur-md');
-    expect(screen.getByAltText('Birds')).toBeTruthy();
+    const img = screen.getByAltText('Birds') as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe(getFullCardImageUrl(CARDS_BY_ID.birds));
     expect(screen.getByTestId('card-used-cube')).toBeTruthy();
     expect(screen.getByTestId('card-resource-cubes')).toBeTruthy();
     expect(screen.queryByText(/Data-Driven Card & Trigger Definition/i)).toBeNull();
@@ -100,12 +145,12 @@ describe('@maaars/web tabletop UI', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('launches full-width tabletop, uses corner menu, and docks unblurred Wheel-of-Fortune Hand at bottom', () => {
+  it('launches full-width tabletop, slides smoothly between player mats, removes corner dots, and docks unblurred Hand at bottom', () => {
     render(<App />);
 
     expect(screen.getByText('MAAARS')).toBeTruthy();
 
-    // Switch to Card & Trigger Explorer tab & verify schematic cards have zero Scans button or imgs
+    // Switch to Card & Trigger Explorer tab & verify no Scans/Schematic toggle button
     fireEvent.click(screen.getByText(/268-Card & Trigger Explorer/i));
     expect(screen.getByPlaceholderText(/Search 268 cards/i)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^(Scans|Schematic)$/i })).toBeNull();
@@ -116,10 +161,14 @@ describe('@maaars/web tabletop UI', () => {
 
     expect(screen.getByText(/Corporation & Initial Research/i)).toBeTruthy();
 
-    // Small setup cards render schematically without full card images
+    // Small setup cards render low-res thumbnails (no full 1000/1200px scans)
     const setupCards = document.querySelectorAll('[data-card-id]');
     expect(setupCards.length).toBeGreaterThanOrEqual(5);
-    expect(Array.from(setupCards).every((cardEl) => cardEl.querySelector('img') === null)).toBe(true);
+    const setupCardImgs = Array.from(setupCards)
+      .map((el) => el.querySelector('img'))
+      .filter(Boolean) as HTMLImageElement[];
+    expect(setupCardImgs.length).toBeGreaterThanOrEqual(5);
+    expect(setupCardImgs.every((img) => !img.src.includes('&w=1000&') && !img.src.includes('&w=1200&'))).toBe(true);
 
     // Keep 5 initial project cards so the Wheel-of-Fortune carousel wraps across multiple cards
     for (let i = 1; i <= 5; i++) {
@@ -127,40 +176,54 @@ describe('@maaars/web tabletop UI', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: /Confirm Setup & Launch/i }));
 
-    // Old bottom bar & peeking strips are gone; full-width stage is active
+    // Corner dots, bottom bar, peeking strip, and Mission Log are gone
+    expect(screen.queryByTestId('tabletop-corner-menu-btn')).toBeNull();
+    expect(screen.queryByTestId('tabletop-corner-menu')).toBeNull();
+    expect(screen.queryByText(/Mission Log/i)).toBeNull();
     expect(screen.queryByTestId('tabletop-bottom-bar')).toBeNull();
     expect(screen.queryByTestId('mobile-tab-hand')).toBeNull();
-    expect(screen.queryByTestId('mobile-tab-tableau')).toBeNull();
-    expect(screen.queryByTestId('mobile-tab-actions')).toBeNull();
-    expect(screen.queryByText(/Global Actions & Card Abilities/i)).toBeNull();
-    expect(screen.queryByTestId('peeking-hand-strip')).toBeNull();
     expect(screen.queryByRole('button', { name: /Zoom in/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Zoom out/i })).toBeNull();
     expect(document.querySelector('.tabletop-column-fit')).toBeNull();
 
     expect(document.querySelector('header')).toBeNull();
     expect(screen.getByTestId('tabletop-stage')).toBeTruthy();
     expect(screen.getByAltText('Original Tharsis Board')).toBeTruthy();
-    const playerMat = screen.getByTestId('player-board-mat');
-    expect(playerMat).toBeTruthy();
     expect(PLAYER_COLORS[0]).toBe('yellow');
 
-    // PlayedCardsArea has no "Played" header or "Swipe up for Hand" text
-    const playedArea = screen.getByTestId('played-cards-area');
-    expect(playedArea).toBeTruthy();
-    expect(screen.queryByText(/Played \(/i)).toBeNull();
-    expect(screen.queryByText(/Swipe up for Hand/i)).toBeNull();
+    // PlayerMatPager slides smoothly across player mats on left/right horizontal swipes
+    const pager = screen.getByTestId('player-mat-pager');
+    const pagerTrack = screen.getByTestId('player-mat-pager-track');
+    expect(pagerTrack.style.transition).toContain('transform 320ms');
+    expect(pager.getAttribute('data-active-player-index')).toBe('0');
+    expect(pager.getAttribute('data-inspected-player-id')).toBe('p1');
 
-    // Discreet corner menu opens popover with player pills, Mission Log, and Home
-    const cornerBtn = screen.getByTestId('tabletop-corner-menu-btn');
-    fireEvent.click(cornerBtn);
-    const cornerMenu = screen.getByTestId('tabletop-corner-menu');
-    expect(cornerMenu).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Mission Log/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Home/i })).toBeTruthy();
-    expect(cornerMenu.textContent).toContain('MarsBot 1');
-    fireEvent.click(cornerBtn);
-    expect(screen.queryByTestId('tabletop-corner-menu')).toBeNull();
+    const playerMat = screen.getAllByTestId('player-board-mat')[0];
+    fireEvent.touchStart(playerMat, {
+      touches: [{ clientX: 280, clientY: 420 }],
+    });
+    const pagerLeftNotPrevented = fireEvent.touchMove(playerMat, {
+      touches: [{ clientX: 130, clientY: 422 }],
+    });
+    expect(pagerLeftNotPrevented).toBe(false);
+    fireEvent.touchEnd(playerMat, {
+      changedTouches: [{ clientX: 130, clientY: 422 }],
+    });
+    expect(pager.getAttribute('data-active-player-index')).toBe('1');
+    expect(pager.getAttribute('data-inspected-player-id')).toBe('p2');
+    expect(pagerTrack.style.transform).toContain('-100%');
+
+    // Swipe right slides back to player 0
+    fireEvent.touchStart(playerMat, {
+      touches: [{ clientX: 130, clientY: 420 }],
+    });
+    fireEvent.touchMove(playerMat, {
+      touches: [{ clientX: 280, clientY: 422 }],
+    });
+    fireEvent.touchEnd(playerMat, {
+      changedTouches: [{ clientX: 280, clientY: 422 }],
+    });
+    expect(pager.getAttribute('data-active-player-index')).toBe('0');
+    expect(pagerTrack.style.transform).toContain('0%');
 
     const carouselOverlay = screen.getByTestId('hand-carousel-overlay');
     expect(carouselOverlay.getAttribute('data-hand-open')).toBe('false');
@@ -183,16 +246,14 @@ describe('@maaars/web tabletop UI', () => {
     expect(carouselOverlay.getAttribute('data-hand-open')).toBe('true');
     expect(document.querySelector('div.fixed.inset-0.backdrop-blur-sm')).toBeNull();
 
-    // Pure bottom wheel carousel: no filter pills, close button, card counter, imgs, or footer chrome
+    // Pure bottom wheel carousel: low-res card images, no filter pills/close button/footer chrome
     const inCarousel = within(carouselOverlay);
     expect(inCarousel.queryByRole('button', { name: /^All \(/i })).toBeNull();
     expect(inCarousel.queryByRole('button', { name: 'Playable' })).toBeNull();
     expect(inCarousel.queryByRole('button', { name: 'Blue' })).toBeNull();
     expect(inCarousel.queryByTestId('hand-carousel-close')).toBeNull();
     expect(inCarousel.queryByText(/Swipe left\/right/i)).toBeNull();
-    expect(inCarousel.queryByText(/Wait turn/i)).toBeNull();
     expect(inCarousel.queryByText(/Swipe down/i)).toBeNull();
-    expect(carouselOverlay.querySelectorAll('img')).toHaveLength(0);
 
     const carouselStage = screen.getByTestId('hand-carousel-stage');
     const handCards = carouselStage.querySelectorAll('[data-carousel-card-id]');
@@ -200,6 +261,10 @@ describe('@maaars/web tabletop UI', () => {
     handCards.forEach((wrapper) => {
       const inner = wrapper.firstElementChild as HTMLElement;
       expect(inner.className).not.toContain('opacity-65');
+      const cardImg = inner.querySelector('img') as HTMLImageElement;
+      expect(cardImg).toBeTruthy();
+      expect(cardImg.src).not.toContain('&w=1000&');
+      expect(cardImg.src).not.toContain('&w=1200&');
     });
 
     // Fast horizontal flick spins the Wheel-of-Fortune carousel across multiple cards via rAF
@@ -274,7 +339,50 @@ describe('@maaars/web tabletop UI', () => {
     expect(carouselOverlay.getAttribute('data-hand-open')).toBe('false');
   });
 
-  it('renders clean PlayerBoardMat with opaque resource cubes, silver-sized production cubes, and conversion modals', () => {
+  it('renders only Next / Pass button cleanly in ACTION_PHASE without corner dots', () => {
+    const state = createGame({
+      seed: 'turn-btn-test',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.activePlayerIndex = 0;
+    state.actionsTakenThisTurn = 0;
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(state));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+
+    expect(screen.queryByTestId('tabletop-corner-menu-btn')).toBeNull();
+    const turnBtn = screen.getByTestId('turn-action-btn');
+    expect(turnBtn.textContent).toBe('Pass');
+  });
+
+  it('shows Next button when actionsTakenThisTurn >= 1 and advances turn on click', () => {
+    const state = createGame({
+      seed: 'next-btn-test',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.activePlayerIndex = 0;
+    state.actionsTakenThisTurn = 1;
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(state));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+
+    const nextBtn = screen.getByTestId('turn-action-btn');
+    expect(nextBtn.textContent).toBe('Next');
+    fireEvent.click(nextBtn);
+    expect(screen.getByTestId('turn-action-btn').textContent).toBe('Pass');
+  });
+
+  it('renders clean PlayerBoardMat with opaque resource cubes, unified SVG production cubes, and conversion modals', () => {
     expect(decomposeResourceCubes(26)).toEqual({ gold: 2, silver: 1, copper: 1 });
     expect(decomposeResourceCubes(0)).toEqual({ gold: 0, silver: 0, copper: 0 });
 
@@ -317,6 +425,7 @@ describe('@maaars/web tabletop UI', () => {
     const goldCubes = mcWell.querySelectorAll('[data-cube-tier="gold"]');
     expect(goldCubes).toHaveLength(12);
     expect((goldCubes[0] as HTMLElement).style.background).toContain('0.98');
+    expect((goldCubes[0] as HTMLElement).className).not.toContain('border');
     expect(mcWell.textContent).toBe('');
 
     expect(screen.getByTestId('cube-well-steel')).toBeTruthy();
@@ -329,10 +438,12 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.queryByText('1 = 4 M€')).toBeNull();
     expect(screen.queryByText('1 = 2 M€')).toBeNull();
 
+    // Production cubes use the identical inline <svg viewBox="0 0 40 40"> geometry as board cubes
     const heatProdMarker = screen.getByTestId('prod-marker-heat');
     expect(screen.getByTestId('prod-marker-megacredits').textContent).toBe('-2');
     expect(heatProdMarker.textContent).toBe('2');
-    expect(heatProdMarker.className).not.toContain('border-2');
+    expect(heatProdMarker.className).not.toContain('border');
+    expect(heatProdMarker.querySelector('svg[viewBox="0 0 40 40"]')).toBeTruthy();
     expect(screen.getByTestId('prod-track-heat').textContent).toContain('+10');
 
     fireEvent.click(screen.getByTestId('mat-convert-heat'));
@@ -351,7 +462,7 @@ describe('@maaars/web tabletop UI', () => {
     expect(onCommand).toHaveBeenCalledWith({ type: 'CONVERT_PLANTS', playerId: 'p1' });
   });
 
-  it('renders MarsBoardStage with unified 38px player cubes on tiles, TR, milestones (icon+price), awards (icon+price)', () => {
+  it('renders MarsBoardStage with clean special tiles, 0.5s hold loupe window, unified 38px cubes, and pinch-zoom', () => {
     const state = createGame({
       seed: 'board-test',
       players: [
@@ -366,6 +477,9 @@ describe('@maaars/web tabletop UI', () => {
     state.milestones.find((m) => m.id === 'mayor')!.claimedBy = 'p1';
     state.awards.find((a) => a.id === 'scientist')!.fundedBy = 'p2';
 
+    const centerSpace = state.spaces.find((s) => s.row === 4 && s.col === 4)!;
+    centerSpace.tile = { kind: 'nuclear_zone', ownerId: 'p1' };
+
     const view = projectForPlayer(state, 'p1');
     const onCommand = vi.fn();
 
@@ -379,6 +493,15 @@ describe('@maaars/web tabletop UI', () => {
     );
     expect(container.querySelectorAll('[data-hex-id]')).toHaveLength(61);
 
+    // Special tiles have NO UI text badge and place the 38px ownership cube dead-center (cx, cy)
+    expect(container.querySelectorAll('svg text')).toHaveLength(0);
+    const specialGroup = container.querySelector(`[data-hex-id="${centerSpace.id}"]`)!;
+    expect(specialGroup.querySelector('text')).toBeNull();
+    const specialCube = specialGroup.querySelector('rect[fill^="url(#main-player-cube-grad"]')!;
+    expect(specialCube.getAttribute('width')).toBe('38');
+    expect(specialCube.getAttribute('x')).toBe(String(886.4 - 19));
+    expect(specialCube.getAttribute('y')).toBe(String(746.34 - 19));
+
     const o2Cube = screen.getByTestId('board-oxygen-marker');
     const tempCube = screen.getByTestId('board-temp-marker');
     const genCube = screen.getByTestId('board-gen-marker');
@@ -390,11 +513,11 @@ describe('@maaars/web tabletop UI', () => {
     expect(genCube.querySelector('text')).toBeNull();
 
     // Unified 38px player cubes on TR track, Milestone (icon + price), and Award (icon + price)
-    const trP1Rect = screen.getByTestId('tr-cube-p1').querySelector('rect[fill^="url(#player-cube-grad"]');
+    const trP1Rect = screen.getByTestId('tr-cube-p1').querySelector('rect[fill^="url(#main-player-cube-grad"]');
     expect(trP1Rect?.getAttribute('width')).toBe('38');
 
-    const msIconRect = screen.getByTestId('ms-icon-mayor').querySelector('rect[fill^="url(#player-cube-grad"]');
-    const msPriceRect = screen.getByTestId('ms-price-mayor').querySelector('rect[fill^="url(#player-cube-grad"]');
+    const msIconRect = screen.getByTestId('ms-icon-mayor').querySelector('rect[fill^="url(#main-player-cube-grad"]');
+    const msPriceRect = screen.getByTestId('ms-price-mayor').querySelector('rect[fill^="url(#main-player-cube-grad"]');
     expect(msIconRect?.getAttribute('width')).toBe('38');
     expect(msIconRect?.getAttribute('x')).toBe(String(258 + 71.5 - 19));
     expect(msIconRect?.getAttribute('y')).toBe(String(1368 - 19));
@@ -402,14 +525,51 @@ describe('@maaars/web tabletop UI', () => {
     expect(msPriceRect?.getAttribute('x')).toBe(String(247 - 19));
     expect(msPriceRect?.getAttribute('y')).toBe(String(1308 - 19));
 
-    const awIconRect = screen.getByTestId('aw-icon-scientist').querySelector('rect[fill^="url(#player-cube-grad"]');
-    const awPriceRect = screen.getByTestId('aw-price-scientist').querySelector('rect[fill^="url(#player-cube-grad"]');
+    const awIconRect = screen.getByTestId('aw-icon-scientist').querySelector('rect[fill^="url(#main-player-cube-grad"]');
+    const awPriceRect = screen.getByTestId('aw-price-scientist').querySelector('rect[fill^="url(#main-player-cube-grad"]');
     expect(awIconRect?.getAttribute('width')).toBe('38');
     expect(awIconRect?.getAttribute('x')).toBe(String(1218 + 73 - 19));
     expect(awIconRect?.getAttribute('y')).toBe(String(1362 - 19));
     expect(awPriceRect?.getAttribute('width')).toBe('38');
     expect(awPriceRect?.getAttribute('x')).toBe(String(1086 - 19));
     expect(awPriceRect?.getAttribute('y')).toBe(String(1299 - 19));
+
+    // Holding for 500ms opens bottom zoomed loupe window and tracks movement across the map
+    const svg = container.querySelector('[data-board-svg="true"]') as SVGSVGElement;
+    vi.useFakeTimers();
+    try {
+      fireEvent.touchStart(svg, {
+        touches: [{ clientX: 300, clientY: 300 }],
+      });
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(screen.queryByTestId('board-loupe-window')).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
+      expect(screen.getByTestId('board-loupe-window')).toBeTruthy();
+      const loupeSvg = screen.getByTestId('board-loupe-svg');
+      const initialLoupeBox = loupeSvg.getAttribute('viewBox');
+
+      fireEvent.touchMove(svg, {
+        touches: [{ clientX: 520, clientY: 430 }],
+      });
+      expect(screen.getByTestId('board-loupe-svg').getAttribute('viewBox')).not.toBe(
+        initialLoupeBox,
+      );
+
+      fireEvent.touchEnd(svg, { touches: [] });
+      expect(screen.queryByTestId('board-loupe-window')).toBeNull();
+
+      // Advance past 80ms ignoreNextClickRef timeout cleanly
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
 
     // Tapping white Generation cube opens confirmation and dispatches PASS_GENERATION
     fireEvent.click(screen.getByRole('button', { name: 'Pass Generation' }));
@@ -432,7 +592,6 @@ describe('@maaars/web tabletop UI', () => {
     });
 
     // Single-finger downward drag on the unzoomed board cancels pull-to-refresh without changing viewBox
-    const svg = container.querySelector('svg')!;
     expect(svg.style.touchAction).toBe('none');
     expect(svg.getAttribute('viewBox')).toBe('0 0 1773 1500');
     fireEvent.touchStart(svg, {
@@ -464,40 +623,7 @@ describe('@maaars/web tabletop UI', () => {
     expect(zoomedViewBox[2]).toBeLessThan(1773);
   });
 
-  it('exposes Pass Generation, Mission Log, Home, and player switchers in TabletopCornerMenu', () => {
-    const state = createGame({
-      seed: 'corner-menu-test',
-      players: [
-        { id: 'p1', name: 'Alice', color: 'yellow' },
-        { id: 'p2', name: 'Bob', color: 'red' },
-      ],
-    });
-    state.phase = 'ACTION_PHASE';
-    const view = projectForPlayer(state, 'p1');
-    const onCommand = vi.fn();
-
-    render(
-      <TabletopCornerMenu
-        view={view}
-        canAct
-        localTransport={null}
-        onCommand={onCommand}
-        onLeaveToMenu={() => {}}
-      />,
-    );
-
-    fireEvent.click(screen.getByTestId('tabletop-corner-menu-btn'));
-    const menu = screen.getByTestId('tabletop-corner-menu');
-    expect(menu.textContent).toContain('Alice');
-    expect(menu.textContent).toContain('Bob');
-    expect(screen.getByRole('button', { name: /Mission Log/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Home/i })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: /Pass Generation/i }));
-    expect(onCommand).toHaveBeenCalledWith({ type: 'PASS_GENERATION', playerId: 'p1' });
-  });
-
-  it('stacks Preludes above Corporation and Project cards vertically with unobstructed tags and no imgs in PlayedCardsArea', () => {
+  it('stacks Preludes above Corporation and Project cards vertically with low-res scans and unobstructed tags in PlayedCardsArea', () => {
     const state = createGame({
       seed: 'played-action-test',
       players: [{ id: 'p1', name: 'Alice', color: 'yellow' }],
@@ -526,12 +652,23 @@ describe('@maaars/web tabletop UI', () => {
       />,
     );
 
-    expect(container.querySelectorAll('img')).toHaveLength(0);
+    // Stacked cards render real low-res thumbnails (w=160 portrait / w=200 landscape), never full scans
+    const imgs = Array.from(container.querySelectorAll('img')) as HTMLImageElement[];
+    expect(imgs).toHaveLength(6);
+    expect(
+      imgs.every(
+        (img) =>
+          (img.src.includes('&w=160&') || img.src.includes('&w=200&')) &&
+          !img.src.includes('&w=1000&') &&
+          !img.src.includes('&w=1200&'),
+      ),
+    ).toBe(true);
+
     expect(screen.queryByText(/1\/Gen Actions/i)).toBeNull();
     expect(screen.queryByText(/Played \(/i)).toBeNull();
     expect(screen.queryByText(/Swipe up for Hand/i)).toBeNull();
 
-    // Leftmost column stacks Preludes above Corporation at top: 0px, 24px, 48px
+    // Leftmost column stacks Preludes above Corporation at top: 0px, 19px, 38px
     const corpColumn = screen.getByTestId('played-corp-column');
     const corpStackCards = Array.from(
       corpColumn.querySelectorAll('[data-played-card-id]'),
@@ -541,9 +678,9 @@ describe('@maaars/web tabletop UI', () => {
       'dome_farming',
       'helion',
     ]);
-    expect(corpStackCards.map((el) => el.style.top)).toEqual(['0px', '24px', '48px']);
+    expect(corpStackCards.map((el) => el.style.top)).toEqual(['0px', '19px', '38px']);
 
-    // Right columns stack projects vertically at top: 0px, 40px, ...
+    // Right columns stack projects vertically at top: 0px, 27px, ...
     const projectsCols = screen.getByTestId('played-projects-columns');
     const activeColCards = Array.from(
       projectsCols.firstElementChild!.querySelectorAll('[data-played-card-id]'),
@@ -552,7 +689,7 @@ describe('@maaars/web tabletop UI', () => {
       'birds',
       'ants',
     ]);
-    expect(activeColCards.map((el) => el.style.top)).toEqual(['0px', '40px']);
+    expect(activeColCards.map((el) => el.style.top)).toEqual(['0px', '27px']);
 
     // 1/Gen Tap button stays unobstructed at left-[4px] top-[4px] and still triggers action
     const birdsBtn = screen.getByTestId('use-card-action-birds');

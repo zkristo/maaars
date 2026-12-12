@@ -9,12 +9,10 @@ import { CardLightbox } from './components/CardLightbox';
 import { HandCarouselOverlay } from './components/HandCarouselOverlay';
 import { LauncherScreen } from './components/LauncherScreen';
 import { MarsBoardStage } from './components/MarsBoardStage';
-import { MissionLogDrawer } from './components/MissionLogDrawer';
 import { GameOverModal, ResearchModal, SetupModal } from './components/PhaseOverlays';
-import { PlayedCardsArea } from './components/PlayedCardsArea';
-import { PlayerBoardMat } from './components/PlayerBoardMat';
+import { PlayerMatPager } from './components/PlayerMatPager';
 import { RightContextRail } from './components/RightContextRail';
-import { TabletopCornerMenu } from './components/TabletopCornerMenu';
+import { usePreloadActiveCardScans } from './hooks/usePreloadActiveCardScans';
 import { useTabletopUiStore } from './store/useTabletopUiStore';
 import { buildCardActionCommand, canActivateCardAction } from './utils/viewHelpers';
 
@@ -42,13 +40,11 @@ export function App() {
     inspectedPlayerId,
     selectedHandCardId,
     lightboxCard,
-    showLog,
     setHandOpen,
     toggleHand,
     setInspectedPlayerId,
     setSelectedHandCardId,
     setLightboxCard,
-    setShowLog,
     resetUi,
   } = useTabletopUiStore();
 
@@ -128,6 +124,7 @@ export function App() {
   };
 
   const view = snapshot?.view ?? null;
+  usePreloadActiveCardScans(view);
   const pendingPromptId = view?.pendingPrompt?.id;
   const pendingPromptKind = view?.pendingPrompt?.kind;
   const pendingPromptPlayer = view?.pendingPrompt?.playerId;
@@ -182,7 +179,6 @@ export function App() {
   const isPlaying = Boolean(view && snapshot?.status === 'playing');
   const hasBlockingOverlay = Boolean(
     !isPlaying ||
-      showLog ||
       lightboxCard ||
       view?.phase === 'SETUP_CHOICE' ||
       view?.phase === 'RESEARCH_PHASE' ||
@@ -198,7 +194,8 @@ export function App() {
     const getDragRange = () => Math.max(220, Math.min(420, window.innerHeight * 0.45));
 
     const onTouchStart = (e: TouchEvent) => {
-      if (e.touches.length !== 1 || blockedGlobalSwipeRef.current) {
+      const ui = useTabletopUiStore.getState();
+      if (e.touches.length !== 1 || blockedGlobalSwipeRef.current || ui.boardLoupeActive) {
         swipeStateRef.current = null;
         setDragProgress(null);
         return;
@@ -207,14 +204,13 @@ export function App() {
       const target = e.target as Element | null;
       if (
         target?.closest(
-          '[data-testid="contextual-sheet"], [data-testid="tabletop-corner-menu"], [role="dialog"], input, select, textarea',
+          '[data-testid="contextual-sheet"], [data-testid="turn-action-btn"], [role="dialog"], input, select, textarea',
         )
       ) {
         swipeStateRef.current = null;
         return;
       }
 
-      const ui = useTabletopUiStore.getState();
       if (!ui.handOpen && ui.boardZoomed && target?.closest('[data-board-svg="true"]')) {
         swipeStateRef.current = null;
         return;
@@ -237,6 +233,11 @@ export function App() {
     };
 
     const onTouchMove = (e: TouchEvent) => {
+      if (useTabletopUiStore.getState().boardLoupeActive) {
+        swipeStateRef.current = null;
+        setDragProgress(null);
+        return;
+      }
       const s = swipeStateRef.current;
       if (!s) return;
       if (e.touches.length !== 1) {
@@ -386,13 +387,30 @@ export function App() {
   const openProgress = dragProgress !== null ? dragProgress : handOpen ? 1 : 0;
   const isDraggingVertical = dragProgress !== null;
 
+  const canEndTurn = Boolean(
+    canAct &&
+      viewer &&
+      !view.pendingPrompt &&
+      view.phase === 'ACTION_PHASE' &&
+      !view.options.soloMode &&
+      view.actionsTakenThisTurn >= 1,
+  );
+
+  const canPassGen = Boolean(
+    canAct &&
+      viewer &&
+      !view.pendingPrompt &&
+      view.phase === 'ACTION_PHASE' &&
+      (view.options.soloMode || view.actionsTakenThisTurn === 0),
+  );
+
   return (
     <div
       ref={tabletopRootRef}
       data-testid="tabletop-root"
       className="relative flex h-full w-full flex-col overflow-hidden bg-zinc-950 text-zinc-100 select-none"
     >
-      {/* Full-Width Tabletop Stage: Tharsis Board + Player Mat + Stacked Played Cards */}
+      {/* Full-Width Tabletop Stage: Tharsis Board + Sliding Player Mat Pager */}
       <div
         ref={stageScrollRef}
         data-testid="tabletop-stage"
@@ -401,36 +419,39 @@ export function App() {
         <div className="aspect-[1773/1500] w-full shrink-0">
           <MarsBoardStage view={view} canAct={canAct} onCommand={handleCommand} />
         </div>
-        <div className="aspect-[2062/1500] w-full shrink-0">
-          <PlayerBoardMat
-            view={view}
-            inspectedPlayerId={inspectedId}
-            canAct={canAct}
-            bare
-            onInspectCard={setLightboxCard}
-            onCommand={handleCommand}
-          />
-        </div>
-        <div className="flex w-full min-h-[140px] flex-1 flex-col pb-safe">
-          <PlayedCardsArea
-            view={view}
-            inspectedPlayerId={inspectedId}
-            canAct={canAct}
-            onInspectCard={setLightboxCard}
-            onCommand={handleCommand}
-          />
-        </div>
+        <PlayerMatPager
+          view={view}
+          inspectedPlayerId={inspectedId}
+          canAct={canAct}
+          handOpen={handOpen}
+          onChangeInspectedPlayerId={setInspectedPlayerId}
+          onInspectCard={setLightboxCard}
+          onCommand={handleCommand}
+        />
       </div>
 
-      {/* Discreet Corner Utility Menu */}
-      <TabletopCornerMenu
-        view={view}
-        canAct={canAct}
-        isPassAndPlay={snapshot?.isPassAndPlay}
-        localTransport={localTransport}
-        onCommand={handleCommand}
-        onLeaveToMenu={handleLeaveToMenu}
-      />
+      {/* Single Floating Next / Pass Button */}
+      {!handOpen && (canEndTurn || canPassGen) && viewer && (
+        <button
+          type="button"
+          data-testid="turn-action-btn"
+          style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}
+          onClick={() =>
+            handleCommand(
+              canEndTurn
+                ? { type: 'END_TURN', playerId: viewer.id }
+                : { type: 'PASS_GENERATION', playerId: viewer.id },
+            )
+          }
+          className={`fixed right-3 z-20 rounded-full border px-4 py-1.5 font-display text-xs font-black uppercase tracking-wide shadow-2xl backdrop-blur-md transition ${
+            canEndTurn
+              ? 'border-sky-300/80 bg-sky-600/95 text-white hover:bg-sky-500'
+              : 'border-amber-400/80 bg-amber-950/90 text-amber-200 hover:border-amber-300'
+          }`}
+        >
+          {canEndTurn ? 'Next' : 'Pass'}
+        </button>
+      )}
 
       {/* Wheel-of-Fortune 3D Hand Carousel Overlay (smooth swipe-up / swipe-down) */}
       <HandCarouselOverlay
@@ -484,12 +505,6 @@ export function App() {
       {view.phase === 'GAME_OVER' && (
         <GameOverModal view={view} onLeaveToMenu={handleLeaveToMenu} />
       )}
-
-      <MissionLogDrawer
-        open={showLog}
-        log={view.log}
-        onClose={() => setShowLog(false)}
-      />
 
       <CardLightbox
         card={lightboxCard}

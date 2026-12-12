@@ -8,10 +8,14 @@ import {
   FULL_CAMERA,
 } from '../utils/boardGeometry';
 
+const LOUPE_HOLD_MS = 500;
+const LOUPE_CANCEL_MOVE_PX = 10;
+
 type TouchGestureState =
   | { kind: 'none' }
   | { kind: 'idleTouch'; moved: boolean; startX: number; startY: number }
   | { kind: 'pan'; moved: boolean; startX: number; startY: number; origCam: CameraBox }
+  | { kind: 'loupe' }
   | {
       kind: 'pinch';
       startDist: number;
@@ -22,38 +26,90 @@ type TouchGestureState =
 
 export function useBoardCamera() {
   const [camera, setCamera] = useState<CameraBox>(FULL_CAMERA);
+  const [loupePoint, setLoupePoint] = useState<{ x: number; y: number } | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const cameraRef = useRef<CameraBox>(FULL_CAMERA);
   cameraRef.current = camera;
 
   const dragRef = useRef<{
     active: boolean;
+    canPan: boolean;
     moved: boolean;
+    loupe: boolean;
     startX: number;
     startY: number;
     origCam: CameraBox;
   } | null>(null);
   const touchGestureRef = useRef<TouchGestureState>({ kind: 'none' });
+  const loupeTimerRef = useRef<number | null>(null);
+  const loupeActiveRef = useRef(false);
   const ignoreNextClickRef = useRef(false);
+
+  const setBoardLoupeActive = useTabletopUiStore((s) => s.setBoardLoupeActive);
+  const setBoardZoomed = useTabletopUiStore((s) => s.setBoardZoomed);
 
   const updateCamera = (next: CameraBox) => {
     cameraRef.current = next;
     setCamera(next);
   };
 
+  const getSvgMetrics = () => {
+    const svg = svgRef.current;
+    if (!svg) {
+      return { left: 0, top: 0, width: BOARD_W, height: BOARD_H };
+    }
+    const rect = svg.getBoundingClientRect();
+    return {
+      left: rect.left,
+      top: rect.top,
+      width: rect.width > 0 ? rect.width : BOARD_W,
+      height: rect.height > 0 ? rect.height : BOARD_H,
+    };
+  };
+
+  const clientToBoard = (clientX: number, clientY: number) => {
+    const { left, top, width, height } = getSvgMetrics();
+    const cam = cameraRef.current;
+    const x = cam.x + ((clientX - left) / width) * cam.w;
+    const y = cam.y + ((clientY - top) / height) * cam.h;
+    return {
+      x: Math.max(0, Math.min(BOARD_W, x)),
+      y: Math.max(0, Math.min(BOARD_H, y)),
+    };
+  };
+
+  const clearLoupeTimer = () => {
+    if (loupeTimerRef.current !== null) {
+      window.clearTimeout(loupeTimerRef.current);
+      loupeTimerRef.current = null;
+    }
+  };
+
+  const closeLoupe = () => {
+    clearLoupeTimer();
+    if (loupeActiveRef.current) {
+      loupeActiveRef.current = false;
+      setLoupePoint(null);
+      setBoardLoupeActive(false);
+    }
+  };
+
+  const activateLoupeAt = (clientX: number, clientY: number) => {
+    loupeTimerRef.current = null;
+    loupeActiveRef.current = true;
+    ignoreNextClickRef.current = true;
+    setLoupePoint(clientToBoard(clientX, clientY));
+    setBoardLoupeActive(true);
+    try {
+      navigator.vibrate?.(10);
+    } catch {
+      // Ignore haptics failures on unsupported devices
+    }
+  };
+
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
-
-    const getSvgMetrics = () => {
-      const rect = svg.getBoundingClientRect();
-      return {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width > 0 ? rect.width : BOARD_W,
-        height: rect.height > 0 ? rect.height : BOARD_H,
-      };
-    };
 
     const seedPinch = (touches: TouchList) => {
       const t0 = touches[0];
@@ -75,32 +131,42 @@ export function useBoardCamera() {
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length >= 2) {
         e.preventDefault();
+        closeLoupe();
         seedPinch(e.touches);
         ignoreNextClickRef.current = true;
       } else if (e.touches.length === 1) {
+        const t = e.touches[0];
         const cam = cameraRef.current;
         if (cam.w < BOARD_W - 2) {
           touchGestureRef.current = {
             kind: 'pan',
             moved: false,
-            startX: e.touches[0].clientX,
-            startY: e.touches[0].clientY,
+            startX: t.clientX,
+            startY: t.clientY,
             origCam: cam,
           };
         } else {
           touchGestureRef.current = {
             kind: 'idleTouch',
             moved: false,
-            startX: e.touches[0].clientX,
-            startY: e.touches[0].clientY,
+            startX: t.clientX,
+            startY: t.clientY,
           };
         }
+        clearLoupeTimer();
+        const holdX = t.clientX;
+        const holdY = t.clientY;
+        loupeTimerRef.current = window.setTimeout(() => {
+          touchGestureRef.current = { kind: 'loupe' };
+          activateLoupeAt(holdX, holdY);
+        }, LOUPE_HOLD_MS);
       }
     };
 
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length >= 2) {
         e.preventDefault();
+        closeLoupe();
         if (touchGestureRef.current.kind !== 'pinch') {
           seedPinch(e.touches);
           return;
@@ -129,17 +195,34 @@ export function useBoardCamera() {
       if (e.touches.length === 1) {
         const g = touchGestureRef.current;
         const t = e.touches[0];
+
+        if (g.kind === 'loupe' || loupeActiveRef.current) {
+          e.preventDefault();
+          setLoupePoint(clientToBoard(t.clientX, t.clientY));
+          return;
+        }
+
         if (g.kind === 'idleTouch') {
-          if (Math.hypot(t.clientX - g.startX, t.clientY - g.startY) >= 4) {
+          const dist = Math.hypot(t.clientX - g.startX, t.clientY - g.startY);
+          if (dist >= LOUPE_CANCEL_MOVE_PX) {
+            clearLoupeTimer();
+          }
+          if (dist >= 4) {
             e.preventDefault();
             g.moved = true;
           }
           return;
         }
+
         if (g.kind === 'pan') {
           const dx = t.clientX - g.startX;
           const dy = t.clientY - g.startY;
-          if (!g.moved && Math.hypot(dx, dy) < 8) return;
+          const dist = Math.hypot(dx, dy);
+          if (dist >= LOUPE_CANCEL_MOVE_PX) {
+            clearLoupeTimer();
+          }
+          if (!g.moved && dist < 8) return;
+          clearLoupeTimer();
           e.preventDefault();
           g.moved = true;
           ignoreNextClickRef.current = true;
@@ -156,6 +239,7 @@ export function useBoardCamera() {
     };
 
     const onTouchEnd = (e: TouchEvent) => {
+      clearLoupeTimer();
       if (e.touches.length === 1 && touchGestureRef.current.kind === 'pinch') {
         const cam = cameraRef.current;
         if (cam.w < BOARD_W - 2) {
@@ -173,8 +257,10 @@ export function useBoardCamera() {
       }
       if (e.touches.length === 0) {
         const g = touchGestureRef.current;
+        const hadLoupe = g.kind === 'loupe' || loupeActiveRef.current;
         const hadGesture =
-          g.kind === 'pinch' || (g.kind === 'pan' && g.moved);
+          hadLoupe || g.kind === 'pinch' || (g.kind === 'pan' && g.moved);
+        closeLoupe();
         touchGestureRef.current = { kind: 'none' };
         if (hadGesture) {
           ignoreNextClickRef.current = true;
@@ -212,6 +298,7 @@ export function useBoardCamera() {
     svg.addEventListener('touchcancel', onTouchEnd, { passive: false });
     svg.addEventListener('wheel', onWheel, { passive: false });
     return () => {
+      clearLoupeTimer();
       svg.removeEventListener('touchstart', onTouchStart);
       svg.removeEventListener('touchmove', onTouchMove);
       svg.removeEventListener('touchend', onTouchEnd);
@@ -221,26 +308,47 @@ export function useBoardCamera() {
   }, []);
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (e.pointerType !== 'mouse' || cameraRef.current.w >= BOARD_W - 2) return;
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const holdX = e.clientX;
+    const holdY = e.clientY;
     dragRef.current = {
       active: true,
+      canPan: cameraRef.current.w < BOARD_W - 2,
       moved: false,
-      startX: e.clientX,
-      startY: e.clientY,
+      loupe: false,
+      startX: holdX,
+      startY: holdY,
       origCam: cameraRef.current,
     };
+    clearLoupeTimer();
+    loupeTimerRef.current = window.setTimeout(() => {
+      if (dragRef.current) {
+        dragRef.current.loupe = true;
+      }
+      activateLoupeAt(holdX, holdY);
+    }, LOUPE_HOLD_MS);
   };
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.pointerType !== 'mouse') return;
     const drag = dragRef.current;
-    if (!drag || !drag.active || !svgRef.current) return;
+    if (!drag || !drag.active) return;
+
+    if (drag.loupe || loupeActiveRef.current) {
+      setLoupePoint(clientToBoard(e.clientX, e.clientY));
+      return;
+    }
+
     const dxScreen = e.clientX - drag.startX;
     const dyScreen = e.clientY - drag.startY;
-    if (!drag.moved && Math.hypot(dxScreen, dyScreen) < 8) return;
+    const dist = Math.hypot(dxScreen, dyScreen);
+    if (dist >= LOUPE_CANCEL_MOVE_PX) {
+      clearLoupeTimer();
+    }
+    if (!drag.canPan || (!drag.moved && dist < 8)) return;
     drag.moved = true;
-    const rect = svgRef.current.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
     updateCamera(
       clampCamera({
         ...drag.origCam,
@@ -252,26 +360,38 @@ export function useBoardCamera() {
 
   const handlePointerEnd = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.pointerType !== 'mouse') return;
-    if (dragRef.current?.moved) {
-      ignoreNextClickRef.current = true;
-    }
+    clearLoupeTimer();
+    const hadLoupe = Boolean(dragRef.current?.loupe || loupeActiveRef.current);
+    const hadMove = Boolean(dragRef.current?.moved);
+    closeLoupe();
     dragRef.current = null;
+    if (hadLoupe || hadMove) {
+      ignoreNextClickRef.current = true;
+      window.setTimeout(() => {
+        ignoreNextClickRef.current = false;
+      }, 80);
+    }
   };
 
   const isZoomed = camera.w < BOARD_W - 2;
-  const setBoardZoomed = useTabletopUiStore((s) => s.setBoardZoomed);
 
   useEffect(() => {
     setBoardZoomed(isZoomed);
   }, [isZoomed, setBoardZoomed]);
 
   useEffect(() => {
-    return () => setBoardZoomed(false);
-  }, [setBoardZoomed]);
+    return () => {
+      clearLoupeTimer();
+      loupeActiveRef.current = false;
+      setBoardZoomed(false);
+      setBoardLoupeActive(false);
+    };
+  }, [setBoardLoupeActive, setBoardZoomed]);
 
   return {
     camera,
     isZoomed,
+    loupePoint,
     svgRef,
     ignoreNextClickRef,
     handlePointerDown,

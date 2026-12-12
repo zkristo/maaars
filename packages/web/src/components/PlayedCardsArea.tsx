@@ -4,13 +4,13 @@ import { PlayerCommand, PlayerView } from '@maaars/engine';
 import { buildCardActionCommand, canActivateCardAction } from '../utils/viewHelpers';
 import { CardView } from './CardView';
 
-const LAND_W = 132;
-const LAND_H = 94;
-const PRELUDE_PEEK = 24;
+const LAND_W = 126;
+const LAND_H = 90;
+const PRELUDE_PEEK = 19;
 
-const PORT_W = 94;
-const PORT_H = 132;
-const PROJECT_PEEK = 40;
+const PORT_W = 90;
+const PORT_H = 126;
+const PROJECT_PEEK = 27;
 const MAX_PER_STACK = 4;
 
 function chunkCards(cards: CardDef[], size: number): CardDef[][] {

@@ -36,23 +36,25 @@ const SIZE_CLASSES: Record<
     portrait: 'w-[240px] h-[336px] sm:w-[280px] sm:h-[392px]',
     landscape: 'w-[308px] h-[220px] sm:w-[378px] sm:h-[270px]',
   },
-  stack: { portrait: 'w-[94px] h-[132px]', landscape: 'w-[132px] h-[94px]' },
+  stack: { portrait: 'w-[90px] h-[126px]', landscape: 'w-[126px] h-[90px]' },
   carousel: {
     portrait: 'w-[144px] h-[202px] sm:w-[164px] sm:h-[230px]',
     landscape: 'w-[196px] h-[140px] sm:w-[224px] sm:h-[160px]',
   },
 };
 
-const IMAGE_WIDTHS: Record<
-  'xs' | 'sm' | 'md' | 'lg' | 'stack' | 'carousel',
-  { portrait: [number, number]; landscape: [number, number] }
+const SMALL_SCAN_SPECS: Record<
+  'xs' | 'sm' | 'md' | 'stack' | 'carousel',
+  {
+    portrait: { width: number; quality: number };
+    landscape: { width: number; quality: number };
+  }
 > = {
-  xs: { portrait: [220, 360], landscape: [280, 440] },
-  sm: { portrait: [300, 520], landscape: [380, 600] },
-  md: { portrait: [360, 600], landscape: [460, 720] },
-  lg: { portrait: [800, 1200], landscape: [960, 1400] },
-  stack: { portrait: [200, 360], landscape: [260, 460] },
-  carousel: { portrait: [460, 760], landscape: [560, 900] },
+  xs: { portrait: { width: 160, quality: 72 }, landscape: { width: 200, quality: 72 } },
+  stack: { portrait: { width: 160, quality: 72 }, landscape: { width: 200, quality: 72 } },
+  sm: { portrait: { width: 220, quality: 75 }, landscape: { width: 260, quality: 75 } },
+  md: { portrait: { width: 260, quality: 78 }, landscape: { width: 320, quality: 78 } },
+  carousel: { portrait: { width: 280, quality: 78 }, landscape: { width: 340, quality: 78 } },
 };
 
 /**
@@ -61,6 +63,21 @@ const IMAGE_WIDTHS: Record<
 export function buildWsrvCardUrl(fullUrl: string, width: number, quality = 86): string {
   const encoded = encodeURIComponent(fullUrl).replace(/'/g, '%27');
   return `https://wsrv.nl/?url=${encoded}&w=${width}&output=webp&q=${quality}`;
+}
+
+export function getFullCardImageUrl(card: CardDef): string {
+  const isLandscape = card.type === 'corporation' || card.type === 'prelude';
+  return buildWsrvCardUrl(card.image.fullUrl, isLandscape ? 1200 : 1000, 90);
+}
+
+export function getSmallCardImageUrl(
+  card: CardDef,
+  size: 'xs' | 'sm' | 'md' | 'lg' | 'stack' | 'carousel' = 'md',
+): string {
+  if (size === 'lg') return getFullCardImageUrl(card);
+  const isLandscape = card.type === 'corporation' || card.type === 'prelude';
+  const spec = isLandscape ? SMALL_SCAN_SPECS[size].landscape : SMALL_SCAN_SPECS[size].portrait;
+  return buildWsrvCardUrl(card.image.fullUrl, spec.width, spec.quality);
 }
 
 const TYPE_RIBBON: Record<CardDef['type'], { rim: string; banner: string }> = {
@@ -259,10 +276,12 @@ export const CardView: React.FC<CardViewProps> = ({
       ? SIZE_CLASSES[size].landscape
       : SIZE_CLASSES[size].portrait;
 
-  const useFullImage = Boolean(
-    !preferSchematic && (size === 'lg' || showFullImage) && imgStage !== 'schematic',
-  );
-  const [w1, w2] = isLandscape ? IMAGE_WIDTHS.lg.landscape : IMAGE_WIDTHS.lg.portrait;
+  const showSchematic = preferSchematic || imgStage === 'schematic';
+  const isFullInspect = size === 'lg' || showFullImage;
+  const wsrvSrc = isFullInspect
+    ? getFullCardImageUrl(card)
+    : getSmallCardImageUrl(card, size);
+  const imgLoading = isFullInspect || size === 'carousel' ? 'eager' : 'lazy';
   const hasDiscount =
     effectiveCost !== undefined && card.cost !== undefined && effectiveCost !== card.cost;
   const hasLeftActionOverlay = Boolean((canUseAction && onUseAction && !actionUsed) || actionUsed);
@@ -293,29 +312,32 @@ export const CardView: React.FC<CardViewProps> = ({
       }`}
       title={lockedReason ? `${card.name} — ${lockedReason}` : card.name}
     >
-      {!useFullImage ? (
+      {showSchematic ? (
         <SchematicCardFace
           card={card}
           compact={!fluid && (size === 'xs' || size === 'sm' || size === 'stack')}
         />
       ) : imgStage === 'wsrv' ? (
         <img
-          src={buildWsrvCardUrl(card.image.fullUrl, w2)}
-          srcSet={`${buildWsrvCardUrl(card.image.fullUrl, w1)} 1x, ${buildWsrvCardUrl(card.image.fullUrl, w2)} 2x`}
+          src={wsrvSrc}
           alt={card.name}
           decoding="async"
-          loading="eager"
+          loading={imgLoading}
           onError={() => setImgStage('direct')}
-          className="h-full w-full rounded-[9px] border border-zinc-700/80 bg-zinc-900 object-contain shadow-2xl"
+          className={`h-full w-full rounded-[9px] border border-zinc-700/80 bg-zinc-900 ${
+            isFullInspect ? 'object-contain shadow-2xl' : 'object-cover shadow-lg'
+          }`}
         />
       ) : (
         <img
           src={card.image.fullUrl}
           alt={card.name}
           decoding="async"
-          loading="eager"
+          loading={imgLoading}
           onError={() => setImgStage('schematic')}
-          className="h-full w-full rounded-[9px] border border-zinc-700/80 bg-zinc-900 object-contain shadow-2xl"
+          className={`h-full w-full rounded-[9px] border border-zinc-700/80 bg-zinc-900 ${
+            isFullInspect ? 'object-contain shadow-2xl' : 'object-cover shadow-lg'
+          }`}
         />
       )}
 
@@ -367,7 +389,7 @@ export const CardView: React.FC<CardViewProps> = ({
             color={playerColor}
             testId="card-used-cube"
             sizeClass={
-              size === 'lg' ? 'h-[15px] w-[15px]' : 'h-[10px] w-[10px] sm:h-[12px] sm:w-[12px]'
+              size === 'lg' ? 'h-[14px] w-[14px]' : 'h-[9px] w-[9px] sm:h-[11px] sm:w-[11px]'
             }
           >
             <span className="sr-only">Used</span>

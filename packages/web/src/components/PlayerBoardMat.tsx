@@ -15,7 +15,7 @@ export { decomposeResourceCubes };
 
 const PLAYER_BOARD_W = 2062;
 const PLAYER_BOARD_H = 1500;
-const PROD_CUBE_SIZE = 50;
+const PROD_CUBE_SIZE = 46;
 
 const COMPARTMENT_ORDER: Array<{ key: Resource; label: string }> = [
   { key: 'megacredits', label: 'M€' },
@@ -121,14 +121,14 @@ const FallbackMetalPlayerBoard: React.FC<{
                       <PlayerCube
                         color={playerColor}
                         testId={`prod-marker-${key}`}
-                        sizeClass="h-[10px] w-[10px] sm:h-[12px] sm:w-[12px]"
+                        sizeClass="h-[9px] w-[9px] sm:h-[11px] sm:w-[11px]"
                       >
                         <span className="sr-only">{n}</span>
                       </PlayerCube>
                     ) : tensBonus > 0 && n === 10 ? (
                       <PlayerCube
                         color={playerColor}
-                        sizeClass="h-[10px] w-[10px] sm:h-[12px] sm:w-[12px]"
+                        sizeClass="h-[9px] w-[9px] sm:h-[11px] sm:w-[11px]"
                       >
                         <span className="sr-only">+{tensBonus}</span>
                       </PlayerCube>
@@ -404,26 +404,29 @@ export const PlayerBoardMat: React.FC<{
                 data-testid={`prod-track-${key}`}
                 className="pointer-events-none absolute inset-0"
               >
-                <span
-                  data-testid={`prod-marker-${key}`}
+                <PlayerCube
+                  color={inspected.color}
+                  testId={`prod-marker-${key}`}
+                  sizeClass=""
+                  className="absolute"
                   style={{
                     left: `${((markerCenter.cx - PROD_CUBE_SIZE / 2) / PLAYER_BOARD_W) * 100}%`,
                     top: `${((markerCenter.cy - PROD_CUBE_SIZE / 2) / PLAYER_BOARD_H) * 100}%`,
                     width: `${(PROD_CUBE_SIZE / PLAYER_BOARD_W) * 100}%`,
                     height: `${(PROD_CUBE_SIZE / PLAYER_BOARD_H) * 100}%`,
-                    background: `linear-gradient(135deg, ${palette.light} 0%, ${palette.glass} 48%, ${palette.shadow} 100%)`,
-                    borderColor: palette.edge,
                   }}
-                  className="absolute flex items-center justify-center rounded-[3px] border shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.85),inset_-1px_-1px_1px_rgba(0,0,0,0.35)]"
                   title={`${key} production: ${prod}`}
                 >
                   <span className="sr-only">{onesSlot}</span>
-                </span>
+                </PlayerCube>
 
                 {tenCenter &&
                   Array.from({ length: stackShown }).map((_, idx) => (
-                    <span
+                    <PlayerCube
                       key={`ten-${idx}`}
+                      color={inspected.color}
+                      sizeClass=""
+                      className="absolute"
                       style={{
                         left: `${
                           ((tenCenter.cx - PROD_CUBE_SIZE / 2 + idx * 8) / PLAYER_BOARD_W) * 100
@@ -433,14 +436,11 @@ export const PlayerBoardMat: React.FC<{
                         }%`,
                         width: `${(PROD_CUBE_SIZE / PLAYER_BOARD_W) * 100}%`,
                         height: `${(PROD_CUBE_SIZE / PLAYER_BOARD_H) * 100}%`,
-                        background: `linear-gradient(135deg, ${palette.light} 0%, ${palette.glass} 48%, ${palette.shadow} 100%)`,
-                        borderColor: palette.edge,
                       }}
-                      className="absolute flex items-center justify-center rounded-[3px] border shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.85),inset_-1px_-1px_1px_rgba(0,0,0,0.35)]"
                       title={`+${tensBonus} production tier`}
                     >
                       {idx === 0 && <span className="sr-only">+{tensBonus}</span>}
-                    </span>
+                    </PlayerCube>
                   ))}
               </div>
             );

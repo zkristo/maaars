@@ -1,0 +1,274 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { CardDef } from '@maaars/cards';
+import { PlayerCommand, PlayerView } from '@maaars/engine';
+import { PlayedCardsArea } from './PlayedCardsArea';
+import { PlayerBoardMat } from './PlayerBoardMat';
+
+interface PagerDragState {
+  mode: 'touch' | 'mouse';
+  startX: number;
+  startY: number;
+  lastX: number;
+  startTime: number;
+  axis: 'pending' | 'horizontal' | 'vertical';
+  moved: boolean;
+}
+
+function hasHorizontalScrollOverflow(target: EventTarget | null, root: HTMLElement): boolean {
+  let el = target instanceof Element ? target : null;
+  while (el && el !== root) {
+    if (el instanceof HTMLElement && el.classList.contains('overflow-x-auto')) {
+      if (el.scrollWidth > el.clientWidth + 4) return true;
+    }
+    el = el.parentElement;
+  }
+  return false;
+}
+
+export const PlayerMatPager: React.FC<{
+  view: PlayerView;
+  inspectedPlayerId: string;
+  canAct: boolean;
+  handOpen: boolean;
+  onChangeInspectedPlayerId: (id: string) => void;
+  onInspectCard: (card: CardDef) => void;
+  onCommand: (cmd: PlayerCommand) => void;
+}> = ({
+  view,
+  inspectedPlayerId,
+  canAct,
+  handOpen,
+  onChangeInspectedPlayerId,
+  onInspectCard,
+  onCommand,
+}) => {
+  const [dragOffsetX, setDragOffsetX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const pagerRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<PagerDragState | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const rawIdx = view.players.findIndex((p) => p.id === inspectedPlayerId);
+  const activeIdx = rawIdx >= 0 ? rawIdx : 0;
+
+  const playerIdsRef = useRef<string[]>([]);
+  playerIdsRef.current = view.players.map((p) => p.id);
+  const activeIdxRef = useRef(activeIdx);
+  activeIdxRef.current = activeIdx;
+  const handOpenRef = useRef(handOpen);
+  handOpenRef.current = handOpen;
+  const onChangeRef = useRef(onChangeInspectedPlayerId);
+  onChangeRef.current = onChangeInspectedPlayerId;
+
+  useEffect(() => {
+    const pager = pagerRef.current;
+    if (!pager) return;
+
+    const armSuppressClick = () => {
+      suppressClickRef.current = true;
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 80);
+    };
+
+    const applyHorizontalDelta = (dx: number) => {
+      const idx = activeIdxRef.current;
+      const count = playerIdsRef.current.length;
+      const atEdge = (idx === 0 && dx > 0) || (idx === count - 1 && dx < 0);
+      setIsDragging(true);
+      setDragOffsetX(atEdge ? dx * 0.28 : dx);
+    };
+
+    const finishGesture = (endX: number) => {
+      const g = dragRef.current;
+      dragRef.current = null;
+      setIsDragging(false);
+      setDragOffsetX(0);
+      if (!g || g.axis !== 'horizontal' || !g.moved) return;
+
+      armSuppressClick();
+
+      const dx = endX - g.startX;
+      const dt = Math.max(40, performance.now() - g.startTime);
+      const vx = dx / dt;
+      const ids = playerIdsRef.current;
+      const idx = activeIdxRef.current;
+
+      if ((dx < -45 || vx < -0.35) && idx < ids.length - 1) {
+        onChangeRef.current(ids[idx + 1]);
+      } else if ((dx > 45 || vx > 0.35) && idx > 0) {
+        onChangeRef.current(ids[idx - 1]);
+      }
+    };
+
+    const canStartGesture = (target: EventTarget | null) => {
+      if (playerIdsRef.current.length <= 1 || handOpenRef.current) return false;
+      const el = target instanceof Element ? target : null;
+      if (el?.closest('[role="dialog"], input, select, textarea')) return false;
+      if (hasHorizontalScrollOverflow(target, pager)) return false;
+      return true;
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || !canStartGesture(e.target)) {
+        dragRef.current = null;
+        return;
+      }
+      const t = e.touches[0];
+      dragRef.current = {
+        mode: 'touch',
+        startX: t.clientX,
+        startY: t.clientY,
+        lastX: t.clientX,
+        startTime: performance.now(),
+        axis: 'pending',
+        moved: false,
+      };
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      const g = dragRef.current;
+      if (!g || g.mode !== 'touch' || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - g.startX;
+      const dy = t.clientY - g.startY;
+      g.lastX = t.clientX;
+
+      if (g.axis === 'pending') {
+        if (Math.hypot(dx, dy) < 8) return;
+        if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+          g.axis = 'horizontal';
+        } else {
+          g.axis = 'vertical';
+          return;
+        }
+      }
+
+      if (g.axis === 'horizontal') {
+        e.preventDefault();
+        g.moved = true;
+        applyHorizontalDelta(dx);
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      const g = dragRef.current;
+      if (!g || g.mode !== 'touch') return;
+      const t = e.changedTouches[0];
+      finishGesture(t ? t.clientX : g.lastX);
+    };
+
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button !== 0 || !canStartGesture(e.target)) return;
+      dragRef.current = {
+        mode: 'mouse',
+        startX: e.clientX,
+        startY: e.clientY,
+        lastX: e.clientX,
+        startTime: performance.now(),
+        axis: 'pending',
+        moved: false,
+      };
+    };
+
+    const onWindowMouseMove = (e: MouseEvent) => {
+      const g = dragRef.current;
+      if (!g || g.mode !== 'mouse') return;
+      const dx = e.clientX - g.startX;
+      const dy = e.clientY - g.startY;
+      g.lastX = e.clientX;
+
+      if (g.axis === 'pending') {
+        if (Math.hypot(dx, dy) < 8) return;
+        if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+          g.axis = 'horizontal';
+        } else {
+          g.axis = 'vertical';
+          return;
+        }
+      }
+
+      if (g.axis === 'horizontal') {
+        g.moved = true;
+        applyHorizontalDelta(dx);
+      }
+    };
+
+    const onWindowMouseUp = (e: MouseEvent) => {
+      const g = dragRef.current;
+      if (!g || g.mode !== 'mouse') return;
+      finishGesture(e.clientX);
+    };
+
+    pager.addEventListener('touchstart', onTouchStart, { passive: false });
+    pager.addEventListener('touchmove', onTouchMove, { passive: false });
+    pager.addEventListener('touchend', onTouchEnd, { passive: false });
+    pager.addEventListener('touchcancel', onTouchEnd, { passive: false });
+    pager.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mousemove', onWindowMouseMove);
+    window.addEventListener('mouseup', onWindowMouseUp);
+
+    return () => {
+      pager.removeEventListener('touchstart', onTouchStart);
+      pager.removeEventListener('touchmove', onTouchMove);
+      pager.removeEventListener('touchend', onTouchEnd);
+      pager.removeEventListener('touchcancel', onTouchEnd);
+      pager.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mousemove', onWindowMouseMove);
+      window.removeEventListener('mouseup', onWindowMouseUp);
+    };
+  }, []);
+
+  const inspectedPlayer = view.players[activeIdx];
+
+  return (
+    <div
+      ref={pagerRef}
+      data-testid="player-mat-pager"
+      data-active-player-index={activeIdx}
+      data-inspected-player-id={inspectedPlayer?.id ?? ''}
+      onClickCapture={(e) => {
+        if (suppressClickRef.current) {
+          e.stopPropagation();
+          e.preventDefault();
+        }
+      }}
+      style={{ touchAction: 'pan-y' }}
+      className="flex w-full [flex:1_0_auto] flex-col overflow-hidden"
+    >
+      <div
+        data-testid="player-mat-pager-track"
+        style={{
+          transform: `translate3d(calc(${-activeIdx * 100}% + ${dragOffsetX.toFixed(1)}px), 0, 0)`,
+          transition: isDragging ? 'none' : 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+        className="flex min-h-0 w-full flex-1 will-change-transform"
+      >
+        {view.players.map((player) => (
+          <div key={player.id} className="flex w-full shrink-0 flex-col">
+            <div className="aspect-[2062/1500] w-full shrink-0">
+              <PlayerBoardMat
+                view={view}
+                inspectedPlayerId={player.id}
+                canAct={canAct}
+                bare
+                onInspectCard={onInspectCard}
+                onCommand={onCommand}
+              />
+            </div>
+            <div className="flex w-full min-h-[140px] flex-1 flex-col pb-safe">
+              <PlayedCardsArea
+                view={view}
+                inspectedPlayerId={player.id}
+                canAct={canAct}
+                onInspectCard={onInspectCard}
+                onCommand={onCommand}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { PlayerColor } from '@maaars/engine';
 import { PLAYER_COLOR_HEX } from './ResourceIcons';
 
@@ -10,19 +10,19 @@ export const RESOURCE_CUBE_STYLES = {
   gold: {
     background:
       'linear-gradient(135deg, rgba(254,243,148,0.98) 0%, rgba(245,194,17,0.96) 48%, rgba(161,72,7,0.98) 100%)',
-    borderClass: 'border-yellow-100/95',
+    edge: 'rgba(254, 249, 195, 0.92)',
     title: '10 Resource Cube (Gold Crystal)',
   },
   silver: {
     background:
       'linear-gradient(135deg, rgba(255,255,255,0.98) 0%, rgba(216,225,235,0.96) 48%, rgba(92,107,128,0.98) 100%)',
-    borderClass: 'border-white/95',
+    edge: 'rgba(255, 255, 255, 0.94)',
     title: '5 Resource Cube (Silver Crystal)',
   },
   copper: {
     background:
       'linear-gradient(135deg, rgba(254,215,170,0.98) 0%, rgba(224,82,12,0.96) 48%, rgba(118,41,14,0.98) 100%)',
-    borderClass: 'border-orange-200/95',
+    edge: 'rgba(254, 215, 170, 0.92)',
     title: '1 Resource Cube (Copper Crystal)',
   },
 } as const;
@@ -50,17 +50,17 @@ function getTierSizes(
 ): { gold: string; silver: string; copper: string; gap: string } {
   if (sizeScale === 'card') {
     return {
-      gold: 'h-[12px] w-[12px]',
-      silver: 'h-[10px] w-[10px]',
-      copper: 'h-[8px] w-[8px]',
+      gold: 'h-[11px] w-[11px]',
+      silver: 'h-[9px] w-[9px]',
+      copper: 'h-[7px] w-[7px]',
       gap: 'gap-0.5',
     };
   }
   if (sizeScale === 'lg') {
     return {
-      gold: 'h-[18px] w-[18px]',
-      silver: 'h-[15px] w-[15px]',
-      copper: 'h-[12px] w-[12px]',
+      gold: 'h-[17px] w-[17px]',
+      silver: 'h-[14px] w-[14px]',
+      copper: 'h-[11px] w-[11px]',
       gap: 'gap-1',
     };
   }
@@ -70,24 +70,24 @@ function getTierSizes(
 
   if (dense) {
     return {
-      gold: 'h-[8px] w-[8px] sm:h-[10px] sm:w-[10px]',
-      silver: 'h-[7px] w-[7px] sm:h-[8px] sm:w-[8px]',
-      copper: 'h-[6px] w-[6px]',
+      gold: 'h-[7px] w-[7px] sm:h-[9px] sm:w-[9px]',
+      silver: 'h-[6px] w-[6px] sm:h-[7px] sm:w-[7px]',
+      copper: 'h-[5px] w-[5px]',
       gap: 'gap-0.5',
     };
   }
   if (medium) {
     return {
-      gold: 'h-[10px] w-[10px] sm:h-[12px] sm:w-[12px]',
-      silver: 'h-[8px] w-[8px] sm:h-[10px] sm:w-[10px]',
-      copper: 'h-[7px] w-[7px] sm:h-[8px] sm:w-[8px]',
+      gold: 'h-[9px] w-[9px] sm:h-[11px] sm:w-[11px]',
+      silver: 'h-[7px] w-[7px] sm:h-[9px] sm:w-[9px]',
+      copper: 'h-[6px] w-[6px] sm:h-[7px] sm:w-[7px]',
       gap: 'gap-0.5',
     };
   }
   return {
-    gold: 'h-[12px] w-[12px] sm:h-[14px] sm:w-[14px]',
-    silver: 'h-[10px] w-[10px] sm:h-[12px] sm:w-[12px]',
-    copper: 'h-[8px] w-[8px] sm:h-[10px] sm:w-[10px]',
+    gold: 'h-[11px] w-[11px] sm:h-[13px] sm:w-[13px]',
+    silver: 'h-[9px] w-[9px] sm:h-[11px] sm:w-[11px]',
+    copper: 'h-[7px] w-[7px] sm:h-[9px] sm:w-[9px]',
     gap: 'gap-1',
   };
 }
@@ -126,8 +126,9 @@ export const ResourceCubeCluster: React.FC<{
               style={{
                 transform: `rotate(${CUBE_ROTATIONS[(offset + i) % CUBE_ROTATIONS.length]}deg)`,
                 background: styleCfg.background,
+                boxShadow: `inset 0 0 0 0.5px ${styleCfg.edge}, inset 0 0.75px 0.75px rgba(255,255,255,0.72), inset -0.75px -0.75px 0.75px rgba(0,0,0,0.32), 0 1.5px 3.5px rgba(0,0,0,0.72)`,
               }}
-              className={`${cls} ${styleCfg.borderClass} inline-block shrink-0 rounded-[3px] border shadow-[0_2px_5px_rgba(0,0,0,0.8),inset_0_1px_1px_rgba(255,255,255,0.88),inset_-1px_-1px_1px_rgba(0,0,0,0.35)]`}
+              className={`${cls} inline-block shrink-0 rounded-[2px]`}
             />
           );
         }),
@@ -146,38 +147,67 @@ export const PlayerCube: React.FC<{
   children?: React.ReactNode;
 }> = ({
   color,
-  sizeClass = 'h-[10px] w-[10px] sm:h-[12px] sm:w-[12px]',
+  sizeClass = 'h-[9px] w-[9px] sm:h-[11px] sm:w-[11px]',
   title,
   testId,
   className = '',
   style,
   children,
 }) => {
+  const gradId = useId();
   const palette = PLAYER_COLOR_HEX[color];
   return (
     <span
       data-testid={testId}
       title={title}
-      style={{
-        background: `linear-gradient(135deg, ${palette.light} 0%, ${palette.glass} 48%, ${palette.shadow} 100%)`,
-        borderColor: palette.edge,
-        ...style,
-      }}
-      className={`inline-flex shrink-0 items-center justify-center rounded-[3px] border shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.85),inset_-1px_-1px_1px_rgba(0,0,0,0.35)] ${sizeClass} ${className}`}
+      style={style}
+      className={`inline-flex shrink-0 items-center justify-center ${sizeClass} ${className}`}
     >
+      <svg viewBox="0 0 40 40" className="block h-full w-full overflow-visible">
+        <defs>
+          <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={palette.light} />
+            <stop offset="48%" stopColor={palette.glass} />
+            <stop offset="100%" stopColor={palette.shadow} />
+          </linearGradient>
+        </defs>
+        <rect x={2.2} y={3.0} width={38} height={38} rx={3.8} fill="rgba(0,0,0,0.72)" />
+        <rect
+          x={1}
+          y={1}
+          width={38}
+          height={38}
+          rx={3.8}
+          fill={`url(#${gradId})`}
+          stroke={palette.edge}
+          strokeWidth={1.52}
+        />
+        <path
+          d="M 2.52 21.9 L 2.52 2.52 L 25.7 2.52"
+          fill="none"
+          stroke="rgba(255,255,255,0.75)"
+          strokeWidth={0.95}
+        />
+        <path
+          d="M 37.48 4.04 L 37.48 37.48 L 4.04 37.48"
+          fill="none"
+          stroke={palette.shadow}
+          strokeWidth={1.14}
+        />
+      </svg>
       {children}
     </span>
   );
 };
 
-export const PlayerCubeGradientDefs: React.FC = () => (
+export const PlayerCubeGradientDefs: React.FC<{ idPrefix?: string }> = ({ idPrefix = '' }) => (
   <>
     {(Object.keys(PLAYER_COLOR_HEX) as Array<PlayerColor | 'neutral'>).map((clr) => {
       const pal = PLAYER_COLOR_HEX[clr];
       return (
         <linearGradient
           key={clr}
-          id={`player-cube-grad-${clr}`}
+          id={`${idPrefix}player-cube-grad-${clr}`}
           x1="0%"
           y1="0%"
           x2="100%"
@@ -200,18 +230,24 @@ export function renderPlayerCubeSvg(
   key: string,
   title?: string,
   testId?: string,
+  idPrefix = '',
 ) {
   const half = size / 2;
   const x = cx - half;
   const y = cy - half;
-  const rx = 3;
+  const rx = size * 0.1;
+  const strokeWidth = Math.max(1.2, size * 0.04);
+  const shadowDx = Math.max(1.2, size * 0.032);
+  const shadowDy = Math.max(2, size * 0.053);
+  const hiInset = size * 0.04;
+  const shadeInset = size * 0.08;
   const palette = PLAYER_COLOR_HEX[color];
   return (
     <g key={key} data-testid={testId} style={{ pointerEvents: 'none' }}>
       {title && <title>{title}</title>}
       <rect
-        x={x + 1.5}
-        y={y + 2.5}
+        x={x + shadowDx}
+        y={y + shadowDy}
         width={size}
         height={size}
         rx={rx}
@@ -223,21 +259,21 @@ export function renderPlayerCubeSvg(
         width={size}
         height={size}
         rx={rx}
-        fill={`url(#player-cube-grad-${color})`}
+        fill={`url(#${idPrefix}player-cube-grad-${color})`}
         stroke={palette.edge}
-        strokeWidth={1.1}
+        strokeWidth={strokeWidth}
       />
       <path
-        d={`M ${x + 1.5} ${y + size * 0.55} L ${x + 1.5} ${y + 1.5} L ${x + size * 0.65} ${y + 1.5}`}
+        d={`M ${x + hiInset} ${y + size * 0.55} L ${x + hiInset} ${y + hiInset} L ${x + size * 0.65} ${y + hiInset}`}
         fill="none"
         stroke="rgba(255,255,255,0.75)"
-        strokeWidth={0.9}
+        strokeWidth={Math.max(0.8, size * 0.025)}
       />
       <path
-        d={`M ${x + size - 1.5} ${y + 3} L ${x + size - 1.5} ${y + size - 1.5} L ${x + 3} ${y + size - 1.5}`}
+        d={`M ${x + size - hiInset} ${y + shadeInset} L ${x + size - hiInset} ${y + size - hiInset} L ${x + shadeInset} ${y + size - hiInset}`}
         fill="none"
         stroke={palette.shadow}
-        strokeWidth={1.2}
+        strokeWidth={Math.max(0.9, size * 0.03)}
       />
     </g>
   );
