@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { STANDARD_PROJECTS_BY_ID, THARSIS_BOARD } from '@maaars/cards';
 import {
   buildDefaultPayment,
@@ -14,245 +14,35 @@ import {
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
+import { useBoardCamera } from '../hooks/useBoardCamera';
+import {
+  AWARD_FUND_ORDER_X,
+  AWARD_SLOTS,
+  BOARD_H,
+  BOARD_W,
+  getOxygenMarkerPos,
+  getTemperatureMarkerY,
+  getTrTrackPos,
+  HEX_DX,
+  HEX_DY,
+  HEX_RX,
+  HEX_RY,
+  hexPolygonPoints,
+  MARS_CX,
+  MARS_CY,
+  MILESTONE_CLAIM_ORDER_X,
+  MILESTONE_SLOTS,
+  ROW_COUNTS,
+  STANDARD_PROJECT_SLOTS,
+  TILE_INTRINSICS,
+} from '../utils/boardGeometry';
 import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
 import { viewToQueryState } from '../utils/viewHelpers';
-import { PLAYER_COLOR_HEX } from './ResourceIcons';
-
-const BOARD_W = 1773;
-const BOARD_H = 1500;
-const ROW_COUNTS = [5, 6, 7, 8, 9, 8, 7, 6, 5];
-
-// Calibrated sub-pixel Mars hex geometry for the 1773x1500 original Tharsis board
-const HEX_DX = 117.83;
-const HEX_DY = 102.16;
-const HEX_RX = HEX_DX / Math.sqrt(3);
-const HEX_RY = HEX_DY / 1.5;
-const MARS_CX = 886.4;
-const MARS_CY = 746.34;
-
-const TILE_INTRINSICS: Record<
-  'ocean' | 'greenery' | 'city' | 'special',
-  { url: string; fetchW: number; w: number; h: number; cx: number; cy: number; iw: number; ih: number }
-> = {
-  ocean: {
-    url: TABLETOP_ASSET_URLS.oceanTile,
-    fetchW: 260,
-    w: 1073,
-    h: 1156,
-    cx: 528.5,
-    cy: 582.0,
-    iw: 798,
-    ih: 921,
-  },
-  greenery: {
-    url: TABLETOP_ASSET_URLS.greeneryTile,
-    fetchW: 200,
-    w: 97,
-    h: 111,
-    cx: 48.5,
-    cy: 55.5,
-    iw: 95,
-    ih: 111,
-  },
-  city: {
-    url: TABLETOP_ASSET_URLS.cityTile,
-    fetchW: 220,
-    w: 196,
-    h: 219,
-    cx: 98.0,
-    cy: 109.0,
-    iw: 180,
-    ih: 206,
-  },
-  special: {
-    url: TABLETOP_ASSET_URLS.specialTile,
-    fetchW: 240,
-    w: 407,
-    h: 446,
-    cx: 199.0,
-    cy: 224.5,
-    iw: 375,
-    ih: 428,
-  },
-};
-
-const STANDARD_PROJECT_SLOTS: Array<{ id: string; y: number }> = [
-  { id: 'sell_patents', y: 855 },
-  { id: 'power_plant', y: 915 },
-  { id: 'asteroid', y: 975 },
-  { id: 'aquifer', y: 1033 },
-  { id: 'greenery', y: 1091 },
-  { id: 'city', y: 1148 },
-];
-
-const MILESTONE_SLOTS: Array<{ id: string; x: number }> = [
-  { id: 'terraformer', x: 103 },
-  { id: 'mayor', x: 258 },
-  { id: 'gardener', x: 413 },
-  { id: 'builder', x: 568 },
-  { id: 'planner', x: 723 },
-];
-const MILESTONE_CLAIM_ORDER_X = [246, 289, 332];
-
-const AWARD_SLOTS: Array<{ id: string; x: number }> = [
-  { id: 'landlord', x: 908 },
-  { id: 'banker', x: 1063 },
-  { id: 'scientist', x: 1218 },
-  { id: 'thermalist', x: 1373 },
-  { id: 'miner', x: 1528 },
-];
-const AWARD_FUND_ORDER_X = [1086, 1131, 1177];
-
-interface CameraBox {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-const FULL_CAMERA: CameraBox = { x: 0, y: 0, w: BOARD_W, h: BOARD_H };
-
-function clampCamera(cam: CameraBox): CameraBox {
-  const w = Math.min(BOARD_W, Math.max(480, cam.w));
-  if (w >= BOARD_W - 6) return FULL_CAMERA;
-  const h = w * (BOARD_H / BOARD_W);
-  const x = Math.max(0, Math.min(BOARD_W - w, cam.x));
-  const y = Math.max(0, Math.min(BOARD_H - h, cam.y));
-  return { x, y, w, h };
-}
-
-function hexPolygonPoints(cx: number, cy: number, rx: number, ry = rx): string {
-  const pts: string[] = [];
-  for (let i = 0; i < 6; i++) {
-    const angle = (Math.PI / 180) * (60 * i - 30);
-    pts.push(
-      `${(cx + rx * Math.cos(angle)).toFixed(1)},${(cy + ry * Math.sin(angle)).toFixed(1)}`,
-    );
-  }
-  return pts.join(' ');
-}
-
-function getTrTrackPos(n: number): { x: number; y: number } {
-  const slot = (((n - 1) % 100) + 100) % 100 + 1;
-  if (slot === 100) return { x: 40, y: 1466 };
-  if (slot === 25) return { x: 40, y: 35 };
-  if (slot === 50) return { x: 1732, y: 35 };
-  if (slot === 75) return { x: 1732, y: 1466 };
-  if (slot <= 24) {
-    return { x: 40, y: 1409 - (slot - 1) * (1317 / 23) };
-  }
-  if (slot <= 49) {
-    return { x: 108 + (slot - 26) * (1556 / 23), y: 35 };
-  }
-  if (slot <= 74) {
-    return { x: 1732, y: 92 + (slot - 51) * (1317.5 / 23) };
-  }
-  return { x: 1664 - (slot - 76) * (1556 / 23), y: 1466 };
-}
-
-function renderPlayerCubeSvg(
-  cx: number,
-  cy: number,
-  size: number,
-  color: PlayerColor | 'neutral',
-  key: string,
-  title?: string,
-) {
-  const half = size / 2;
-  const x = cx - half;
-  const y = cy - half;
-  const rx = 3;
-  const palette = PLAYER_COLOR_HEX[color];
-  return (
-    <g key={key} style={{ pointerEvents: 'none' }}>
-      {title && <title>{title}</title>}
-      <rect
-        x={x + 1.5}
-        y={y + 2.5}
-        width={size}
-        height={size}
-        rx={rx}
-        fill="rgba(0,0,0,0.72)"
-      />
-      <rect
-        x={x}
-        y={y}
-        width={size}
-        height={size}
-        rx={rx}
-        fill={`url(#player-cube-grad-${color})`}
-        stroke={palette.edge}
-        strokeWidth={1.1}
-      />
-      <path
-        d={`M ${x + 1.5} ${y + size * 0.55} L ${x + 1.5} ${y + 1.5} L ${x + size * 0.65} ${y + 1.5}`}
-        fill="none"
-        stroke="rgba(255,255,255,0.75)"
-        strokeWidth={0.9}
-      />
-      <path
-        d={`M ${x + size - 1.5} ${y + 3} L ${x + size - 1.5} ${y + size - 1.5} L ${x + 3} ${y + size - 1.5}`}
-        fill="none"
-        stroke={palette.shadow}
-        strokeWidth={1.2}
-      />
-    </g>
-  );
-}
-
-function renderWhiteGlobalCubeSvg(
-  cx: number,
-  cy: number,
-  size: number,
-  testId: string,
-  title: string,
-  rotationDeg?: number,
-) {
-  const half = size / 2;
-  const x = cx - half;
-  const y = cy - half;
-  return (
-    <g
-      style={{ pointerEvents: 'none' }}
-      data-testid={testId}
-      transform={
-        rotationDeg !== undefined
-          ? `rotate(${rotationDeg.toFixed(2)} ${cx.toFixed(1)} ${cy.toFixed(1)})`
-          : undefined
-      }
-    >
-      <title>{title}</title>
-      <rect
-        x={x + 2}
-        y={y + 3}
-        width={size}
-        height={size}
-        rx={5}
-        fill="rgba(0,0,0,0.68)"
-      />
-      <rect
-        x={x}
-        y={y}
-        width={size}
-        height={size}
-        rx={5}
-        fill="rgba(255, 255, 255, 0.72)"
-        stroke="#ffffff"
-        strokeWidth={1.4}
-      />
-      <path
-        d={`M ${x + size - 2.5} ${y + 3.5} L ${x + size - 2.5} ${y + size - 2.5} L ${x + 3.5} ${y + size - 2.5}`}
-        fill="none"
-        stroke="rgba(148, 163, 184, 0.75)"
-        strokeWidth={1.6}
-      />
-      <polygon
-        points={`${x + 2.5},${y + 2.5} ${x + size - 3.5},${y + 2.5} ${x + 2.5},${y + size * 0.58}`}
-        fill="rgba(255, 255, 255, 0.65)"
-      />
-    </g>
-  );
-}
+import {
+  PlayerCubeGradientDefs,
+  renderPlayerCubeSvg,
+  renderWhiteGlobalCubeSvg,
+} from './BoardCubes';
 
 export const MarsBoardStage: React.FC<{
   view: PlayerView;
@@ -261,30 +51,16 @@ export const MarsBoardStage: React.FC<{
 }> = ({ view, canAct, onCommand }) => {
   const [hoveredHex, setHoveredHex] = useState<HexState | null>(null);
   const [bgStage, setBgStage] = useState<'wsrv' | 'direct' | 'vector'>('wsrv');
-  const [camera, setCamera] = useState<CameraBox>(FULL_CAMERA);
 
-  const cameraRef = useRef<CameraBox>(FULL_CAMERA);
-  cameraRef.current = camera;
-
-  const updateCamera = (next: CameraBox) => {
-    cameraRef.current = next;
-    setCamera(next);
-  };
-
-  const dragRef = useRef<{
-    active: boolean;
-    moved: boolean;
-    startX: number;
-    startY: number;
-    origCam: CameraBox;
-  } | null>(null);
-  const touchGestureRef = useRef<
-    | { kind: 'none' }
-    | { kind: 'pan'; moved: boolean; startX: number; startY: number; origCam: CameraBox }
-    | { kind: 'pinch'; startDist: number; origCam: CameraBox; focalBoardX: number; focalBoardY: number }
-  >({ kind: 'none' });
-  const ignoreNextClickRef = useRef(false);
-  const svgRef = useRef<SVGSVGElement | null>(null);
+  const {
+    camera,
+    isZoomed,
+    svgRef,
+    ignoreNextClickRef,
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerEnd,
+  } = useBoardCamera();
 
   const queryState = viewToQueryState(view);
   const viewer = view.players.find((p) => p.id === view.viewerId);
@@ -313,225 +89,11 @@ export const MarsBoardStage: React.FC<{
   const tileHref = (url: string, width: number) =>
     bgStage === 'wsrv' ? buildWsrvAssetUrl(url, width, 88) : url;
 
-  // Oxygen 0..14 marker coordinate & curve angle
-  const o2AngleDeg = -132.8 + view.globals.oxygen * (85.2 / 14);
-  const o2Angle = (o2AngleDeg * Math.PI) / 180;
-  const o2X = 886.4 + 597 * Math.cos(o2Angle);
-  const o2Y = 771.6 + 597 * Math.sin(o2Angle);
-
-  // Thermometer -30..+8 coordinate
-  const tempY =
-    view.globals.temperature <= -30
-      ? 1130.5
-      : 1063.0 - ((view.globals.temperature + 28) / 2) * 44.18;
-
+  const o2Pos = getOxygenMarkerPos(view.globals.oxygen);
+  const tempY = getTemperatureMarkerY(view.globals.temperature);
   const oceansRemaining = Math.max(0, 9 - view.globals.oceansPlaced);
   const milestonesClaimed = view.milestones.filter((m) => m.claimedBy !== null).length;
   const awardCost = getNextAwardCost(queryState);
-
-  useEffect(() => {
-    const svg = svgRef.current;
-    if (!svg) return;
-
-    const getSvgMetrics = () => {
-      const rect = svg.getBoundingClientRect();
-      return {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width > 0 ? rect.width : BOARD_W,
-        height: rect.height > 0 ? rect.height : BOARD_H,
-      };
-    };
-
-    const seedPinch = (touches: TouchList) => {
-      const t0 = touches[0];
-      const t1 = touches[1];
-      const dist = Math.max(12, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
-      const mx = (t0.clientX + t1.clientX) / 2;
-      const my = (t0.clientY + t1.clientY) / 2;
-      const { left, top, width, height } = getSvgMetrics();
-      const cam = cameraRef.current;
-      touchGestureRef.current = {
-        kind: 'pinch',
-        startDist: dist,
-        origCam: cam,
-        focalBoardX: cam.x + ((mx - left) / width) * cam.w,
-        focalBoardY: cam.y + ((my - top) / height) * cam.h,
-      };
-    };
-
-    const onTouchStart = (e: TouchEvent) => {
-      if (e.touches.length >= 2) {
-        e.preventDefault();
-        seedPinch(e.touches);
-        ignoreNextClickRef.current = true;
-      } else if (e.touches.length === 1) {
-        const cam = cameraRef.current;
-        if (cam.w < BOARD_W - 2) {
-          touchGestureRef.current = {
-            kind: 'pan',
-            moved: false,
-            startX: e.touches[0].clientX,
-            startY: e.touches[0].clientY,
-            origCam: cam,
-          };
-        } else {
-          touchGestureRef.current = { kind: 'none' };
-        }
-      }
-    };
-
-    const onTouchMove = (e: TouchEvent) => {
-      if (e.touches.length >= 2) {
-        e.preventDefault();
-        if (touchGestureRef.current.kind !== 'pinch') {
-          seedPinch(e.touches);
-          return;
-        }
-        const g = touchGestureRef.current;
-        const t0 = e.touches[0];
-        const t1 = e.touches[1];
-        const distNow = Math.max(12, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
-        const mx = (t0.clientX + t1.clientX) / 2;
-        const my = (t0.clientY + t1.clientY) / 2;
-        const { left, top, width, height } = getSvgMetrics();
-        const nextW = Math.min(BOARD_W, Math.max(480, g.origCam.w * (g.startDist / distNow)));
-        const nextH = nextW * (BOARD_H / BOARD_W);
-        const clamped = clampCamera({
-          x: g.focalBoardX - ((mx - left) / width) * nextW,
-          y: g.focalBoardY - ((my - top) / height) * nextH,
-          w: nextW,
-          h: nextH,
-        });
-        updateCamera(clamped);
-        ignoreNextClickRef.current = true;
-        return;
-      }
-
-      if (e.touches.length === 1 && touchGestureRef.current.kind === 'pan') {
-        const g = touchGestureRef.current;
-        const t = e.touches[0];
-        const dx = t.clientX - g.startX;
-        const dy = t.clientY - g.startY;
-        if (!g.moved && Math.hypot(dx, dy) < 8) return;
-        e.preventDefault();
-        g.moved = true;
-        ignoreNextClickRef.current = true;
-        const { width, height } = getSvgMetrics();
-        updateCamera(
-          clampCamera({
-            ...g.origCam,
-            x: g.origCam.x - dx * (g.origCam.w / width),
-            y: g.origCam.y - dy * (g.origCam.h / height),
-          }),
-        );
-      }
-    };
-
-    const onTouchEnd = (e: TouchEvent) => {
-      if (e.touches.length === 1 && touchGestureRef.current.kind === 'pinch') {
-        const cam = cameraRef.current;
-        if (cam.w < BOARD_W - 2) {
-          touchGestureRef.current = {
-            kind: 'pan',
-            moved: true,
-            startX: e.touches[0].clientX,
-            startY: e.touches[0].clientY,
-            origCam: cam,
-          };
-        } else {
-          touchGestureRef.current = { kind: 'none' };
-        }
-        return;
-      }
-      if (e.touches.length === 0) {
-        const hadGesture =
-          touchGestureRef.current.kind === 'pinch' ||
-          (touchGestureRef.current.kind === 'pan' && touchGestureRef.current.moved);
-        touchGestureRef.current = { kind: 'none' };
-        if (hadGesture) {
-          ignoreNextClickRef.current = true;
-          window.setTimeout(() => {
-            ignoreNextClickRef.current = false;
-          }, 80);
-        }
-      }
-    };
-
-    const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      const { left, top, width, height } = getSvgMetrics();
-      const cam = cameraRef.current;
-      const fx = (e.clientX - left) / width;
-      const fy = (e.clientY - top) / height;
-      const focalX = cam.x + fx * cam.w;
-      const focalY = cam.y + fy * cam.h;
-      const nextW = Math.min(BOARD_W, Math.max(480, cam.w * Math.exp(e.deltaY * 0.008)));
-      const nextH = nextW * (BOARD_H / BOARD_W);
-      updateCamera(
-        clampCamera({
-          x: focalX - fx * nextW,
-          y: focalY - fy * nextH,
-          w: nextW,
-          h: nextH,
-        }),
-      );
-    };
-
-    svg.addEventListener('touchstart', onTouchStart, { passive: false });
-    svg.addEventListener('touchmove', onTouchMove, { passive: false });
-    svg.addEventListener('touchend', onTouchEnd, { passive: false });
-    svg.addEventListener('touchcancel', onTouchEnd, { passive: false });
-    svg.addEventListener('wheel', onWheel, { passive: false });
-    return () => {
-      svg.removeEventListener('touchstart', onTouchStart);
-      svg.removeEventListener('touchmove', onTouchMove);
-      svg.removeEventListener('touchend', onTouchEnd);
-      svg.removeEventListener('touchcancel', onTouchEnd);
-      svg.removeEventListener('wheel', onWheel);
-    };
-  }, []);
-
-  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (e.pointerType !== 'mouse' || cameraRef.current.w >= BOARD_W - 2) return;
-    dragRef.current = {
-      active: true,
-      moved: false,
-      startX: e.clientX,
-      startY: e.clientY,
-      origCam: cameraRef.current,
-    };
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (e.pointerType !== 'mouse') return;
-    const drag = dragRef.current;
-    if (!drag || !drag.active || !svgRef.current) return;
-    const dxScreen = e.clientX - drag.startX;
-    const dyScreen = e.clientY - drag.startY;
-    if (!drag.moved && Math.hypot(dxScreen, dyScreen) < 8) return;
-    drag.moved = true;
-    const rect = svgRef.current.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const scaleX = drag.origCam.w / rect.width;
-    const scaleY = drag.origCam.h / rect.height;
-    updateCamera(
-      clampCamera({
-        ...drag.origCam,
-        x: drag.origCam.x - dxScreen * scaleX,
-        y: drag.origCam.y - dyScreen * scaleY,
-      }),
-    );
-  };
-
-  const handlePointerEnd = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (e.pointerType !== 'mouse') return;
-    if (dragRef.current?.moved) {
-      ignoreNextClickRef.current = true;
-    }
-    dragRef.current = null;
-  };
 
   const handleHexActivate = (hex: HexState) => {
     if (ignoreNextClickRef.current) {
@@ -720,8 +282,8 @@ export const MarsBoardStage: React.FC<{
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
-        style={{ touchAction: camera.w < BOARD_W - 2 ? 'none' : 'pan-y' }}
-        className={`h-full w-full select-none ${camera.w < BOARD_W - 2 ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        style={{ touchAction: 'none' }}
+        className={`h-full w-full select-none ${isZoomed ? 'cursor-grab active:cursor-grabbing' : ''}`}
       >
         <defs>
           <radialGradient id="marsFallbackGrad" cx="42%" cy="38%" r="60%">
@@ -729,23 +291,7 @@ export const MarsBoardStage: React.FC<{
             <stop offset="58%" stopColor="#9c3f27" />
             <stop offset="100%" stopColor="#3c1109" />
           </radialGradient>
-          {(Object.keys(PLAYER_COLOR_HEX) as Array<PlayerColor | 'neutral'>).map((clr) => {
-            const pal = PLAYER_COLOR_HEX[clr];
-            return (
-              <linearGradient
-                key={clr}
-                id={`player-cube-grad-${clr}`}
-                x1="0%"
-                y1="0%"
-                x2="100%"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor={pal.light} />
-                <stop offset="48%" stopColor={pal.glass} />
-                <stop offset="100%" stopColor={pal.shadow} />
-              </linearGradient>
-            );
-          })}
+          <PlayerCubeGradientDefs />
         </defs>
 
         {bgStage !== 'vector' ? (
@@ -932,12 +478,12 @@ export const MarsBoardStage: React.FC<{
 
         {/* 5. Curved Oxygen White Cube (0% - 14%) */}
         {renderWhiteGlobalCubeSvg(
-          o2X,
-          o2Y,
+          o2Pos.x,
+          o2Pos.y,
           44,
           'board-oxygen-marker',
           `Oxygen: ${view.globals.oxygen}%`,
-          o2AngleDeg + 90,
+          o2Pos.rotationDeg,
         )}
 
         {/* 6. Vertical Thermometer White Cube (-30°C to +8°C) */}

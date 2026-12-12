@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { CARDS_BY_ID } from '@maaars/cards';
 import { createGame, PLAYER_COLORS, projectForPlayer } from '@maaars/engine';
@@ -8,9 +8,14 @@ import { CardView, buildWsrvCardUrl } from '../components/CardView';
 import { decomposeResourceCubes, PlayerBoardMat } from '../components/PlayerBoardMat';
 import { MarsBoardStage } from '../components/MarsBoardStage';
 import { MobileCardPane } from '../components/MobileCardPane';
+import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
 
 describe('@maaars/web tabletop UI', () => {
+  beforeEach(() => {
+    useTabletopUiStore.getState().resetUi();
+    localStorage.clear();
+  });
   it('renders CardView schematic frame with live discount, token, and action cube overlays', () => {
     const card = CARDS_BY_ID.physics_complex;
     render(
@@ -94,6 +99,18 @@ describe('@maaars/web tabletop UI', () => {
     expect(peekStrip).toBeTruthy();
     expect(PLAYER_COLORS[0]).toBe('yellow');
 
+    // Downward pull on collapsed dock calls preventDefault() so mobile browser never reloads
+    fireEvent.touchStart(peekStrip, {
+      touches: [{ clientX: 180, clientY: 700 }],
+    });
+    const pullDownNotPrevented = fireEvent.touchMove(peekStrip, {
+      touches: [{ clientX: 180, clientY: 740 }],
+    });
+    expect(pullDownNotPrevented).toBe(false);
+    fireEvent.touchEnd(peekStrip, {
+      changedTouches: [{ clientX: 180, clientY: 740 }],
+    });
+
     // Swipe up on peeking dock opens Hand sheet
     fireEvent.touchStart(peekStrip, {
       touches: [{ clientX: 180, clientY: 700 }],
@@ -108,9 +125,19 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.getByRole('button', { name: 'Playable' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^(Scans|Schematic)$/i })).toBeNull();
 
-    // Swipe down on collapse bar closes back to peeking state
-    const collapseBtn = screen.getByTestId('mobile-tab-board');
-    fireEvent.click(collapseBtn);
+    // Swipe down on the expanded sheet handle calls preventDefault() and collapses back to peeking state
+    const dock = screen.getByTestId('bottom-card-dock');
+    const sheetHandle = dock.firstElementChild as HTMLElement;
+    fireEvent.touchStart(sheetHandle, {
+      touches: [{ clientX: 180, clientY: 220 }],
+    });
+    const sheetSwipeNotPrevented = fireEvent.touchMove(sheetHandle, {
+      touches: [{ clientX: 180, clientY: 310 }],
+    });
+    expect(sheetSwipeNotPrevented).toBe(false);
+    fireEvent.touchEnd(sheetHandle, {
+      changedTouches: [{ clientX: 180, clientY: 310 }],
+    });
     expect(screen.getByTestId('peeking-hand-strip')).toBeTruthy();
   });
 
@@ -240,9 +267,21 @@ describe('@maaars/web tabletop UI', () => {
       payment: { megacredits: 11, steel: 0, titanium: 0, heat: 0, microbes: 0 },
     });
 
-    // Two-finger pinch-zoom scales the SVG viewBox width below 1773
+    // Single-finger downward drag on the unzoomed board cancels pull-to-refresh without changing viewBox
     const svg = container.querySelector('svg')!;
+    expect(svg.style.touchAction).toBe('none');
     expect(svg.getAttribute('viewBox')).toBe('0 0 1773 1500');
+    fireEvent.touchStart(svg, {
+      touches: [{ clientX: 400, clientY: 200 }],
+    });
+    const downNotPrevented = fireEvent.touchMove(svg, {
+      touches: [{ clientX: 400, clientY: 260 }],
+    });
+    expect(downNotPrevented).toBe(false);
+    fireEvent.touchEnd(svg, { touches: [] });
+    expect(svg.getAttribute('viewBox')).toBe('0 0 1773 1500');
+
+    // Two-finger pinch-zoom scales the SVG viewBox width below 1773
     fireEvent.touchStart(svg, {
       touches: [
         { clientX: 300, clientY: 300 },

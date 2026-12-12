@@ -138,7 +138,7 @@ export const LauncherScreen: React.FC<{
   };
 
   return (
-    <div className="thin-scroll min-h-screen w-full overflow-y-auto bg-[radial-gradient(ellipse_at_top,#3b150e_0%,#09090b_55%)] px-4 py-8 text-zinc-100">
+    <div className="thin-scroll h-full w-full overflow-y-auto overscroll-contain bg-[radial-gradient(ellipse_at_top,#3b150e_0%,#09090b_55%)] px-4 py-8 pb-safe text-zinc-100">
       <div className="mx-auto max-w-6xl">
         {/* Hero */}
         <header className="flex flex-col items-center text-center">

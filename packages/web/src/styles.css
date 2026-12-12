@@ -6,10 +6,23 @@
   --font-serif: 'Crimson Pro', Georgia, serif;
 }
 
-body {
-  font-family: var(--font-hud);
+html,
+body,
+#root {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: var(--font-hud);
 }
 
 .font-display {
@@ -27,6 +40,15 @@ body {
 
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.tabletop-stage-fit {
+  container-type: size;
+}
+
+.tabletop-column-fit {
+  width: min(100vw, calc((100dvh - 7.75rem - env(safe-area-inset-bottom, 0px)) * 0.635));
+  width: min(100cqw, calc(100cqh * 0.635));
 }
 
 /* Physical Terraforming Mars diagonal-striped brown production box */

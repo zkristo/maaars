@@ -20,6 +20,7 @@ export const MobileCardPane: React.FC<{
   selectedHandCardId: string | null;
   canAct: boolean;
   hidePlayerBoard?: boolean;
+  scrollContainerRef?: React.RefObject<HTMLDivElement | null>;
   onSelectHandCard: (cardId: string | null) => void;
   onInspectCard: (card: CardDef) => void;
   onCommand: (cmd: PlayerCommand) => void;
@@ -30,6 +31,7 @@ export const MobileCardPane: React.FC<{
   selectedHandCardId,
   canAct,
   hidePlayerBoard = false,
+  scrollContainerRef,
   onSelectHandCard,
   onInspectCard,
   onCommand,
@@ -144,7 +146,10 @@ export const MobileCardPane: React.FC<{
       </div>
 
       {/* Scrollable Vertical Content */}
-      <div className="thin-scroll flex-1 space-y-3 overflow-y-auto p-2.5">
+      <div
+        ref={scrollContainerRef}
+        className="thin-scroll flex-1 space-y-3 overflow-y-auto overscroll-contain p-2.5"
+      >
         {effectiveSubTab === 'tableau' && (
           <>
             {!hidePlayerBoard && (

@@ -47,7 +47,7 @@ export const SetupModal: React.FC<{
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4">
-      <div className="thin-scroll flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-y-auto rounded-2xl border border-amber-500/40 bg-zinc-900 p-3 shadow-2xl sm:p-5">
+      <div className="thin-scroll flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-y-auto overscroll-contain rounded-2xl border border-amber-500/40 bg-zinc-900 p-3 shadow-2xl sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
           <div>
             <h2 className="font-display text-lg font-black uppercase tracking-wider text-amber-300">
@@ -218,7 +218,7 @@ export const ResearchModal: React.FC<{
   if (isDrafting) {
     return (
       <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4">
-        <div className="thin-scroll max-h-[94dvh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-sky-500/40 bg-zinc-900 p-3 shadow-2xl sm:p-5">
+        <div className="thin-scroll max-h-[94dvh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-2xl border border-sky-500/40 bg-zinc-900 p-3 shadow-2xl sm:p-5">
           <div className="border-b border-zinc-800 pb-3">
             <h2 className="font-display text-lg font-black text-sky-300">
               Generation {view.generation} · Research Draft ({viewer.name})
@@ -251,7 +251,7 @@ export const ResearchModal: React.FC<{
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4">
-      <div className="thin-scroll max-h-[94dvh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-amber-500/40 bg-zinc-900 p-3 shadow-2xl sm:p-5">
+      <div className="thin-scroll max-h-[94dvh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-2xl border border-amber-500/40 bg-zinc-900 p-3 shadow-2xl sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
           <div>
             <h2 className="font-display text-lg font-black text-amber-300">
@@ -315,7 +315,7 @@ export const GameOverModal: React.FC<{
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-2 backdrop-blur-sm sm:p-4">
-      <div className="thin-scroll max-h-[94dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-amber-400/50 bg-zinc-900 p-4 shadow-2xl sm:p-6">
+      <div className="thin-scroll max-h-[94dvh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-2xl border border-amber-400/50 bg-zinc-900 p-4 shadow-2xl sm:p-6">
         <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
           <div className="flex items-center gap-3">
             <Trophy className="h-7 w-7 text-amber-400" />
