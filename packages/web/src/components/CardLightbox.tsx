@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { CardDef } from '@maaars/cards';
 import { X } from 'lucide-react';
 import { CardView } from './CardView';
@@ -16,10 +16,10 @@ export const CardLightbox: React.FC<{
   card: CardDef | null;
   resourceCount?: number;
   effectiveCost?: number;
+  canUseAction?: boolean;
+  onUseAction?: () => void;
   onClose: () => void;
-}> = ({ card, resourceCount = 0, effectiveCost, onClose }) => {
-  const [preferSchematic, setPreferSchematic] = useState(false);
-
+}> = ({ card, resourceCount = 0, effectiveCost, canUseAction = false, onUseAction, onClose }) => {
   if (!card) return null;
 
   return (
@@ -37,15 +37,19 @@ export const CardLightbox: React.FC<{
             size="lg"
             resourceCount={resourceCount}
             effectiveCost={effectiveCost}
-            preferSchematic={preferSchematic}
           />
-          <button
-            type="button"
-            onClick={() => setPreferSchematic((v) => !v)}
-            className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs font-semibold text-zinc-200 hover:border-amber-400"
-          >
-            {preferSchematic ? 'Show Physical Scan' : 'Show Schematic Frame'}
-          </button>
+          {canUseAction && onUseAction && (
+            <button
+              type="button"
+              onClick={() => {
+                onUseAction();
+                onClose();
+              }}
+              className="w-full rounded-md bg-sky-500 px-4 py-2 text-xs font-black uppercase text-zinc-950 shadow-lg hover:bg-sky-400"
+            >
+              Use Card Action ⚡
+            </button>
+          )}
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col p-4 md:overflow-hidden md:p-5">

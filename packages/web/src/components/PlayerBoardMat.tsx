@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { CardDef, getCardOrThrow, Resource } from '@maaars/cards';
 import {
   getGreeneryPlantCost,
-  getPaymentCapabilities,
   PlayerColor,
   PlayerCommand,
   PlayerView,
@@ -13,6 +12,7 @@ import { PLAYER_COLOR_HEX, ResourceBadge } from './ResourceIcons';
 
 const PLAYER_BOARD_W = 2062;
 const PLAYER_BOARD_H = 1500;
+const PROD_CUBE_SIZE = 48;
 const CUBE_ROTATIONS = [-6, 5, -3, 7, -4, 4];
 
 const COMPARTMENT_ORDER: Array<{ key: Resource; label: string }> = [
@@ -33,32 +33,32 @@ const WELL_RECTS: Record<Resource, { x: number; y: number; w: number; h: number 
   heat: { x: 1360, y: 1075, w: 625, h: 340 },
 };
 
-function getProdSlotRect(resource: Resource, slot: number): { x: number; y: number } {
+function getProdSlotCenter(resource: Resource, slot: number): { cx: number; cy: number } {
   switch (resource) {
     case 'megacredits':
-      if (slot <= -1) return { x: 405 + (slot + 5) * 79.5, y: 537 };
-      if (slot <= 5) return { x: 325 + slot * 79.5, y: 618 };
-      return { x: 405 + (slot - 6) * 79.5, y: 699 };
+      if (slot <= -1) return { cx: 443.5 + (slot + 5) * 79.25, cy: 573.5 };
+      if (slot <= 5) return { cx: 364.0 + slot * 79.3, cy: 656.5 };
+      return { cx: 443.0 + (slot - 6) * 79.5, cy: 739.5 };
     case 'steel':
       return slot <= 5
-        ? { x: 898 + slot * 79.5, y: 538 }
-        : { x: 978 + (slot - 6) * 79.5, y: 619 };
+        ? { cx: 935.0 + slot * 79.4, cy: 575.5 }
+        : { cx: 1014.5 + (slot - 6) * 79.6, cy: 658.5 };
     case 'titanium':
       return slot <= 5
-        ? { x: 1464 + slot * 79.5, y: 538 }
-        : { x: 1544 + (slot - 6) * 79.5, y: 619 };
+        ? { cx: 1498.0 + slot * 79.3, cy: 575.5 }
+        : { cx: 1577.0 + (slot - 6) * 79.6, cy: 658.5 };
     case 'plants':
       return slot <= 5
-        ? { x: 154 + slot * 79.5, y: 862 }
-        : { x: 234 + (slot - 6) * 79.5, y: 943 };
+        ? { cx: 195.0 + slot * 79.2, cy: 900.5 }
+        : { cx: 274.0 + (slot - 6) * 79.5, cy: 983.5 };
     case 'energy':
       return slot <= 5
-        ? { x: 805 + slot * 79.5, y: 862 }
-        : { x: 885 + (slot - 6) * 79.5, y: 943 };
+        ? { cx: 840.0 + slot * 79.4, cy: 900.5 }
+        : { cx: 920.0 + (slot - 6) * 79.5, cy: 983.5 };
     case 'heat':
       return slot <= 5
-        ? { x: 1420 + slot * 79.5, y: 862 }
-        : { x: 1500 + (slot - 6) * 79.5, y: 943 };
+        ? { cx: 1458.5 + slot * 79.3, cy: 900.5 }
+        : { cx: 1538.0 + (slot - 6) * 79.5, cy: 983.5 };
   }
 }
 
@@ -80,14 +80,36 @@ export function decomposeResourceCubes(amount: number): {
 
 const CubeCluster: React.FC<{ amount: number; compact: boolean }> = ({ amount, compact }) => {
   const { gold, silver, copper } = decomposeResourceCubes(amount);
-  const goldShown = Math.min(10, gold);
-  const overflow = gold > 10 ? (gold - 10) * 10 : 0;
+  const totalCubes = gold + silver + copper;
 
   if (amount <= 0) return null;
 
+  const dense = totalCubes > 22;
+  const medium = !dense && totalCubes > 11;
+
+  const goldCls = dense
+    ? 'h-2 w-2 sm:h-2.5 sm:w-2.5'
+    : medium || compact
+      ? 'h-2.5 w-2.5 sm:h-3 sm:w-3'
+      : 'h-3.5 w-3.5 sm:h-4 sm:w-4';
+  const silverCls = dense
+    ? 'h-1.5 w-1.5 sm:h-2 sm:w-2'
+    : medium || compact
+      ? 'h-2 w-2 sm:h-2.5 sm:w-2.5'
+      : 'h-3 w-3 sm:h-3.5 sm:w-3.5';
+  const copperCls = dense
+    ? 'h-1.5 w-1.5'
+    : medium || compact
+      ? 'h-2 w-2'
+      : 'h-2.5 w-2.5 sm:h-3 sm:w-3';
+
   return (
-    <div className="flex flex-wrap items-center gap-1">
-      {Array.from({ length: goldShown }).map((_, i) => (
+    <div
+      className={`pointer-events-none flex flex-wrap content-start items-center ${
+        dense || medium ? 'gap-0.5' : 'gap-1'
+      }`}
+    >
+      {Array.from({ length: gold }).map((_, i) => (
         <span
           key={`g-${i}`}
           data-cube-tier="gold"
@@ -95,31 +117,22 @@ const CubeCluster: React.FC<{ amount: number; compact: boolean }> = ({ amount, c
           style={{
             transform: `rotate(${CUBE_ROTATIONS[i % CUBE_ROTATIONS.length]}deg)`,
             background:
-              'linear-gradient(135deg, rgba(254,240,138,0.72) 0%, rgba(250,204,21,0.58) 48%, rgba(180,83,9,0.72) 100%)',
+              'linear-gradient(135deg, rgba(254,240,138,0.86) 0%, rgba(250,204,21,0.74) 48%, rgba(180,83,9,0.86) 100%)',
           }}
-          className={`${
-            compact ? 'h-3 w-3 sm:h-3.5 sm:w-3.5' : 'h-3.5 w-3.5 sm:h-4 sm:w-4'
-          } inline-block shrink-0 rounded-[3px] border border-yellow-100/90 shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.85)] backdrop-blur-[1px]`}
+          className={`${goldCls} inline-block shrink-0 rounded-[3px] border border-yellow-100/90 shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.85)]`}
         />
       ))}
-      {overflow > 0 && (
-        <span className="rounded border border-amber-300/70 bg-amber-950/90 px-1 font-mono text-[9px] font-black text-amber-200 shadow">
-          +{overflow}
-        </span>
-      )}
       {Array.from({ length: silver }).map((_, i) => (
         <span
           key={`s-${i}`}
           data-cube-tier="silver"
           title="5 Resource Cube (Silver Crystal)"
           style={{
-            transform: `rotate(${CUBE_ROTATIONS[(goldShown + i) % CUBE_ROTATIONS.length]}deg)`,
+            transform: `rotate(${CUBE_ROTATIONS[(gold + i) % CUBE_ROTATIONS.length]}deg)`,
             background:
-              'linear-gradient(135deg, rgba(255,255,255,0.76) 0%, rgba(226,232,240,0.52) 48%, rgba(100,116,139,0.68) 100%)',
+              'linear-gradient(135deg, rgba(255,255,255,0.88) 0%, rgba(226,232,240,0.72) 48%, rgba(100,116,139,0.84) 100%)',
           }}
-          className={`${
-            compact ? 'h-2.5 w-2.5 sm:h-3 sm:w-3' : 'h-3 w-3 sm:h-3.5 sm:w-3.5'
-          } inline-block shrink-0 rounded-[3px] border border-white/95 shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.9)] backdrop-blur-[1px]`}
+          className={`${silverCls} inline-block shrink-0 rounded-[3px] border border-white/95 shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.9)]`}
         />
       ))}
       {Array.from({ length: copper }).map((_, i) => (
@@ -128,13 +141,11 @@ const CubeCluster: React.FC<{ amount: number; compact: boolean }> = ({ amount, c
           data-cube-tier="copper"
           title="1 Resource Cube (Copper Crystal)"
           style={{
-            transform: `rotate(${CUBE_ROTATIONS[(goldShown + silver + i) % CUBE_ROTATIONS.length]}deg)`,
+            transform: `rotate(${CUBE_ROTATIONS[(gold + silver + i) % CUBE_ROTATIONS.length]}deg)`,
             background:
-              'linear-gradient(135deg, rgba(254,215,170,0.74) 0%, rgba(234,88,12,0.56) 48%, rgba(124,45,18,0.72) 100%)',
+              'linear-gradient(135deg, rgba(254,215,170,0.88) 0%, rgba(234,88,12,0.74) 48%, rgba(124,45,18,0.86) 100%)',
           }}
-          className={`${
-            compact ? 'h-2 w-2 sm:h-2.5 sm:w-2.5' : 'h-2.5 w-2.5 sm:h-3 sm:w-3'
-          } inline-block shrink-0 rounded-[3px] border border-orange-200/90 shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.7)] backdrop-blur-[1px]`}
+          className={`${copperCls} inline-block shrink-0 rounded-[3px] border border-orange-200/90 shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.75)]`}
         />
       ))}
     </div>
@@ -145,25 +156,21 @@ const FallbackMetalPlayerBoard: React.FC<{
   view: PlayerView;
   inspectedId: string;
   playerColor: PlayerColor;
-  caps: ReturnType<typeof getPaymentCapabilities>;
-  plantCost: number;
   canConvertPlants: boolean;
   canConvertHeat: boolean;
   compact: boolean;
-  onCommand?: (cmd: PlayerCommand) => void;
+  onRequestConversion: (kind: 'plants' | 'heat') => void;
 }> = ({
   view,
   inspectedId,
   playerColor,
-  caps,
-  plantCost,
   canConvertPlants,
   canConvertHeat,
   compact,
-  onCommand,
+  onRequestConversion,
 }) => {
   const inspected = view.players.find((p) => p.id === inspectedId) ?? view.players[0];
-  const colorHex = PLAYER_COLOR_HEX[playerColor].bg;
+  const palette = PLAYER_COLOR_HEX[playerColor];
 
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -193,40 +200,6 @@ const FallbackMetalPlayerBoard: React.FC<{
                 </span>
               </div>
               {key === 'megacredits' && <span className="text-[10px] font-mono text-zinc-400">min -5</span>}
-              {key === 'steel' && (
-                <span className={`text-[10px] font-mono font-bold ${caps.steelValue > 2 ? 'text-emerald-300' : 'text-zinc-300'}`}>
-                  1 = {caps.steelValue} M€
-                </span>
-              )}
-              {key === 'titanium' && (
-                <span className={`text-[10px] font-mono font-bold ${caps.titaniumValue > 3 ? 'text-emerald-300' : 'text-zinc-300'}`}>
-                  1 = {caps.titaniumValue} M€
-                </span>
-              )}
-              {key === 'plants' &&
-                (canConvertPlants && onCommand ? (
-                  <button
-                    type="button"
-                    onClick={() => onCommand({ type: 'CONVERT_PLANTS', playerId: inspected.id })}
-                    className="rounded border border-emerald-400 bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-200"
-                  >
-                    {plantCost} 🌿 → 🌳
-                  </button>
-                ) : (
-                  <span className="text-[10px] font-semibold text-zinc-400">{plantCost} 🌿 → 🌳</span>
-                ))}
-              {key === 'heat' &&
-                (canConvertHeat && onCommand ? (
-                  <button
-                    type="button"
-                    onClick={() => onCommand({ type: 'CONVERT_HEAT', playerId: inspected.id })}
-                    className="rounded border border-orange-400 bg-orange-500/25 px-1.5 py-0.5 text-[10px] font-extrabold text-orange-200"
-                  >
-                    8 🔥 → +2°C
-                  </button>
-                ) : (
-                  <span className="text-[10px] font-semibold text-zinc-400">8 🔥 → +2°C</span>
-                ))}
             </div>
 
             <div data-testid={`prod-track-${key}`} className="tm-prod-box flex items-center justify-between gap-1 rounded px-1 py-0.5">
@@ -236,14 +209,23 @@ const FallbackMetalPlayerBoard: React.FC<{
                     {n === onesSlot ? (
                       <span
                         data-testid={`prod-marker-${key}`}
-                        style={{ backgroundColor: colorHex }}
-                        className="inline-flex h-4 min-w-[14px] items-center justify-center rounded-[2px] border border-white px-0.5 font-mono text-[8.5px] font-black text-white"
+                        style={{
+                          background: `linear-gradient(135deg, ${palette.light} 0%, ${palette.glass} 48%, ${palette.shadow} 100%)`,
+                          borderColor: palette.edge,
+                        }}
+                        className="inline-flex h-4 min-w-[14px] items-center justify-center rounded-[3px] border px-0.5 font-mono text-[8.5px] font-black text-white shadow-[0_2px_4px_rgba(0,0,0,0.75)]"
                       >
-                        {n}
+                        <span className="sr-only">{n}</span>
                       </span>
                     ) : tensBonus > 0 && n === 10 ? (
-                      <span className="inline-flex h-4 items-center justify-center rounded-[2px] border border-amber-200 bg-amber-600/90 px-0.5 font-mono text-[7.5px] font-black text-white">
-                        +{tensBonus}
+                      <span
+                        style={{
+                          background: `linear-gradient(135deg, ${palette.light} 0%, ${palette.glass} 48%, ${palette.shadow} 100%)`,
+                          borderColor: palette.edge,
+                        }}
+                        className="inline-flex h-4 min-w-[14px] items-center justify-center rounded-[3px] border px-0.5 shadow-[0_2px_4px_rgba(0,0,0,0.75)]"
+                      >
+                        <span className="sr-only">+{tensBonus}</span>
                       </span>
                     ) : (
                       <span className="font-mono text-[8px] text-amber-100/55">{n}</span>
@@ -251,19 +233,41 @@ const FallbackMetalPlayerBoard: React.FC<{
                   </div>
                 ))}
               </div>
-              <span className="shrink-0 rounded bg-black/45 px-1 font-mono text-[10px] font-extrabold text-amber-100">
-                {prod >= 0 ? `+${prod}` : prod}
-              </span>
             </div>
 
             <div
               data-testid={`cube-well-${key}`}
-              className={`tm-cube-well flex items-center justify-between gap-1.5 rounded-md border border-zinc-800/90 px-2 py-1 ${
+              className={`tm-cube-well relative flex items-start justify-start overflow-hidden rounded-md border border-zinc-800/90 px-2 py-1 ${
                 compact ? 'min-h-[42px]' : 'min-h-[54px]'
               }`}
             >
               <CubeCluster amount={stock} compact={compact} />
-              <span className="shrink-0 font-display text-sm font-black text-zinc-100">{stock}</span>
+              {key === 'plants' && (
+                <button
+                  type="button"
+                  data-testid="mat-convert-plants"
+                  aria-label="Convert Plants to Greenery"
+                  onClick={() => {
+                    if (canConvertPlants) onRequestConversion('plants');
+                  }}
+                  className={`absolute inset-0 bg-transparent ${
+                    canConvertPlants ? 'cursor-pointer' : 'cursor-default'
+                  }`}
+                />
+              )}
+              {key === 'heat' && (
+                <button
+                  type="button"
+                  data-testid="mat-convert-heat"
+                  aria-label="Convert 8 Heat to raise Temperature"
+                  onClick={() => {
+                    if (canConvertHeat) onRequestConversion('heat');
+                  }}
+                  className={`absolute inset-0 bg-transparent ${
+                    canConvertHeat ? 'cursor-pointer' : 'cursor-default'
+                  }`}
+                />
+              )}
             </div>
 
             {isEnergy && (
@@ -299,6 +303,7 @@ export const PlayerBoardMat: React.FC<{
   onCommand,
 }) => {
   const [bgStage, setBgStage] = useState<'wsrv' | 'direct' | 'metal'>('wsrv');
+  const [confirmConversion, setConfirmConversion] = useState<'plants' | 'heat' | null>(null);
 
   const queryState = viewToQueryState(view);
   const viewer = view.players.find((p) => p.id === view.viewerId);
@@ -310,7 +315,6 @@ export const PlayerBoardMat: React.FC<{
   const palette = PLAYER_COLOR_HEX[inspected.color];
   const colorHex = palette.bg;
 
-  const caps = getPaymentCapabilities(queryState, inspected.id, { cost: 0 });
   const plantCost = getGreeneryPlantCost(queryState, inspected.id);
   const isViewingSelf = viewer?.id === inspected.id;
 
@@ -352,8 +356,11 @@ export const PlayerBoardMat: React.FC<{
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-700/60 pb-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              style={{ backgroundColor: colorHex }}
-              className="h-3.5 w-3.5 rounded-[2px] border border-white/80 shadow"
+              style={{
+                background: `linear-gradient(135deg, ${palette.light} 0%, ${palette.glass} 48%, ${palette.shadow} 100%)`,
+                borderColor: palette.edge,
+              }}
+              className="h-3.5 w-3.5 rounded-[3px] border shadow"
               title={`${inspected.name} color`}
             />
             <span className="font-display text-xs font-black uppercase tracking-wider text-zinc-100">
@@ -391,12 +398,10 @@ export const PlayerBoardMat: React.FC<{
           view={view}
           inspectedId={inspected.id}
           playerColor={inspected.color}
-          caps={caps}
-          plantCost={plantCost}
           canConvertPlants={canConvertPlants}
           canConvertHeat={canConvertHeat}
           compact={compact}
-          onCommand={onCommand}
+          onRequestConversion={(kind) => setConfirmConversion(kind)}
         />
       ) : (
         <div
@@ -427,69 +432,55 @@ export const PlayerBoardMat: React.FC<{
                   width: `${(rect.w / PLAYER_BOARD_W) * 100}%`,
                   height: `${(rect.h / PLAYER_BOARD_H) * 100}%`,
                 }}
-                className="absolute flex flex-col justify-between p-[1.2%]"
+                className="absolute overflow-hidden p-[1.5%]"
               >
-                <div className="flex items-start justify-between gap-1">
-                  <div className="min-w-0 flex-1 pr-1">
-                    <CubeCluster amount={stock} compact={compact} />
-                  </div>
-                  <span className="shrink-0 rounded bg-zinc-950/88 px-1.5 py-0.5 font-display text-[10px] font-black text-zinc-100 shadow ring-1 ring-white/25 sm:text-xs">
-                    {stock}
-                  </span>
-                </div>
+                <CubeCluster amount={stock} compact={compact} />
 
-                {/* Live conversion modifiers & interactive conversion triggers */}
-                <div className="flex items-end justify-between gap-1">
-                  {key === 'steel' &&
-                    (caps.steelValue > 2 ? (
-                      <span className="rounded border border-emerald-400 bg-emerald-950/90 px-1.5 py-0.5 font-mono text-[9.5px] font-black text-emerald-200 shadow">
-                        1 = {caps.steelValue} M€
-                      </span>
-                    ) : (
-                      <span className="sr-only">1 = {caps.steelValue} M€</span>
-                    ))}
+                {key === 'plants' && (
+                  <button
+                    type="button"
+                    data-testid="mat-convert-plants"
+                    aria-label={`Convert ${plantCost} Plants to Greenery`}
+                    title={
+                      canConvertPlants
+                        ? `Tap to spend ${plantCost} Plants for a Greenery`
+                        : `${plantCost} Plants → Greenery`
+                    }
+                    onClick={() => {
+                      if (canConvertPlants) setConfirmConversion('plants');
+                    }}
+                    className={`absolute inset-0 z-10 h-full w-full bg-transparent ${
+                      canConvertPlants ? 'cursor-pointer' : 'cursor-default'
+                    }`}
+                  />
+                )}
 
-                  {key === 'titanium' &&
-                    (caps.titaniumValue > 3 ? (
-                      <span className="rounded border border-emerald-400 bg-emerald-950/90 px-1.5 py-0.5 font-mono text-[9.5px] font-black text-emerald-200 shadow">
-                        1 = {caps.titaniumValue} M€
-                      </span>
-                    ) : (
-                      <span className="sr-only">1 = {caps.titaniumValue} M€</span>
-                    ))}
+                {key === 'energy' && (
+                  <span
+                    data-testid="energy-to-heat-arrow"
+                    title="Unspent Energy becomes Heat at end of generation"
+                    className="pointer-events-none absolute right-[2%] top-[2%] h-3 w-3 rounded-full bg-amber-400/20"
+                  />
+                )}
 
-                  {key === 'plants' && canConvertPlants && onCommand && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onCommand({ type: 'CONVERT_PLANTS', playerId: inspected.id })
-                      }
-                      className="rounded border-2 border-emerald-300 bg-emerald-900/95 px-2 py-0.5 text-[10px] font-black text-emerald-100 shadow-lg hover:bg-emerald-700"
-                    >
-                      {plantCost} 🌿 → 🌳
-                    </button>
-                  )}
-
-                  {key === 'energy' && (
-                    <span
-                      data-testid="energy-to-heat-arrow"
-                      title="Unspent Energy becomes Heat at end of generation"
-                      className="pointer-events-none ml-auto h-3 w-3 rounded-full bg-amber-400/20"
-                    />
-                  )}
-
-                  {key === 'heat' && canConvertHeat && onCommand && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onCommand({ type: 'CONVERT_HEAT', playerId: inspected.id })
-                      }
-                      className="rounded border-2 border-orange-300 bg-orange-900/95 px-2 py-0.5 text-[10px] font-black text-orange-100 shadow-lg hover:bg-orange-700"
-                    >
-                      8 🔥 → +2°C
-                    </button>
-                  )}
-                </div>
+                {key === 'heat' && (
+                  <button
+                    type="button"
+                    data-testid="mat-convert-heat"
+                    aria-label="Convert 8 Heat to raise Temperature"
+                    title={
+                      canConvertHeat
+                        ? 'Tap to spend 8 Heat to raise Temperature (+2°C)'
+                        : '8 Heat → +2°C Temperature'
+                    }
+                    onClick={() => {
+                      if (canConvertHeat) setConfirmConversion('heat');
+                    }}
+                    className={`absolute inset-0 z-10 h-full w-full bg-transparent ${
+                      canConvertHeat ? 'cursor-pointer' : 'cursor-default'
+                    }`}
+                  />
+                )}
               </div>
             );
           })}
@@ -499,9 +490,11 @@ export const PlayerBoardMat: React.FC<{
             const prod = inspected.production[key];
             const clampedSlot = Math.min(10, Math.max(-5, prod));
             const onesSlot = prod < 0 ? clampedSlot : prod <= 10 ? prod : prod % 10;
-            const tensBonus = prod > 10 ? Math.floor(prod / 10) * 10 : 0;
-            const markerRect = getProdSlotRect(key, onesSlot);
-            const tenRect = tensBonus > 0 ? getProdSlotRect(key, 10) : null;
+            const tensCount = prod > 10 ? Math.floor(prod / 10) : 0;
+            const tensBonus = tensCount * 10;
+            const markerCenter = getProdSlotCenter(key, onesSlot);
+            const tenCenter = tensCount > 0 ? getProdSlotCenter(key, 10) : null;
+            const stackShown = Math.min(3, tensCount);
 
             return (
               <div
@@ -509,55 +502,93 @@ export const PlayerBoardMat: React.FC<{
                 data-testid={`prod-track-${key}`}
                 className="pointer-events-none absolute inset-0"
               >
-                <div
+                <span
+                  data-testid={`prod-marker-${key}`}
                   style={{
-                    left: `${(markerRect.x / PLAYER_BOARD_W) * 100}%`,
-                    top: `${(markerRect.y / PLAYER_BOARD_H) * 100}%`,
-                    width: `${(75 / PLAYER_BOARD_W) * 100}%`,
-                    height: `${(70 / PLAYER_BOARD_H) * 100}%`,
+                    left: `${((markerCenter.cx - PROD_CUBE_SIZE / 2) / PLAYER_BOARD_W) * 100}%`,
+                    top: `${((markerCenter.cy - PROD_CUBE_SIZE / 2) / PLAYER_BOARD_H) * 100}%`,
+                    width: `${(PROD_CUBE_SIZE / PLAYER_BOARD_W) * 100}%`,
+                    height: `${(PROD_CUBE_SIZE / PLAYER_BOARD_H) * 100}%`,
+                    background: `linear-gradient(135deg, ${palette.light} 0%, ${palette.glass} 48%, ${palette.shadow} 100%)`,
+                    borderColor: palette.edge,
                   }}
-                  className="absolute p-[1px]"
+                  className="absolute flex items-center justify-center rounded-[3px] border shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.85)]"
+                  title={`${key} production: ${prod}`}
                 >
-                  <span
-                    data-testid={`prod-marker-${key}`}
-                    style={{
-                      background: `linear-gradient(135deg, rgba(255,255,255,0.42) 0%, ${palette.glass} 42%, ${palette.shadow} 100%)`,
-                      borderColor: palette.edge,
-                    }}
-                    className="flex h-full w-full items-center justify-center rounded-[4px] border-2 shadow-[0_2px_6px_rgba(0,0,0,0.75),inset_0_1px_1px_rgba(255,255,255,0.65)]"
-                    title={`${key} production: ${prod}`}
-                  >
-                    <span className="sr-only">{onesSlot}</span>
-                  </span>
-                </div>
+                  <span className="sr-only">{onesSlot}</span>
+                </span>
 
-                {tenRect && (
-                  <div
-                    style={{
-                      left: `${(tenRect.x / PLAYER_BOARD_W) * 100}%`,
-                      top: `${(tenRect.y / PLAYER_BOARD_H) * 100}%`,
-                      width: `${(75 / PLAYER_BOARD_W) * 100}%`,
-                      height: `${(70 / PLAYER_BOARD_H) * 100}%`,
-                    }}
-                    className="absolute p-[1px]"
-                  >
+                {tenCenter &&
+                  Array.from({ length: stackShown }).map((_, idx) => (
                     <span
+                      key={`ten-${idx}`}
                       style={{
-                        background: `linear-gradient(135deg, rgba(255,255,255,0.42) 0%, ${palette.glass} 42%, ${palette.shadow} 100%)`,
+                        left: `${
+                          ((tenCenter.cx - PROD_CUBE_SIZE / 2 + idx * 8) / PLAYER_BOARD_W) * 100
+                        }%`,
+                        top: `${
+                          ((tenCenter.cy - PROD_CUBE_SIZE / 2 - idx * 6) / PLAYER_BOARD_H) * 100
+                        }%`,
+                        width: `${(PROD_CUBE_SIZE / PLAYER_BOARD_W) * 100}%`,
+                        height: `${(PROD_CUBE_SIZE / PLAYER_BOARD_H) * 100}%`,
+                        background: `linear-gradient(135deg, ${palette.light} 0%, ${palette.glass} 48%, ${palette.shadow} 100%)`,
                         borderColor: palette.edge,
                       }}
-                      className="relative flex h-full w-full items-center justify-center rounded-[4px] border-2 shadow-[0_2px_6px_rgba(0,0,0,0.75),inset_0_1px_1px_rgba(255,255,255,0.65)]"
+                      className="absolute flex items-center justify-center rounded-[3px] border shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.85)]"
                       title={`+${tensBonus} production tier`}
                     >
-                      <span className="font-mono text-[8px] font-black text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] sm:text-[10px]">
-                        +{tensBonus}
-                      </span>
+                      {idx === 0 && <span className="sr-only">+{tensBonus}</span>}
                     </span>
-                  </div>
-                )}
+                  ))}
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Confirmation Dialog for Full-Well Plant / Heat Conversion */}
+      {confirmConversion && (
+        <div
+          data-testid="conversion-confirm-modal"
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setConfirmConversion(null)}
+        >
+          <div
+            className="w-full max-w-xs rounded-xl border border-amber-400/60 bg-zinc-900 p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="font-display text-sm font-black uppercase tracking-wide text-amber-300">
+              {confirmConversion === 'heat' ? 'Increase Temperature?' : 'Place Greenery?'}
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-200">
+              {confirmConversion === 'heat'
+                ? 'Are you sure you want to spend 8 Heat to raise Temperature (+2°C)?'
+                : `Are you sure you want to spend ${plantCost} Plants to place a Greenery tile?`}
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmConversion(null)}
+                className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-bold text-zinc-200 hover:border-zinc-500"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const cmdType =
+                    confirmConversion === 'heat' ? 'CONVERT_HEAT' : 'CONVERT_PLANTS';
+                  setConfirmConversion(null);
+                  onCommand?.({ type: cmdType, playerId: inspected.id });
+                }}
+                className="rounded-md bg-amber-500 px-3.5 py-1.5 text-xs font-black text-zinc-950 hover:bg-amber-400"
+              >
+                Confirm
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </section>

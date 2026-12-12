@@ -5,10 +5,13 @@ import {
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
-import { viewToQueryState } from '../utils/viewHelpers';
+import {
+  buildCardActionCommand,
+  canActivateCardAction,
+  viewToQueryState,
+} from '../utils/viewHelpers';
 import { CardView } from './CardView';
 import { PlayerBoardMat } from './PlayerBoardMat';
-import { RightContextRail } from './RightContextRail';
 
 export const MobileCardPane: React.FC<{
   mode: 'hand' | 'tableau';
@@ -33,7 +36,6 @@ export const MobileCardPane: React.FC<{
 }) => {
   const [handFilter, setHandFilter] = useState<'all' | 'playable' | 'active'>('all');
   const [tableauSubTab, setTableauSubTab] = useState<'tableau' | 'events'>('tableau');
-  const [preferSchematic, setPreferSchematic] = useState(false);
 
   const queryState = viewToQueryState(view);
   const viewer = view.players.find((p) => p.id === view.viewerId);
@@ -79,6 +81,11 @@ export const MobileCardPane: React.FC<{
     ({ card }) => card.type !== 'prelude' && card.type !== 'corporation',
   );
 
+  const handleUseCardAction = (card: CardDef) => {
+    const cmd = buildCardActionCommand(view, card);
+    if (cmd) onCommand(cmd);
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-zinc-950/60">
       {/* Sticky Filter / Sub-Tab Toolbar */}
@@ -117,7 +124,7 @@ export const MobileCardPane: React.FC<{
                   : 'border-zinc-700 bg-zinc-800 text-zinc-300'
               }`}
             >
-              {isViewingSelf ? 'Tableau' : inspected.name} ({tableauIds.length})
+              {isViewingSelf ? 'Played' : inspected.name} ({tableauIds.length})
             </button>
             {isViewingSelf && (
               <button
@@ -134,14 +141,6 @@ export const MobileCardPane: React.FC<{
             )}
           </div>
         )}
-
-        <button
-          type="button"
-          onClick={() => setPreferSchematic((v) => !v)}
-          className="rounded border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] font-semibold text-zinc-300 hover:border-zinc-500"
-        >
-          {preferSchematic ? 'Schematic' : 'Scans'}
-        </button>
       </div>
 
       {/* Scrollable Vertical Content */}
@@ -168,27 +167,17 @@ export const MobileCardPane: React.FC<{
                     card={corpCard}
                     size="md"
                     fluid
-                    preferSchematic={preferSchematic}
                     resourceCount={inspected.cardResources[corpCard.id] ?? 0}
                     actionUsed={inspected.usedActionCardIds.includes(corpCard.id)}
+                    canUseAction={isViewingSelf && canActivateCardAction(view, corpCard, canAct)}
                     playerColor={inspected.color}
                     onClick={() => onInspectCard(corpCard)}
                     onInspect={onInspectCard}
+                    onUseAction={() => handleUseCardAction(corpCard)}
                   />
                 </div>
               </div>
             )}
-
-            <RightContextRail
-              view={view}
-              inspectedPlayerId={inspected.id}
-              selectedHandCardId={null}
-              canAct={canAct}
-              mode="actionsOnly"
-              onClearSelectedCard={() => {}}
-              onInspectCard={onInspectCard}
-              onCommand={onCommand}
-            />
           </>
         )}
 
@@ -206,17 +195,22 @@ export const MobileCardPane: React.FC<{
                   card={card}
                   size="md"
                   fluid
-                  preferSchematic={preferSchematic}
                   effectiveCost={check?.effectiveCost}
                   resourceCount={inspected.cardResources[card.id] ?? 0}
                   actionUsed={
                     effectiveSubTab !== 'hand' &&
                     inspected.usedActionCardIds.includes(card.id)
                   }
+                  canUseAction={
+                    effectiveSubTab === 'tableau' &&
+                    isViewingSelf &&
+                    canActivateCardAction(view, card, canAct)
+                  }
                   playerColor={inspected.color}
                   selected={effectiveSubTab === 'hand' && selectedHandCardId === card.id}
                   lockedReason={check && !check.ok ? check.reason : undefined}
                   onInspect={onInspectCard}
+                  onUseAction={() => handleUseCardAction(card)}
                   onClick={() => {
                     if (effectiveSubTab === 'hand') {
                       onSelectHandCard(selectedHandCardId === card.id ? null : card.id);
@@ -244,17 +238,22 @@ export const MobileCardPane: React.FC<{
                   card={card}
                   size="md"
                   fluid
-                  preferSchematic={preferSchematic}
                   effectiveCost={check?.effectiveCost}
                   resourceCount={inspected.cardResources[card.id] ?? 0}
                   actionUsed={
                     effectiveSubTab !== 'hand' &&
                     inspected.usedActionCardIds.includes(card.id)
                   }
+                  canUseAction={
+                    effectiveSubTab === 'tableau' &&
+                    isViewingSelf &&
+                    canActivateCardAction(view, card, canAct)
+                  }
                   playerColor={inspected.color}
                   selected={effectiveSubTab === 'hand' && selectedHandCardId === card.id}
                   lockedReason={check && !check.ok ? check.reason : undefined}
                   onInspect={onInspectCard}
+                  onUseAction={() => handleUseCardAction(card)}
                   onClick={() => {
                     if (effectiveSubTab === 'hand') {
                       onSelectHandCard(selectedHandCardId === card.id ? null : card.id);

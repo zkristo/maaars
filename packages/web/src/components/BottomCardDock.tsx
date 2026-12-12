@@ -28,7 +28,6 @@ export const BottomCardDock: React.FC<{
 }) => {
   const [tab, setTab] = useState<'hand' | 'tableau' | 'events'>('hand');
   const [filter, setFilter] = useState<'all' | 'playable' | 'active'>('all');
-  const [preferSchematic, setPreferSchematic] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
   const queryState = viewToQueryState(view);
@@ -140,15 +139,6 @@ export const BottomCardDock: React.FC<{
               </button>
             ))}
           </div>
-
-          <button
-            type="button"
-            onClick={() => setPreferSchematic((v) => !v)}
-            className="ml-1 rounded border border-zinc-700 bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold text-zinc-300 hover:border-zinc-500"
-            title="Toggle between physical card scans and blanked-art schematic Mars frames"
-          >
-            {preferSchematic ? 'Schematic' : 'Scans'}
-          </button>
         </div>
 
         {/* Turn Controls */}
@@ -198,7 +188,6 @@ export const BottomCardDock: React.FC<{
                   key={card.id}
                   card={card}
                   size="sm"
-                  preferSchematic={preferSchematic}
                   effectiveCost={check?.effectiveCost}
                   resourceCount={inspected.cardResources[card.id] ?? 0}
                   actionUsed={

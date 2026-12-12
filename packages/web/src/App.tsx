@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CardDef, getCardOrThrow } from '@maaars/cards';
 import {
+  canPlayProjectCard,
   CreateGameConfig,
-  getGreeneryPlantCost,
   PlayerCommand,
 } from '@maaars/engine';
 import {
@@ -11,8 +11,8 @@ import {
   PartyTransport,
 } from '@maaars/multiplayer';
 import {
+  ChevronDown,
   FastForward,
-  Globe2,
   Home,
   Layers,
   LayoutGrid,
@@ -22,20 +22,23 @@ import {
   SkipForward,
   Users,
   X,
-  Zap,
 } from 'lucide-react';
 import { CardLightbox } from './components/CardLightbox';
+import { CardView } from './components/CardView';
 import { LauncherScreen } from './components/LauncherScreen';
-import { LeftGlobalRail } from './components/LeftGlobalRail';
 import { MarsBoardStage } from './components/MarsBoardStage';
 import { MobileCardPane } from './components/MobileCardPane';
 import { GameOverModal, ResearchModal, SetupModal } from './components/PhaseOverlays';
 import { PlayerBoardMat } from './components/PlayerBoardMat';
 import { PLAYER_COLOR_HEX } from './components/ResourceIcons';
 import { RightContextRail } from './components/RightContextRail';
-import { viewToQueryState } from './utils/viewHelpers';
+import {
+  buildCardActionCommand,
+  canActivateCardAction,
+  viewToQueryState,
+} from './utils/viewHelpers';
 
-type DrawerTab = 'none' | 'hand' | 'tableau' | 'actions';
+type DrawerTab = 'none' | 'hand' | 'tableau';
 
 export function App() {
   const [localTransport, setLocalTransport] = useState<LocalTransport | null>(null);
@@ -47,6 +50,15 @@ export function App() {
   const [showLog, setShowLog] = useState(false);
   const [activeDrawer, setActiveDrawer] = useState<DrawerTab>('none');
   const [wideMode, setWideMode] = useState(false);
+
+  const mainScrollRef = useRef<HTMLDivElement | null>(null);
+  const mainSwipeRef = useRef<{ startX: number; startY: number } | null>(null);
+  const dockSwipeRef = useRef<{
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastY: number;
+  } | null>(null);
 
   const activeTransport = localTransport ?? partyTransport;
 
@@ -188,28 +200,9 @@ export function App() {
   );
 
   const queryState = viewToQueryState(view);
-  const hasReadyActionsOrConv = (() => {
-    if (!canAct || !viewer || view.phase !== 'ACTION_PHASE') return false;
-    const plantCost = getGreeneryPlantCost(queryState, viewer.id);
-    if (viewer.stock.plants >= plantCost) return true;
-    if (viewer.stock.heat >= 8 && view.globals.temperature < 8) return true;
-    if (
-      viewer.corporationId &&
-      !viewer.usedActionCardIds.includes(viewer.corporationId)
-    ) {
-      const corp = getCardOrThrow(viewer.corporationId);
-      if (corp.action || corp.bespoke === 'unmi' || corp.bespoke === 'robinson_industries') {
-        return true;
-      }
-    }
-    return viewer.tableau.some((id) => {
-      if (viewer.usedActionCardIds.includes(id)) return false;
-      const c = getCardOrThrow(id);
-      return Boolean(
-        c.action || c.bespoke === 'search_for_life' || c.bespoke === 'power_infrastructure',
-      );
-    });
-  })();
+  const handIds = view.viewerPrivate?.hand ?? [];
+  const playedCount =
+    inspectedPlayer.tableau.length + (inspectedPlayer.corporationId ? 1 : 0);
 
   const canEndTurn = Boolean(
     canAct &&
@@ -228,22 +221,76 @@ export function App() {
       (view.options.soloMode || view.actionsTakenThisTurn === 0),
   );
 
-  const drawerTitle =
-    activeDrawer === 'hand'
-      ? `Hand (${view.viewerPrivate?.hand.length ?? 0})`
-      : activeDrawer === 'tableau'
-        ? `${inspectedPlayer.name}'s Played Cards (${inspectedPlayer.tableau.length})`
-        : 'Global Actions & Card Abilities';
+  const handleDockTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    const t = e.touches[0];
+    if (!t) return;
+    dockSwipeRef.current = {
+      startX: t.clientX,
+      startY: t.clientY,
+      lastX: t.clientX,
+      lastY: t.clientY,
+    };
+  };
+
+  const handleDockTouchMove = (e: React.TouchEvent<HTMLElement>) => {
+    const t = e.touches[0];
+    if (!t || !dockSwipeRef.current) return;
+    dockSwipeRef.current.lastX = t.clientX;
+    dockSwipeRef.current.lastY = t.clientY;
+  };
+
+  const handleDockTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
+    const swipe = dockSwipeRef.current;
+    dockSwipeRef.current = null;
+    if (!swipe) return;
+    const t = e.changedTouches[0];
+    const endX = t ? t.clientX : swipe.lastX;
+    const endY = t ? t.clientY : swipe.lastY;
+    const dx = endX - swipe.startX;
+    const dy = endY - swipe.startY;
+    if (Math.abs(dy) < Math.abs(dx)) return;
+    if (activeDrawer === 'none' && dy < -24) {
+      setActiveDrawer('hand');
+    } else if (activeDrawer !== 'none' && dy > 28) {
+      setActiveDrawer('none');
+    }
+  };
 
   return (
     <div className="flex h-dvh-screen w-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100">
       {/* Main Tabletop Canvas: Original Tharsis Board at Top + Original Player Mat Directly Below */}
-      <div className="thin-scroll flex min-h-0 flex-1 flex-col items-center justify-start overflow-y-auto bg-zinc-950">
+      <div
+        ref={mainScrollRef}
+        onTouchStart={(e) => {
+          if (e.touches.length !== 1) {
+            mainSwipeRef.current = null;
+            return;
+          }
+          mainSwipeRef.current = {
+            startX: e.touches[0].clientX,
+            startY: e.touches[0].clientY,
+          };
+        }}
+        onTouchEnd={(e) => {
+          const start = mainSwipeRef.current;
+          mainSwipeRef.current = null;
+          const el = mainScrollRef.current;
+          const t = e.changedTouches[0];
+          if (!start || !el || !t || activeDrawer !== 'none') return;
+          const dx = t.clientX - start.startX;
+          const dy = t.clientY - start.startY;
+          const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 12;
+          if (atBottom && dy < -36 && Math.abs(dy) > Math.abs(dx)) {
+            setActiveDrawer('hand');
+          }
+        }}
+        className="thin-scroll flex min-h-0 flex-1 flex-col items-center justify-start overflow-y-auto bg-zinc-950 pb-32"
+      >
         <div
           className={`flex w-full flex-col ${
             wideMode
               ? 'max-w-5xl'
-              : 'max-w-[min(100vw,calc((100dvh-2.75rem)*0.635))]'
+              : 'max-w-[min(100vw,calc((100dvh-7.5rem)*0.635))]'
           }`}
         >
           <div className="aspect-[1773/1500] w-full shrink-0">
@@ -264,7 +311,7 @@ export function App() {
 
       {/* Floating Error Toast (anchored near bottom, never above the map) */}
       {snapshot?.error && (
-        <div className="fixed bottom-14 left-1/2 z-50 flex w-[92vw] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-lg border border-red-500/60 bg-red-950/95 px-3 py-2 text-xs font-semibold text-red-100 shadow-2xl">
+        <div className="fixed bottom-32 left-1/2 z-50 flex w-[92vw] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-lg border border-red-500/60 bg-red-950/95 px-3 py-2 text-xs font-semibold text-red-100 shadow-2xl">
           <span>{snapshot.error}</span>
           <button
             type="button"
@@ -276,73 +323,18 @@ export function App() {
         </div>
       )}
 
-      {/* Slide-Up Drawer for Hand / Played Cards / Actions */}
+      {/* Dismissible Backdrop when Card Sheet is Expanded */}
       {activeDrawer !== 'none' && (
-        <div className="fixed inset-x-0 bottom-11 z-30 flex h-[56dvh] max-h-[540px] flex-col border-t-2 border-amber-400/70 bg-zinc-950/96 shadow-[0_-12px_36px_rgba(0,0,0,0.85)] backdrop-blur-md">
-          <div className="flex shrink-0 items-center justify-between border-b border-zinc-800 bg-zinc-900/90 px-3 py-1.5">
-            <span className="font-display text-xs font-extrabold uppercase tracking-wider text-amber-300">
-              {drawerTitle}
-            </span>
-            <button
-              type="button"
-              onClick={() => setActiveDrawer('none')}
-              className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-zinc-800 px-2 py-0.5 text-xs font-semibold text-zinc-200 hover:border-amber-400"
-            >
-              <X className="h-3.5 w-3.5" />
-              Close
-            </button>
-          </div>
-
-          {activeDrawer === 'hand' && (
-            <MobileCardPane
-              mode="hand"
-              view={view}
-              inspectedPlayerId={inspectedId}
-              selectedHandCardId={selectedHandCardId}
-              canAct={canAct}
-              onSelectHandCard={setSelectedHandCardId}
-              onInspectCard={setLightboxCard}
-              onCommand={handleCommand}
-            />
-          )}
-
-          {activeDrawer === 'tableau' && (
-            <MobileCardPane
-              mode="tableau"
-              view={view}
-              inspectedPlayerId={inspectedId}
-              selectedHandCardId={selectedHandCardId}
-              canAct={canAct}
-              hidePlayerBoard
-              onSelectHandCard={setSelectedHandCardId}
-              onInspectCard={setLightboxCard}
-              onCommand={handleCommand}
-            />
-          )}
-
-          {activeDrawer === 'actions' && (
-            <div className="thin-scroll flex-1 space-y-2.5 overflow-y-auto p-2.5">
-              <LeftGlobalRail view={view} canAct={canAct} onCommand={handleCommand} />
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/90 p-2.5">
-                <RightContextRail
-                  view={view}
-                  inspectedPlayerId={inspectedId}
-                  selectedHandCardId={null}
-                  canAct={canAct}
-                  mode="actionsOnly"
-                  onClearSelectedCard={() => {}}
-                  onInspectCard={setLightboxCard}
-                  onCommand={handleCommand}
-                />
-              </div>
-            </div>
-          )}
-        </div>
+        <div
+          aria-hidden="true"
+          onClick={() => setActiveDrawer('none')}
+          className="fixed inset-0 z-20 bg-black/45 backdrop-blur-[1px]"
+        />
       )}
 
       {/* Contextual Prompt / Card Payment / Prelude Sheet */}
       {showContextualSheet && (
-        <div className="thin-scroll fixed inset-x-0 bottom-11 z-40 mx-auto max-h-[55dvh] max-w-xl overflow-y-auto rounded-t-xl border-t-2 border-amber-400 bg-zinc-900/98 px-3 py-2.5 shadow-[0_-12px_36px_rgba(0,0,0,0.85)]">
+        <div className="thin-scroll fixed inset-x-0 bottom-2 z-40 mx-auto max-h-[58dvh] max-w-xl overflow-y-auto rounded-t-xl border-t-2 border-amber-400 bg-zinc-900/98 px-3 py-2.5 shadow-[0_-12px_36px_rgba(0,0,0,0.85)] pb-safe">
           <RightContextRail
             view={view}
             inspectedPlayerId={inspectedId}
@@ -356,176 +348,222 @@ export function App() {
         </div>
       )}
 
-      {/* Slim Bottom Edge Bar (never above the map) */}
-      <nav
-        aria-label="Tabletop Controls"
-        className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-zinc-800/90 bg-zinc-950/98 px-2 pb-safe"
+      {/* Bottom Swipe-Up Card Dock & Peeking Hand Below Player Mat */}
+      <section
+        aria-label="Card Dock"
+        data-testid="bottom-card-dock"
+        className={`fixed inset-x-0 bottom-0 z-30 flex flex-col border-t bg-zinc-950/96 shadow-[0_-10px_32px_rgba(0,0,0,0.85)] backdrop-blur-md transition-all duration-200 pb-safe ${
+          activeDrawer !== 'none'
+            ? 'h-[68dvh] max-h-[580px] border-t-2 border-amber-400/75'
+            : 'border-zinc-800/90'
+        }`}
       >
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            data-testid="mobile-tab-board"
-            onClick={() => setActiveDrawer('none')}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold transition ${
-              activeDrawer === 'none'
-                ? 'border-amber-400 bg-amber-500/15 text-amber-200'
-                : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600'
-            }`}
-          >
-            <Globe2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Board</span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="mobile-tab-hand"
-            onClick={() => setActiveDrawer((d) => (d === 'hand' ? 'none' : 'hand'))}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold transition ${
-              activeDrawer === 'hand'
-                ? 'border-amber-400 bg-amber-500/15 text-amber-200'
-                : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600'
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            <span>Hand</span>
-            <span className="rounded bg-zinc-800 px-1 font-mono text-[10px] text-zinc-200">
-              {view.viewerPrivate?.hand.length ?? 0}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="mobile-tab-tableau"
-            onClick={() => setActiveDrawer((d) => (d === 'tableau' ? 'none' : 'tableau'))}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold transition ${
-              activeDrawer === 'tableau'
-                ? 'border-amber-400 bg-amber-500/15 text-amber-200'
-                : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600'
-            }`}
-          >
-            <LayoutGrid className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Cards</span>
-            <span className="rounded bg-zinc-800 px-1 font-mono text-[10px] text-zinc-200">
-              {inspectedPlayer.tableau.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="mobile-tab-actions"
-            onClick={() => setActiveDrawer((d) => (d === 'actions' ? 'none' : 'actions'))}
-            className={`relative inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold transition ${
-              activeDrawer === 'actions'
-                ? 'border-amber-400 bg-amber-500/15 text-amber-200'
-                : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600'
-            }`}
-          >
-            <Zap className="h-3.5 w-3.5 text-amber-300" />
-            <span className="hidden sm:inline">Actions</span>
-            {hasReadyActionsOrConv && (
-              <span className="h-2 w-2 animate-pulse rounded-full bg-amber-400" />
-            )}
-          </button>
-        </div>
-
-        {/* Right: Player Selector, Quick End/Pass, Fit/Wide, Log & Menu */}
-        <div className="thin-scroll flex min-w-0 items-center gap-1 overflow-x-auto">
-          {view.players.map((p, idx) => {
-            const palette = PLAYER_COLOR_HEX[p.color];
-            const isActive = idx === view.activePlayerIndex && view.phase !== 'GAME_OVER';
-            const isInspected = p.id === inspectedId;
-            return (
+        {/* Drag Handle + Slim Tabletop Control Bar */}
+        <div
+          onTouchStart={handleDockTouchStart}
+          onTouchMove={handleDockTouchMove}
+          onTouchEnd={handleDockTouchEnd}
+          className="flex shrink-0 flex-col border-b border-zinc-800/70 bg-zinc-950/95"
+        >
+          <div className="mx-auto mt-1 h-1 w-10 rounded-full bg-zinc-600/80" />
+          <div className="flex items-center justify-between gap-2 px-2 py-1">
+            <div className="flex shrink-0 items-center gap-1">
               <button
-                key={p.id}
                 type="button"
-                onClick={() => setInspectedPlayerId(p.id)}
-                title={`View ${p.name}'s Player Mat (TR ${p.tr})`}
-                className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-bold transition ${
-                  isInspected
-                    ? 'border-amber-400 bg-amber-500/15 text-amber-100'
+                data-testid="mobile-tab-hand"
+                onClick={() => setActiveDrawer((d) => (d === 'hand' ? 'none' : 'hand'))}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold transition ${
+                  activeDrawer === 'hand'
+                    ? 'border-amber-400 bg-amber-500/15 text-amber-200'
+                    : 'border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-600'
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                <span>Hand</span>
+                <span className="rounded bg-zinc-800 px-1 font-mono text-[10px] text-zinc-200">
+                  {handIds.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="mobile-tab-tableau"
+                onClick={() => setActiveDrawer((d) => (d === 'tableau' ? 'none' : 'tableau'))}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold transition ${
+                  activeDrawer === 'tableau'
+                    ? 'border-amber-400 bg-amber-500/15 text-amber-200'
                     : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600'
                 }`}
               >
-                <span
-                  style={{
-                    backgroundColor: palette.glass,
-                    borderColor: palette.edge,
-                  }}
-                  className={`h-2.5 w-2.5 rounded-[2px] border ${
-                    isActive ? 'ring-2 ring-amber-400 animate-pulse' : ''
-                  }`}
-                />
-                <span className="max-w-[56px] truncate">{p.name}</span>
-                {p.passedThisGen && (
-                  <span className="rounded bg-zinc-700 px-1 text-[8.5px] text-zinc-300">P</span>
-                )}
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>Played</span>
+                <span className="rounded bg-zinc-800 px-1 font-mono text-[10px] text-zinc-200">
+                  {playedCount}
+                </span>
               </button>
-            );
-          })}
 
-          {snapshot?.isPassAndPlay && localTransport && (
-            <button
-              type="button"
-              onClick={() => localTransport.setViewerSeat(activePlayer.id)}
-              title="Switch Pass & Play active seat"
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-sky-500/40 bg-sky-950/60 px-1.5 py-1 text-[10px] font-bold text-sky-200 hover:border-sky-400"
-            >
-              <Users className="h-3 w-3" />
-              <span className="hidden md:inline">{viewer?.name}</span>
-            </button>
-          )}
+              {activeDrawer !== 'none' && (
+                <button
+                  type="button"
+                  data-testid="mobile-tab-board"
+                  aria-label="Collapse cards"
+                  onClick={() => setActiveDrawer('none')}
+                  className="inline-flex items-center rounded-md border border-zinc-700 bg-zinc-900 p-1 text-zinc-300 hover:border-amber-400 hover:text-white"
+                >
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
 
-          {canEndTurn && viewer && (
-            <button
-              type="button"
-              onClick={() => handleCommand({ type: 'END_TURN', playerId: viewer.id })}
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-sky-400/70 bg-sky-600 px-2 py-1 text-[10.5px] font-extrabold text-white hover:bg-sky-500"
-            >
-              <SkipForward className="h-3 w-3" />
-              End
-            </button>
-          )}
+            {/* Right: Player Selector, Quick End/Pass, Fit/Wide, Log & Menu */}
+            <div className="thin-scroll flex min-w-0 items-center gap-1 overflow-x-auto">
+              {view.players.map((p, idx) => {
+                const palette = PLAYER_COLOR_HEX[p.color];
+                const isActive = idx === view.activePlayerIndex && view.phase !== 'GAME_OVER';
+                const isInspected = p.id === inspectedId;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setInspectedPlayerId(p.id)}
+                    title={`View ${p.name}'s Player Mat (TR ${p.tr})`}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-bold transition ${
+                      isInspected
+                        ? 'border-amber-400 bg-amber-500/15 text-amber-100'
+                        : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600'
+                    }`}
+                  >
+                    <span
+                      style={{
+                        background: `linear-gradient(135deg, ${palette.light} 0%, ${palette.glass} 48%, ${palette.shadow} 100%)`,
+                        borderColor: palette.edge,
+                      }}
+                      className={`h-2.5 w-2.5 rounded-[3px] border ${
+                        isActive ? 'ring-2 ring-amber-400 animate-pulse' : ''
+                      }`}
+                    />
+                    <span className="max-w-[56px] truncate">{p.name}</span>
+                    {p.passedThisGen && (
+                      <span className="rounded bg-zinc-700 px-1 text-[8.5px] text-zinc-300">P</span>
+                    )}
+                  </button>
+                );
+              })}
 
-          {canPassGen && viewer && (
-            <button
-              type="button"
-              onClick={() => handleCommand({ type: 'PASS_GENERATION', playerId: viewer.id })}
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-amber-500/60 bg-amber-950/90 px-2 py-1 text-[10.5px] font-extrabold text-amber-200 hover:border-amber-400"
-            >
-              <FastForward className="h-3 w-3" />
-              Pass
-            </button>
-          )}
+              {snapshot?.isPassAndPlay && localTransport && (
+                <button
+                  type="button"
+                  onClick={() => localTransport.setViewerSeat(activePlayer.id)}
+                  title="Switch Pass & Play active seat"
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-sky-500/40 bg-sky-950/60 px-1.5 py-1 text-[10px] font-bold text-sky-200 hover:border-sky-400"
+                >
+                  <Users className="h-3 w-3" />
+                  <span className="hidden md:inline">{viewer?.name}</span>
+                </button>
+              )}
 
-          <button
-            type="button"
-            onClick={() => setWideMode((v) => !v)}
-            title={wideMode ? 'Fit Map & Player Mat in one screen' : 'Expand desktop board width'}
-            className="hidden shrink-0 items-center gap-1 rounded border border-zinc-800 bg-zinc-900 px-2 py-1 text-[10.5px] font-semibold text-zinc-300 hover:border-amber-400 lg:inline-flex"
-          >
-            {wideMode ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
-            <span>{wideMode ? 'Fit' : 'Wide'}</span>
-          </button>
+              {canEndTurn && viewer && (
+                <button
+                  type="button"
+                  onClick={() => handleCommand({ type: 'END_TURN', playerId: viewer.id })}
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-sky-400/70 bg-sky-600 px-2 py-1 text-[10.5px] font-extrabold text-white hover:bg-sky-500"
+                >
+                  <SkipForward className="h-3 w-3" />
+                  End
+                </button>
+              )}
 
-          <button
-            type="button"
-            onClick={() => setShowLog((v) => !v)}
-            aria-label="Mission Log"
-            className="inline-flex shrink-0 items-center rounded border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-300 hover:border-amber-400"
-          >
-            <ScrollText className="h-3.5 w-3.5" />
-          </button>
+              {canPassGen && viewer && (
+                <button
+                  type="button"
+                  onClick={() => handleCommand({ type: 'PASS_GENERATION', playerId: viewer.id })}
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-amber-500/60 bg-amber-950/90 px-2 py-1 text-[10.5px] font-extrabold text-amber-200 hover:border-amber-400"
+                >
+                  <FastForward className="h-3 w-3" />
+                  Pass
+                </button>
+              )}
 
-          <button
-            type="button"
-            onClick={handleLeaveToMenu}
-            aria-label="Leave to menu"
-            className="inline-flex shrink-0 items-center rounded border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-300 hover:border-red-400"
-          >
-            <Home className="h-3.5 w-3.5" />
-          </button>
+              <button
+                type="button"
+                onClick={() => setWideMode((v) => !v)}
+                title={wideMode ? 'Fit Map & Player Mat in one screen' : 'Expand desktop board width'}
+                className="hidden shrink-0 items-center gap-1 rounded border border-zinc-800 bg-zinc-900 px-2 py-1 text-[10.5px] font-semibold text-zinc-300 hover:border-amber-400 lg:inline-flex"
+              >
+                {wideMode ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
+                <span>{wideMode ? 'Fit' : 'Wide'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowLog((v) => !v)}
+                aria-label="Mission Log"
+                className="inline-flex shrink-0 items-center rounded border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-300 hover:border-amber-400"
+              >
+                <ScrollText className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLeaveToMenu}
+                aria-label="Leave to menu"
+                className="inline-flex shrink-0 items-center rounded border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-300 hover:border-red-400"
+              >
+                <Home className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
         </div>
-      </nav>
+
+        {/* Collapsed: Hand Cards Peeking Below Player Mat | Expanded: Full Swipe-Up Hand / Played Sheet */}
+        {activeDrawer === 'none' ? (
+          <div
+            data-testid="peeking-hand-strip"
+            onTouchStart={handleDockTouchStart}
+            onTouchMove={handleDockTouchMove}
+            onTouchEnd={handleDockTouchEnd}
+            className="thin-scroll flex h-[78px] items-start gap-2 overflow-x-auto overflow-y-hidden px-2.5 pb-1 pt-0.5 sm:h-[88px]"
+          >
+            {handIds.length === 0 ? (
+              <div className="flex h-full w-full items-center justify-center text-[11px] text-zinc-500">
+                Swipe up to open Hand · No cards in hand
+              </div>
+            ) : (
+              handIds.map((cid) => {
+                const card = getCardOrThrow(cid);
+                const check = viewer ? canPlayProjectCard(queryState, viewer.id, card) : null;
+                return (
+                  <div key={cid} className="shrink-0">
+                    <CardView
+                      card={card}
+                      size="sm"
+                      effectiveCost={check?.effectiveCost}
+                      playerColor={viewer?.color}
+                      selected={selectedHandCardId === card.id}
+                      lockedReason={check && !check.ok ? check.reason : undefined}
+                      onClick={() =>
+                        setSelectedHandCardId(selectedHandCardId === card.id ? null : card.id)
+                      }
+                    />
+                  </div>
+                );
+              })
+            )}
+          </div>
+        ) : (
+          <MobileCardPane
+            mode={activeDrawer}
+            view={view}
+            inspectedPlayerId={inspectedId}
+            selectedHandCardId={selectedHandCardId}
+            canAct={canAct}
+            hidePlayerBoard
+            onSelectHandCard={setSelectedHandCardId}
+            onInspectCard={setLightboxCard}
+            onCommand={handleCommand}
+          />
+        )}
+      </section>
 
       {/* Phase Modals */}
       {view.phase === 'SETUP_CHOICE' && (
@@ -572,6 +610,14 @@ export function App() {
       <CardLightbox
         card={lightboxCard}
         resourceCount={lightboxCard ? viewer?.cardResources[lightboxCard.id] ?? 0 : 0}
+        canUseAction={Boolean(
+          lightboxCard && viewer && canActivateCardAction(view, lightboxCard, canAct),
+        )}
+        onUseAction={() => {
+          if (!lightboxCard) return;
+          const cmd = buildCardActionCommand(view, lightboxCard);
+          if (cmd) handleCommand(cmd);
+        }}
         onClose={() => setLightboxCard(null)}
       />
     </div>

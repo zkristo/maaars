@@ -11,12 +11,14 @@ export interface CardViewProps {
   effectiveCost?: number;
   resourceCount?: number;
   actionUsed?: boolean;
+  canUseAction?: boolean;
   playerColor?: PlayerColor;
   selected?: boolean;
   lockedReason?: string;
   preferSchematic?: boolean;
   onClick?: () => void;
   onInspect?: (card: CardDef) => void;
+  onUseAction?: () => void;
 }
 
 const SIZE_CLASSES: Record<'xs' | 'sm' | 'md' | 'lg', { portrait: string; landscape: string }> = {
@@ -203,12 +205,14 @@ export const CardView: React.FC<CardViewProps> = ({
   effectiveCost,
   resourceCount = 0,
   actionUsed = false,
+  canUseAction = false,
   playerColor = 'yellow',
   selected = false,
   lockedReason,
   preferSchematic = false,
   onClick,
   onInspect,
+  onUseAction,
 }) => {
   const [imgStage, setImgStage] = useState<'wsrv' | 'direct' | 'schematic'>('wsrv');
 
@@ -282,6 +286,22 @@ export const CardView: React.FC<CardViewProps> = ({
         </div>
       )}
 
+      {/* Ready 1/Gen Action Button on Played Card */}
+      {canUseAction && onUseAction && !actionUsed && (
+        <button
+          type="button"
+          data-testid={`use-card-action-${card.id}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onUseAction();
+          }}
+          className="absolute right-1.5 top-1.5 z-20 rounded border border-sky-200 bg-sky-500 px-1.5 py-0.5 text-[9.5px] font-black uppercase text-zinc-950 shadow-lg hover:bg-sky-400"
+          title={`Use 1/Generation action on ${card.name}`}
+        >
+          Tap ⚡
+        </button>
+      )}
+
       {/* Player Ownership Cube on Tapped 1/Gen Action Card */}
       {actionUsed && (
         <div
@@ -289,10 +309,10 @@ export const CardView: React.FC<CardViewProps> = ({
           title="Action used this generation"
         >
           <span
-            className="inline-block h-2.5 w-2.5 rounded-[2px] border"
+            className="inline-block h-2.5 w-2.5 rounded-[3px] border"
             style={{
-              backgroundColor: PLAYER_COLOR_HEX[playerColor].glass,
-              borderColor: PLAYER_COLOR_HEX[playerColor].ring,
+              background: `linear-gradient(135deg, ${PLAYER_COLOR_HEX[playerColor].light} 0%, ${PLAYER_COLOR_HEX[playerColor].glass} 48%, ${PLAYER_COLOR_HEX[playerColor].shadow} 100%)`,
+              borderColor: PLAYER_COLOR_HEX[playerColor].edge,
             }}
           />
           <span className="text-[8.5px] font-bold uppercase text-zinc-200">Used</span>

@@ -68,7 +68,6 @@ export const LauncherScreen: React.FC<{
   const [query, setQuery] = useState('');
   const [setFilter, setSetFilter] = useState<'all' | CardSet>('all');
   const [bucketFilter, setBucketFilter] = useState<number | 'all'>('all');
-  const [preferSchematic, setPreferSchematic] = useState(false);
 
   const filteredCards = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -512,13 +511,6 @@ export const LauncherScreen: React.FC<{
                     {s}
                   </button>
                 ))}
-                <button
-                  type="button"
-                  onClick={() => setPreferSchematic((v) => !v)}
-                  className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 font-semibold text-zinc-200"
-                >
-                  {preferSchematic ? 'Schematic' : 'Scans'}
-                </button>
               </div>
             </div>
 
@@ -549,7 +541,6 @@ export const LauncherScreen: React.FC<{
                   key={card.id}
                   card={card}
                   size="sm"
-                  preferSchematic={preferSchematic}
                   onClick={() => onInspectCard(card)}
                 />
               ))}

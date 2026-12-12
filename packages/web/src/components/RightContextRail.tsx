@@ -9,7 +9,12 @@ import {
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
-import { viewToQueryState } from '../utils/viewHelpers';
+import {
+  buildCardActionCommand,
+  canActivateCardAction,
+  cardHasRepeatableAction,
+  viewToQueryState,
+} from '../utils/viewHelpers';
 import { ResourceBadge } from './ResourceIcons';
 
 export const RightContextRail: React.FC<{
@@ -94,21 +99,13 @@ export const RightContextRail: React.FC<{
   const actionCards: CardDef[] = [];
   if (inspected.corporationId) {
     const corp = getCardOrThrow(inspected.corporationId);
-    if (
-      corp.bespoke === 'robinson_industries' ||
-      corp.bespoke === 'unmi' ||
-      corp.action
-    ) {
+    if (cardHasRepeatableAction(corp)) {
       actionCards.push(corp);
     }
   }
   for (const id of inspected.tableau) {
     const c = getCardOrThrow(id);
-    if (
-      c.action ||
-      c.bespoke === 'search_for_life' ||
-      c.bespoke === 'power_infrastructure'
-    ) {
+    if (cardHasRepeatableAction(c)) {
       actionCards.push(c);
     }
   }
@@ -543,48 +540,7 @@ export const RightContextRail: React.FC<{
             {actionCards.map((card) => {
               const used = inspected.usedActionCardIds.includes(card.id);
               const isViewer = viewer?.id === inspected.id;
-              let canUse =
-                isViewer && canAct && !prompt && view.phase === 'ACTION_PHASE' && !used;
-
-              if (canUse && viewer) {
-                if (card.bespoke === 'unmi') {
-                  canUse = viewer.trRaisedThisGeneration && viewer.stock.megacredits >= 3;
-                } else if (card.bespoke === 'robinson_industries') {
-                  canUse = viewer.stock.megacredits >= 4;
-                } else if (card.bespoke === 'power_infrastructure') {
-                  canUse = viewer.stock.energy >= 1;
-                } else if (card.bespoke === 'search_for_life') {
-                  canUse =
-                    checkRequirementSpec(queryState, viewer.id, card.requirements, card.id).ok &&
-                    viewer.stock.megacredits >= 1;
-                } else if (card.action) {
-                  const reqOk = checkRequirementSpec(
-                    queryState,
-                    viewer.id,
-                    card.action.requires,
-                    card.id,
-                  ).ok;
-                  const selfResOk =
-                    !card.action.cost?.removeResourceOnSelf ||
-                    (viewer.cardResources[card.id] ?? 0) >= card.action.cost.removeResourceOnSelf;
-                  const stockCost = card.action.cost?.stock ?? {};
-                  const mcNeed = stockCost.megacredits ?? 0;
-                  const otherResOk = Object.entries(stockCost).every(
-                    ([k, v]) =>
-                      k === 'megacredits' ||
-                      v === undefined ||
-                      viewer.stock[k as keyof typeof viewer.stock] >= v,
-                  );
-                  const mcOk =
-                    mcNeed === 0 ||
-                    getPaymentCapabilities(queryState, viewer.id, {
-                      cost: mcNeed,
-                      allowSteel: card.action.cost?.canUseSteel,
-                      allowTitanium: card.action.cost?.canUseTitanium,
-                    }).maxSpendable >= mcNeed;
-                  canUse = reqOk && selfResOk && otherResOk && mcOk;
-                }
-              }
+              const canUse = isViewer && canActivateCardAction(view, card, canAct);
 
               return (
                 <div
@@ -609,21 +565,8 @@ export const RightContextRail: React.FC<{
                       type="button"
                       disabled={!canUse}
                       onClick={() => {
-                        if (!viewer) return;
-                        const mcNeed = card.action?.cost?.stock?.megacredits ?? 0;
-                        onCommand({
-                          type: 'USE_CARD_ACTION',
-                          playerId: viewer.id,
-                          cardId: card.id,
-                          payment:
-                            mcNeed > 0
-                              ? buildDefaultPayment(queryState, viewer.id, {
-                                  cost: mcNeed,
-                                  allowSteel: card.action?.cost?.canUseSteel,
-                                  allowTitanium: card.action?.cost?.canUseTitanium,
-                                })
-                              : undefined,
-                        });
+                        const cmd = buildCardActionCommand(view, card);
+                        if (cmd) onCommand(cmd);
                       }}
                       className={`shrink-0 rounded px-3 py-1.5 text-[11px] font-extrabold transition ${
                         used

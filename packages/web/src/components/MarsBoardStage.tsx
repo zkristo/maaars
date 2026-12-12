@@ -1,11 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { STANDARD_PROJECTS_BY_ID, THARSIS_BOARD } from '@maaars/cards';
 import {
   buildDefaultPayment,
   evaluateAwardValue,
   evaluateMilestoneValue,
   getEffectiveStandardProjectCost,
-  getGreeneryPlantCost,
   getNeighbors,
   getNextAwardCost,
   getPaymentCapabilities,
@@ -15,7 +14,6 @@ import {
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
-import { Maximize2, Minimize2, ZoomIn, ZoomOut } from 'lucide-react';
 import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
 import { viewToQueryState } from '../utils/viewHelpers';
 import { PLAYER_COLOR_HEX } from './ResourceIcons';
@@ -24,12 +22,59 @@ const BOARD_W = 1773;
 const BOARD_H = 1500;
 const ROW_COUNTS = [5, 6, 7, 8, 9, 8, 7, 6, 5];
 
-// Exact Mars hex geometry calibrated to the 1773x1500 original Tharsis board
-const HEX_R = 68.6;
-const HEX_DX = Math.sqrt(3) * HEX_R;
-const HEX_DY = 1.5 * HEX_R;
-const MARS_CX = 885.5;
-const MARS_CY = 748.5;
+// Calibrated sub-pixel Mars hex geometry for the 1773x1500 original Tharsis board
+const HEX_DX = 117.83;
+const HEX_DY = 102.16;
+const HEX_RX = HEX_DX / Math.sqrt(3);
+const HEX_RY = HEX_DY / 1.5;
+const MARS_CX = 886.4;
+const MARS_CY = 746.34;
+
+const TILE_INTRINSICS: Record<
+  'ocean' | 'greenery' | 'city' | 'special',
+  { url: string; fetchW: number; w: number; h: number; cx: number; cy: number; iw: number; ih: number }
+> = {
+  ocean: {
+    url: TABLETOP_ASSET_URLS.oceanTile,
+    fetchW: 260,
+    w: 1073,
+    h: 1156,
+    cx: 528.5,
+    cy: 582.0,
+    iw: 798,
+    ih: 921,
+  },
+  greenery: {
+    url: TABLETOP_ASSET_URLS.greeneryTile,
+    fetchW: 200,
+    w: 97,
+    h: 111,
+    cx: 48.5,
+    cy: 55.5,
+    iw: 95,
+    ih: 111,
+  },
+  city: {
+    url: TABLETOP_ASSET_URLS.cityTile,
+    fetchW: 220,
+    w: 196,
+    h: 219,
+    cx: 98.0,
+    cy: 109.0,
+    iw: 180,
+    ih: 206,
+  },
+  special: {
+    url: TABLETOP_ASSET_URLS.specialTile,
+    fetchW: 240,
+    w: 407,
+    h: 446,
+    cx: 199.0,
+    cy: 224.5,
+    iw: 375,
+    ih: 428,
+  },
+};
 
 const STANDARD_PROJECT_SLOTS: Array<{ id: string; y: number }> = [
   { id: 'sell_patents', y: 855 },
@@ -66,22 +111,22 @@ interface CameraBox {
 }
 
 const FULL_CAMERA: CameraBox = { x: 0, y: 0, w: BOARD_W, h: BOARD_H };
-const MARS_ZOOM_CAMERA: CameraBox = { x: 205, y: 120, w: 1370, h: 1120 };
 
 function clampCamera(cam: CameraBox): CameraBox {
-  const w = Math.min(BOARD_W, Math.max(700, cam.w));
-  const h = Math.min(BOARD_H, Math.max(592, cam.h));
+  const w = Math.min(BOARD_W, Math.max(480, cam.w));
+  if (w >= BOARD_W - 6) return FULL_CAMERA;
+  const h = w * (BOARD_H / BOARD_W);
   const x = Math.max(0, Math.min(BOARD_W - w, cam.x));
   const y = Math.max(0, Math.min(BOARD_H - h, cam.y));
   return { x, y, w, h };
 }
 
-function hexPolygonPoints(cx: number, cy: number, radius: number): string {
+function hexPolygonPoints(cx: number, cy: number, rx: number, ry = rx): string {
   const pts: string[] = [];
   for (let i = 0; i < 6; i++) {
     const angle = (Math.PI / 180) * (60 * i - 30);
     pts.push(
-      `${(cx + radius * Math.cos(angle)).toFixed(1)},${(cy + radius * Math.sin(angle)).toFixed(1)}`,
+      `${(cx + rx * Math.cos(angle)).toFixed(1)},${(cy + ry * Math.sin(angle)).toFixed(1)}`,
     );
   }
   return pts.join(' ');
@@ -89,16 +134,20 @@ function hexPolygonPoints(cx: number, cy: number, radius: number): string {
 
 function getTrTrackPos(n: number): { x: number; y: number } {
   const slot = (((n - 1) % 100) + 100) % 100 + 1;
-  if (slot <= 25) {
-    return { x: 34, y: 1466 - slot * 57.28 };
+  if (slot === 100) return { x: 40, y: 1466 };
+  if (slot === 25) return { x: 40, y: 35 };
+  if (slot === 50) return { x: 1732, y: 35 };
+  if (slot === 75) return { x: 1732, y: 1466 };
+  if (slot <= 24) {
+    return { x: 40, y: 1409 - (slot - 1) * (1317 / 23) };
   }
-  if (slot <= 50) {
-    return { x: 34 + (slot - 25) * 68.2, y: 34 };
+  if (slot <= 49) {
+    return { x: 108 + (slot - 26) * (1556 / 23), y: 35 };
   }
-  if (slot <= 75) {
-    return { x: 1739, y: 34 + (slot - 50) * 57.28 };
+  if (slot <= 74) {
+    return { x: 1732, y: 92 + (slot - 51) * (1317.5 / 23) };
   }
-  return { x: 1739 - (slot - 75) * 68.2, y: 1466 };
+  return { x: 1664 - (slot - 76) * (1556 / 23), y: 1466 };
 }
 
 function renderPlayerCubeSvg(
@@ -112,18 +161,18 @@ function renderPlayerCubeSvg(
   const half = size / 2;
   const x = cx - half;
   const y = cy - half;
-  const rx = Math.max(2, size * 0.16);
+  const rx = 3;
   const palette = PLAYER_COLOR_HEX[color];
   return (
     <g key={key} style={{ pointerEvents: 'none' }}>
       {title && <title>{title}</title>}
       <rect
-        x={x + 2}
-        y={y + 3}
+        x={x + 1.5}
+        y={y + 2.5}
         width={size}
         height={size}
         rx={rx}
-        fill="rgba(0,0,0,0.55)"
+        fill="rgba(0,0,0,0.72)"
       />
       <rect
         x={x}
@@ -131,19 +180,21 @@ function renderPlayerCubeSvg(
         width={size}
         height={size}
         rx={rx}
-        fill={palette.glass}
+        fill={`url(#player-cube-grad-${color})`}
         stroke={palette.edge}
-        strokeWidth={2.2}
+        strokeWidth={1.1}
       />
       <path
-        d={`M ${x + size - 2} ${y + 3} L ${x + size - 2} ${y + size - 2} L ${x + 3} ${y + size - 2}`}
+        d={`M ${x + 1.5} ${y + size * 0.55} L ${x + 1.5} ${y + 1.5} L ${x + size * 0.65} ${y + 1.5}`}
+        fill="none"
+        stroke="rgba(255,255,255,0.75)"
+        strokeWidth={0.9}
+      />
+      <path
+        d={`M ${x + size - 1.5} ${y + 3} L ${x + size - 1.5} ${y + size - 1.5} L ${x + 3} ${y + size - 1.5}`}
         fill="none"
         stroke={palette.shadow}
-        strokeWidth={2.5}
-      />
-      <polygon
-        points={`${x + 2},${y + 2} ${x + size - 3},${y + 2} ${x + 2},${y + size * 0.62}`}
-        fill="rgba(255,255,255,0.38)"
+        strokeWidth={1.2}
       />
     </g>
   );
@@ -155,50 +206,49 @@ function renderWhiteGlobalCubeSvg(
   size: number,
   testId: string,
   title: string,
+  rotationDeg?: number,
 ) {
   const half = size / 2;
   const x = cx - half;
   const y = cy - half;
   return (
-    <g style={{ pointerEvents: 'none' }} data-testid={testId}>
+    <g
+      style={{ pointerEvents: 'none' }}
+      data-testid={testId}
+      transform={
+        rotationDeg !== undefined
+          ? `rotate(${rotationDeg.toFixed(2)} ${cx.toFixed(1)} ${cy.toFixed(1)})`
+          : undefined
+      }
+    >
       <title>{title}</title>
       <rect
-        x={x + 2.5}
-        y={y + 3.5}
+        x={x + 2}
+        y={y + 3}
         width={size}
         height={size}
-        rx={7}
-        fill="rgba(0,0,0,0.62)"
-      />
-      <rect
-        x={x - 1}
-        y={y - 1}
-        width={size + 2}
-        height={size + 2}
-        rx={7.5}
-        fill="none"
-        stroke="rgba(15,23,42,0.72)"
-        strokeWidth={2}
+        rx={5}
+        fill="rgba(0,0,0,0.68)"
       />
       <rect
         x={x}
         y={y}
         width={size}
         height={size}
-        rx={7}
-        fill="rgba(255, 255, 255, 0.48)"
+        rx={5}
+        fill="rgba(255, 255, 255, 0.72)"
         stroke="#ffffff"
-        strokeWidth={2.8}
+        strokeWidth={1.4}
       />
       <path
-        d={`M ${x + size - 3} ${y + 4} L ${x + size - 3} ${y + size - 3} L ${x + 4} ${y + size - 3}`}
+        d={`M ${x + size - 2.5} ${y + 3.5} L ${x + size - 2.5} ${y + size - 2.5} L ${x + 3.5} ${y + size - 2.5}`}
         fill="none"
-        stroke="rgba(203, 213, 225, 0.75)"
-        strokeWidth={2.4}
+        stroke="rgba(148, 163, 184, 0.75)"
+        strokeWidth={1.6}
       />
       <polygon
-        points={`${x + 3},${y + 3} ${x + size - 4},${y + 3} ${x + 3},${y + size * 0.62}`}
-        fill="rgba(255, 255, 255, 0.52)"
+        points={`${x + 2.5},${y + 2.5} ${x + size - 3.5},${y + 2.5} ${x + 2.5},${y + size * 0.58}`}
+        fill="rgba(255, 255, 255, 0.65)"
       />
     </g>
   );
@@ -213,6 +263,14 @@ export const MarsBoardStage: React.FC<{
   const [bgStage, setBgStage] = useState<'wsrv' | 'direct' | 'vector'>('wsrv');
   const [camera, setCamera] = useState<CameraBox>(FULL_CAMERA);
 
+  const cameraRef = useRef<CameraBox>(FULL_CAMERA);
+  cameraRef.current = camera;
+
+  const updateCamera = (next: CameraBox) => {
+    cameraRef.current = next;
+    setCamera(next);
+  };
+
   const dragRef = useRef<{
     active: boolean;
     moved: boolean;
@@ -220,12 +278,16 @@ export const MarsBoardStage: React.FC<{
     startY: number;
     origCam: CameraBox;
   } | null>(null);
+  const touchGestureRef = useRef<
+    | { kind: 'none' }
+    | { kind: 'pan'; moved: boolean; startX: number; startY: number; origCam: CameraBox }
+    | { kind: 'pinch'; startDist: number; origCam: CameraBox; focalBoardX: number; focalBoardY: number }
+  >({ kind: 'none' });
   const ignoreNextClickRef = useRef(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   const queryState = viewToQueryState(view);
   const viewer = view.players.find((p) => p.id === view.viewerId);
-  const plantCost = viewer ? getGreeneryPlantCost(queryState, viewer.id) : 8;
 
   const selectSpacePrompt =
     view.pendingPrompt?.kind === 'selectSpace' &&
@@ -251,64 +313,199 @@ export const MarsBoardStage: React.FC<{
   const tileHref = (url: string, width: number) =>
     bgStage === 'wsrv' ? buildWsrvAssetUrl(url, width, 88) : url;
 
-  // Oxygen 0..14 marker coordinate
-  const o2Angle = ((-133.4 + view.globals.oxygen * (86.8 / 14)) * Math.PI) / 180;
-  const o2X = MARS_CX + 569 * Math.cos(o2Angle);
-  const o2Y = MARS_CY + 569 * Math.sin(o2Angle);
+  // Oxygen 0..14 marker coordinate & curve angle
+  const o2AngleDeg = -132.8 + view.globals.oxygen * (85.2 / 14);
+  const o2Angle = (o2AngleDeg * Math.PI) / 180;
+  const o2X = 886.4 + 597 * Math.cos(o2Angle);
+  const o2Y = 771.6 + 597 * Math.sin(o2Angle);
 
   // Thermometer -30..+8 coordinate
   const tempY =
     view.globals.temperature <= -30
-      ? 1126
-      : 1063 - ((view.globals.temperature + 28) / 2) * ((1063 - 260) / 18);
+      ? 1130.5
+      : 1063.0 - ((view.globals.temperature + 28) / 2) * 44.18;
 
   const oceansRemaining = Math.max(0, 9 - view.globals.oceansPlaced);
   const milestonesClaimed = view.milestones.filter((m) => m.claimedBy !== null).length;
   const awardCost = getNextAwardCost(queryState);
 
-  const canConvertPlants = Boolean(
-    canAct &&
-      !view.pendingPrompt &&
-      view.phase === 'ACTION_PHASE' &&
-      viewer &&
-      viewer.stock.plants >= plantCost,
-  );
-  const canConvertHeat = Boolean(
-    canAct &&
-      !view.pendingPrompt &&
-      view.phase === 'ACTION_PHASE' &&
-      viewer &&
-      viewer.stock.heat >= 8 &&
-      view.globals.temperature < 8,
-  );
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
 
-  const zoomByFactor = (factor: number) => {
-    setCamera((prev) => {
-      const nextW = prev.w * factor;
-      const nextH = prev.h * factor;
-      const cx = prev.x + prev.w / 2;
-      const cy = prev.y + prev.h / 2;
-      return clampCamera({
-        x: cx - nextW / 2,
-        y: cy - nextH / 2,
-        w: nextW,
-        h: nextH,
-      });
-    });
-  };
+    const getSvgMetrics = () => {
+      const rect = svg.getBoundingClientRect();
+      return {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width > 0 ? rect.width : BOARD_W,
+        height: rect.height > 0 ? rect.height : BOARD_H,
+      };
+    };
+
+    const seedPinch = (touches: TouchList) => {
+      const t0 = touches[0];
+      const t1 = touches[1];
+      const dist = Math.max(12, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+      const mx = (t0.clientX + t1.clientX) / 2;
+      const my = (t0.clientY + t1.clientY) / 2;
+      const { left, top, width, height } = getSvgMetrics();
+      const cam = cameraRef.current;
+      touchGestureRef.current = {
+        kind: 'pinch',
+        startDist: dist,
+        origCam: cam,
+        focalBoardX: cam.x + ((mx - left) / width) * cam.w,
+        focalBoardY: cam.y + ((my - top) / height) * cam.h,
+      };
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+        seedPinch(e.touches);
+        ignoreNextClickRef.current = true;
+      } else if (e.touches.length === 1) {
+        const cam = cameraRef.current;
+        if (cam.w < BOARD_W - 2) {
+          touchGestureRef.current = {
+            kind: 'pan',
+            moved: false,
+            startX: e.touches[0].clientX,
+            startY: e.touches[0].clientY,
+            origCam: cam,
+          };
+        } else {
+          touchGestureRef.current = { kind: 'none' };
+        }
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+        if (touchGestureRef.current.kind !== 'pinch') {
+          seedPinch(e.touches);
+          return;
+        }
+        const g = touchGestureRef.current;
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const distNow = Math.max(12, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+        const mx = (t0.clientX + t1.clientX) / 2;
+        const my = (t0.clientY + t1.clientY) / 2;
+        const { left, top, width, height } = getSvgMetrics();
+        const nextW = Math.min(BOARD_W, Math.max(480, g.origCam.w * (g.startDist / distNow)));
+        const nextH = nextW * (BOARD_H / BOARD_W);
+        const clamped = clampCamera({
+          x: g.focalBoardX - ((mx - left) / width) * nextW,
+          y: g.focalBoardY - ((my - top) / height) * nextH,
+          w: nextW,
+          h: nextH,
+        });
+        updateCamera(clamped);
+        ignoreNextClickRef.current = true;
+        return;
+      }
+
+      if (e.touches.length === 1 && touchGestureRef.current.kind === 'pan') {
+        const g = touchGestureRef.current;
+        const t = e.touches[0];
+        const dx = t.clientX - g.startX;
+        const dy = t.clientY - g.startY;
+        if (!g.moved && Math.hypot(dx, dy) < 8) return;
+        e.preventDefault();
+        g.moved = true;
+        ignoreNextClickRef.current = true;
+        const { width, height } = getSvgMetrics();
+        updateCamera(
+          clampCamera({
+            ...g.origCam,
+            x: g.origCam.x - dx * (g.origCam.w / width),
+            y: g.origCam.y - dy * (g.origCam.h / height),
+          }),
+        );
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length === 1 && touchGestureRef.current.kind === 'pinch') {
+        const cam = cameraRef.current;
+        if (cam.w < BOARD_W - 2) {
+          touchGestureRef.current = {
+            kind: 'pan',
+            moved: true,
+            startX: e.touches[0].clientX,
+            startY: e.touches[0].clientY,
+            origCam: cam,
+          };
+        } else {
+          touchGestureRef.current = { kind: 'none' };
+        }
+        return;
+      }
+      if (e.touches.length === 0) {
+        const hadGesture =
+          touchGestureRef.current.kind === 'pinch' ||
+          (touchGestureRef.current.kind === 'pan' && touchGestureRef.current.moved);
+        touchGestureRef.current = { kind: 'none' };
+        if (hadGesture) {
+          ignoreNextClickRef.current = true;
+          window.setTimeout(() => {
+            ignoreNextClickRef.current = false;
+          }, 80);
+        }
+      }
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const { left, top, width, height } = getSvgMetrics();
+      const cam = cameraRef.current;
+      const fx = (e.clientX - left) / width;
+      const fy = (e.clientY - top) / height;
+      const focalX = cam.x + fx * cam.w;
+      const focalY = cam.y + fy * cam.h;
+      const nextW = Math.min(BOARD_W, Math.max(480, cam.w * Math.exp(e.deltaY * 0.008)));
+      const nextH = nextW * (BOARD_H / BOARD_W);
+      updateCamera(
+        clampCamera({
+          x: focalX - fx * nextW,
+          y: focalY - fy * nextH,
+          w: nextW,
+          h: nextH,
+        }),
+      );
+    };
+
+    svg.addEventListener('touchstart', onTouchStart, { passive: false });
+    svg.addEventListener('touchmove', onTouchMove, { passive: false });
+    svg.addEventListener('touchend', onTouchEnd, { passive: false });
+    svg.addEventListener('touchcancel', onTouchEnd, { passive: false });
+    svg.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      svg.removeEventListener('touchstart', onTouchStart);
+      svg.removeEventListener('touchmove', onTouchMove);
+      svg.removeEventListener('touchend', onTouchEnd);
+      svg.removeEventListener('touchcancel', onTouchEnd);
+      svg.removeEventListener('wheel', onWheel);
+    };
+  }, []);
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (camera.w >= BOARD_W - 2) return;
+    if (e.pointerType !== 'mouse' || cameraRef.current.w >= BOARD_W - 2) return;
     dragRef.current = {
       active: true,
       moved: false,
       startX: e.clientX,
       startY: e.clientY,
-      origCam: camera,
+      origCam: cameraRef.current,
     };
   };
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== 'mouse') return;
     const drag = dragRef.current;
     if (!drag || !drag.active || !svgRef.current) return;
     const dxScreen = e.clientX - drag.startX;
@@ -319,7 +516,7 @@ export const MarsBoardStage: React.FC<{
     if (rect.width <= 0 || rect.height <= 0) return;
     const scaleX = drag.origCam.w / rect.width;
     const scaleY = drag.origCam.h / rect.height;
-    setCamera(
+    updateCamera(
       clampCamera({
         ...drag.origCam,
         x: drag.origCam.x - dxScreen * scaleX,
@@ -328,7 +525,8 @@ export const MarsBoardStage: React.FC<{
     );
   };
 
-  const handlePointerEnd = () => {
+  const handlePointerEnd = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== 'mouse') return;
     if (dragRef.current?.moved) {
       ignoreNextClickRef.current = true;
     }
@@ -353,52 +551,56 @@ export const MarsBoardStage: React.FC<{
     }
   };
 
-  const renderTileOverlay = (hex: HexState, cx: number, cy: number, radius: number) => {
+  const renderTileImage = (
+    kind: 'ocean' | 'greenery' | 'city' | 'special',
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+  ) => {
+    const spec = TILE_INTRINSICS[kind];
+    const targetW = Math.sqrt(3) * rx;
+    const targetH = 2 * ry;
+    const imgW = targetW * (spec.w / spec.iw);
+    const imgH = targetH * (spec.h / spec.ih);
+    const imgX = cx - (spec.cx / spec.w) * imgW;
+    const imgY = cy - (spec.cy / spec.h) * imgH;
+    return (
+      <image
+        href={tileHref(spec.url, spec.fetchW)}
+        x={imgX}
+        y={imgY}
+        width={imgW}
+        height={imgH}
+        preserveAspectRatio="none"
+      />
+    );
+  };
+
+  const renderTileOverlay = (hex: HexState, cx: number, cy: number, rx: number, ry = rx) => {
     const clipId = `hex-clip-${hex.id}`;
-    const boxW = Math.sqrt(3) * radius + 12;
-    const boxH = radius * 2 + 12;
-    const x = cx - boxW / 2;
-    const y = cy - boxH / 2;
     const color = hex.tile ? getPlayerColor(hex.tile.ownerId) : 'neutral';
 
     return (
       <>
         <defs>
           <clipPath id={clipId}>
-            <polygon points={hexPolygonPoints(cx, cy, radius - 1.5)} />
+            <polygon points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)} />
           </clipPath>
         </defs>
 
         {hex.tile?.kind === 'ocean' && (
           <g clipPath={`url(#${clipId})`} style={{ pointerEvents: 'none' }}>
-            <polygon points={hexPolygonPoints(cx, cy, radius - 1.5)} fill="#0369a1" />
-            {bgStage !== 'vector' && (
-              <image
-                href={tileHref(TABLETOP_ASSET_URLS.oceanTile, 240)}
-                x={x}
-                y={y}
-                width={boxW}
-                height={boxH}
-                preserveAspectRatio="xMidYMid slice"
-              />
-            )}
+            <polygon points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)} fill="#0369a1" />
+            {bgStage !== 'vector' && renderTileImage('ocean', cx, cy, rx, ry)}
           </g>
         )}
 
         {hex.tile?.kind === 'greenery' && (
           <g style={{ pointerEvents: 'none' }}>
             <g clipPath={`url(#${clipId})`}>
-              <polygon points={hexPolygonPoints(cx, cy, radius - 1.5)} fill="#15803d" />
-              {bgStage !== 'vector' && (
-                <image
-                  href={tileHref(TABLETOP_ASSET_URLS.greeneryTile, 200)}
-                  x={x}
-                  y={y}
-                  width={boxW}
-                  height={boxH}
-                  preserveAspectRatio="xMidYMid slice"
-                />
-              )}
+              <polygon points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)} fill="#15803d" />
+              {bgStage !== 'vector' && renderTileImage('greenery', cx, cy, rx, ry)}
             </g>
             {renderPlayerCubeSvg(cx, cy, 28, color, `own-${hex.id}`)}
           </g>
@@ -408,23 +610,14 @@ export const MarsBoardStage: React.FC<{
           <g style={{ pointerEvents: 'none' }}>
             <g clipPath={`url(#${clipId})`}>
               <polygon
-                points={hexPolygonPoints(cx, cy, radius - 1.5)}
+                points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)}
                 fill={hex.tile.kind === 'capital' ? '#ca8a04' : '#475569'}
               />
-              {bgStage !== 'vector' && (
-                <image
-                  href={tileHref(TABLETOP_ASSET_URLS.cityTile, 220)}
-                  x={x}
-                  y={y}
-                  width={boxW}
-                  height={boxH}
-                  preserveAspectRatio="xMidYMid slice"
-                />
-              )}
+              {bgStage !== 'vector' && renderTileImage('city', cx, cy, rx, ry)}
             </g>
             {hex.tile.kind === 'capital' && (
               <polygon
-                points={hexPolygonPoints(cx, cy, radius - 3)}
+                points={hexPolygonPoints(cx, cy, rx - 2.5, ry - 2.5)}
                 fill="none"
                 stroke="#facc15"
                 strokeWidth={4}
@@ -440,17 +633,8 @@ export const MarsBoardStage: React.FC<{
           !isCityTileKind(hex.tile.kind) && (
             <g style={{ pointerEvents: 'none' }}>
               <g clipPath={`url(#${clipId})`}>
-                <polygon points={hexPolygonPoints(cx, cy, radius - 1.5)} fill="#92400e" />
-                {bgStage !== 'vector' && (
-                  <image
-                    href={tileHref(TABLETOP_ASSET_URLS.specialTile, 220)}
-                    x={x}
-                    y={y}
-                    width={boxW}
-                    height={boxH}
-                    preserveAspectRatio="xMidYMid slice"
-                  />
-                )}
+                <polygon points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)} fill="#92400e" />
+                {bgStage !== 'vector' && renderTileImage('special', cx, cy, rx, ry)}
               </g>
               <rect
                 x={cx - 42}
@@ -528,54 +712,6 @@ export const MarsBoardStage: React.FC<{
         </div>
       )}
 
-      {/* Floating Top-Right Camera / Zoom Controls */}
-      <div className="absolute right-2 top-2 z-20 flex items-center gap-1 rounded-lg border border-zinc-700/80 bg-zinc-950/85 p-1 shadow-xl backdrop-blur-md">
-        <button
-          type="button"
-          onClick={() => setCamera(FULL_CAMERA)}
-          className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] font-bold transition ${
-            camera.w >= BOARD_W - 2
-              ? 'bg-amber-500 text-zinc-950'
-              : 'text-zinc-300 hover:bg-zinc-800'
-          }`}
-          title="Fit full Tharsis board"
-        >
-          <Minimize2 className="h-3 w-3" />
-          <span className="hidden sm:inline">Full</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setCamera(MARS_ZOOM_CAMERA)}
-          className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] font-bold transition ${
-            camera.w < BOARD_W - 2 && Math.abs(camera.w - MARS_ZOOM_CAMERA.w) < 60
-              ? 'bg-amber-500 text-zinc-950'
-              : 'text-zinc-300 hover:bg-zinc-800'
-          }`}
-          title="Zoom into Mars hexes"
-        >
-          <Maximize2 className="h-3 w-3" />
-          <span className="hidden sm:inline">Mars</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => zoomByFactor(1 / 1.45)}
-          className="rounded p-1 text-zinc-300 hover:bg-zinc-800 hover:text-white"
-          title="Zoom in"
-          aria-label="Zoom in"
-        >
-          <ZoomIn className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => zoomByFactor(1.45)}
-          className="rounded p-1 text-zinc-300 hover:bg-zinc-800 hover:text-white"
-          title="Zoom out"
-          aria-label="Zoom out"
-        >
-          <ZoomOut className="h-3.5 w-3.5" />
-        </button>
-      </div>
-
       {/* Main Board SVG Container (Original 1773x1500 Coordinate System) */}
       <svg
         ref={svgRef}
@@ -584,6 +720,7 @@ export const MarsBoardStage: React.FC<{
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
+        style={{ touchAction: camera.w < BOARD_W - 2 ? 'none' : 'pan-y' }}
         className={`h-full w-full select-none ${camera.w < BOARD_W - 2 ? 'cursor-grab active:cursor-grabbing' : ''}`}
       >
         <defs>
@@ -592,6 +729,23 @@ export const MarsBoardStage: React.FC<{
             <stop offset="58%" stopColor="#9c3f27" />
             <stop offset="100%" stopColor="#3c1109" />
           </radialGradient>
+          {(Object.keys(PLAYER_COLOR_HEX) as Array<PlayerColor | 'neutral'>).map((clr) => {
+            const pal = PLAYER_COLOR_HEX[clr];
+            return (
+              <linearGradient
+                key={clr}
+                id={`player-cube-grad-${clr}`}
+                x1="0%"
+                y1="0%"
+                x2="100%"
+                y2="100%"
+              >
+                <stop offset="0%" stopColor={pal.light} />
+                <stop offset="48%" stopColor={pal.glass} />
+                <stop offset="100%" stopColor={pal.shadow} />
+              </linearGradient>
+            );
+          })}
         </defs>
 
         {bgStage !== 'vector' ? (
@@ -630,9 +784,9 @@ export const MarsBoardStage: React.FC<{
               className="cursor-pointer"
             >
               <circle
-                cx={291}
-                cy={232}
-                r={72}
+                cx={289.5}
+                cy={236}
+                r={71.5}
                 fill={
                   isTarget
                     ? 'rgba(250, 204, 21, 0.28)'
@@ -651,7 +805,7 @@ export const MarsBoardStage: React.FC<{
                 }
                 strokeWidth={isTarget ? 5 : 2.5}
               />
-              {phobos.tile && renderTileOverlay(phobos, 291, 232, 66)}
+              {phobos.tile && renderTileOverlay(phobos, 289.5, 236, 66, 66)}
             </g>
           );
         })()}
@@ -669,7 +823,7 @@ export const MarsBoardStage: React.FC<{
               className="cursor-pointer"
             >
               <polygon
-                points={hexPolygonPoints(256, 612, 66)}
+                points={hexPolygonPoints(257, 619, 69, 69)}
                 fill={
                   isTarget
                     ? 'rgba(250, 204, 21, 0.28)'
@@ -688,7 +842,7 @@ export const MarsBoardStage: React.FC<{
                 }
                 strokeWidth={isTarget ? 5 : 2.5}
               />
-              {ganymede.tile && renderTileOverlay(ganymede, 256, 612, 66)}
+              {ganymede.tile && renderTileOverlay(ganymede, 257, 619, 68, 68)}
             </g>
           );
         })()}
@@ -711,10 +865,10 @@ export const MarsBoardStage: React.FC<{
               className="cursor-pointer"
             >
               {hex.tile ? (
-                renderTileOverlay(hex, cx, cy, HEX_R)
+                renderTileOverlay(hex, cx, cy, HEX_RX, HEX_RY)
               ) : (
                 <polygon
-                  points={hexPolygonPoints(cx, cy, HEX_R - 1)}
+                  points={hexPolygonPoints(cx, cy, HEX_RX - 0.8, HEX_RY - 0.8)}
                   fill={
                     isTarget
                       ? 'rgba(250, 204, 21, 0.28)'
@@ -783,78 +937,19 @@ export const MarsBoardStage: React.FC<{
           44,
           'board-oxygen-marker',
           `Oxygen: ${view.globals.oxygen}%`,
+          o2AngleDeg + 90,
         )}
 
         {/* 6. Vertical Thermometer White Cube (-30°C to +8°C) */}
         {renderWhiteGlobalCubeSvg(
-          1582,
+          1578,
           tempY,
           44,
           'board-temp-marker',
           `Temperature: ${view.globals.temperature}°C`,
         )}
 
-        {/* Quick Plant & Heat Conversion Buttons on Board when Eligible */}
-        {canConvertPlants && viewer && (
-          <g
-            role="button"
-            aria-label={`Convert ${plantCost} Plants to Greenery`}
-            onClick={() => onCommand({ type: 'CONVERT_PLANTS', playerId: viewer.id })}
-            className="cursor-pointer"
-          >
-            <rect
-              x={1215}
-              y={1185}
-              width={165}
-              height={44}
-              rx={8}
-              fill="rgba(6, 78, 59, 0.94)"
-              stroke="#34d399"
-              strokeWidth={3}
-            />
-            <text
-              x={1297}
-              y={1214}
-              textAnchor="middle"
-              fontSize="20"
-              fontWeight="800"
-              fill="#a7f3d0"
-            >
-              {plantCost} 🌿 → 🌳
-            </text>
-          </g>
-        )}
-        {canConvertHeat && viewer && (
-          <g
-            role="button"
-            aria-label="Convert 8 Heat to raise Temperature"
-            onClick={() => onCommand({ type: 'CONVERT_HEAT', playerId: viewer.id })}
-            className="cursor-pointer"
-          >
-            <rect
-              x={1395}
-              y={1185}
-              width={155}
-              height={44}
-              rx={8}
-              fill="rgba(124, 45, 18, 0.94)"
-              stroke="#fb923c"
-              strokeWidth={3}
-            />
-            <text
-              x={1472}
-              y={1214}
-              textAnchor="middle"
-              fontSize="20"
-              fontWeight="800"
-              fill="#fed7aa"
-            >
-              8 🔥 → +2°C
-            </text>
-          </g>
-        )}
-
-        {/* 7. Printed Standard Projects (6 Rows) */}
+        {/* 7. Printed Standard Projects (6 Rows, pure transparent hitboxes) */}
         {STANDARD_PROJECT_SLOTS.map(({ id, y }) => {
           const sp = STANDARD_PROJECTS_BY_ID[id];
           if (!sp) return null;
@@ -904,34 +999,10 @@ export const MarsBoardStage: React.FC<{
                 width={252}
                 height={50}
                 rx={6}
-                fill={legal ? 'rgba(245, 158, 11, 0.08)' : 'rgba(9, 9, 11, 0.25)'}
-                stroke={legal ? '#fbbf24' : 'transparent'}
-                strokeWidth={legal ? 3 : 0}
+                fill="transparent"
+                stroke="transparent"
+                strokeWidth={0}
               />
-              {effCost !== sp.cost && !isSellPatents && (
-                <g style={{ pointerEvents: 'none' }}>
-                  <rect
-                    x={121}
-                    y={y + 7}
-                    width={44}
-                    height={36}
-                    rx={6}
-                    fill="#065f46"
-                    stroke="#34d399"
-                    strokeWidth={2.5}
-                  />
-                  <text
-                    x={143}
-                    y={y + 32}
-                    textAnchor="middle"
-                    fontSize="22"
-                    fontWeight="900"
-                    fill="#a7f3d0"
-                  >
-                    {effCost}
-                  </text>
-                </g>
-              )}
             </g>
           );
         })}
@@ -987,9 +1058,9 @@ export const MarsBoardStage: React.FC<{
                   width={143}
                   height={84}
                   rx={6}
-                  fill={claimable ? 'rgba(16, 185, 129, 0.2)' : 'transparent'}
-                  stroke={claimable ? '#34d399' : 'transparent'}
-                  strokeWidth={claimable ? 4 : 0}
+                  fill="transparent"
+                  stroke="transparent"
+                  strokeWidth={0}
                 />
                 {stateEntry.claimedBy && (
                   <>
@@ -1070,9 +1141,9 @@ export const MarsBoardStage: React.FC<{
                   width={146}
                   height={84}
                   rx={6}
-                  fill={canFund ? 'rgba(56, 189, 248, 0.14)' : 'transparent'}
-                  stroke={canFund ? '#38bdf8' : 'transparent'}
-                  strokeWidth={canFund ? 3.5 : 0}
+                  fill="transparent"
+                  stroke="transparent"
+                  strokeWidth={0}
                 />
                 {entry.fundedBy && (
                   <>
@@ -1115,9 +1186,9 @@ export const MarsBoardStage: React.FC<{
             width={34}
             height={34}
             rx={5}
-            fill="rgba(255, 255, 255, 0.48)"
+            fill="rgba(255, 255, 255, 0.72)"
             stroke="#facc15"
-            strokeWidth={2.8}
+            strokeWidth={1.6}
           />
           <text
             x={genPos.x}
