@@ -159,6 +159,9 @@ export function App() {
   );
   const canAct = Boolean(viewer && (isViewerTurn || isPromptForViewer));
   const inspectedId = view ? inspectedPlayerId || viewer?.id || view.players[0].id : '';
+  const inspectedPlayer = view
+    ? view.players.find((p) => p.id === inspectedId) ?? viewer
+    : undefined;
 
   const hasValidSelectedCard = Boolean(
     view && selectedHandCardId && view.viewerPrivate?.hand.includes(selectedHandCardId),
@@ -490,9 +493,16 @@ export function App() {
 
       <CardLightbox
         card={lightboxCard}
-        resourceCount={lightboxCard ? viewer?.cardResources[lightboxCard.id] ?? 0 : 0}
+        resourceCount={lightboxCard ? inspectedPlayer?.cardResources[lightboxCard.id] ?? 0 : 0}
+        actionUsed={Boolean(
+          lightboxCard && inspectedPlayer?.usedActionCardIds.includes(lightboxCard.id),
+        )}
+        playerColor={inspectedPlayer?.color}
         canUseAction={Boolean(
-          lightboxCard && viewer && canActivateCardAction(view, lightboxCard, canAct),
+          lightboxCard &&
+            viewer &&
+            inspectedPlayer?.id === viewer.id &&
+            canActivateCardAction(view, lightboxCard, canAct),
         )}
         onUseAction={() => {
           if (!lightboxCard) return;

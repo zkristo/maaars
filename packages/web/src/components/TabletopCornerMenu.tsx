@@ -11,7 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
-import { PLAYER_COLOR_HEX } from './ResourceIcons';
+import { PlayerCube } from './BoardCubes';
 
 export const TabletopCornerMenu: React.FC<{
   view: PlayerView;
@@ -142,7 +142,6 @@ export const TabletopCornerMenu: React.FC<{
           <div className="my-0.5 border-t border-zinc-800 pt-1.5">
             <div className="flex flex-wrap gap-1">
               {view.players.map((p, idx) => {
-                const palette = PLAYER_COLOR_HEX[p.color];
                 const isActive = idx === view.activePlayerIndex && view.phase !== 'GAME_OVER';
                 const isInspected = p.id === inspectedId;
                 return (
@@ -160,14 +159,10 @@ export const TabletopCornerMenu: React.FC<{
                         : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600'
                     }`}
                   >
-                    <span
-                      style={{
-                        background: `linear-gradient(135deg, ${palette.light} 0%, ${palette.glass} 48%, ${palette.shadow} 100%)`,
-                        borderColor: palette.edge,
-                      }}
-                      className={`h-2.5 w-2.5 rounded-[3px] border ${
-                        isActive ? 'ring-2 ring-amber-400 animate-pulse' : ''
-                      }`}
+                    <PlayerCube
+                      color={p.color}
+                      sizeClass="h-[10px] w-[10px]"
+                      className={isActive ? 'ring-2 ring-amber-400 animate-pulse' : ''}
                     />
                     <span className="max-w-[70px] truncate">{p.name}</span>
                     <span className="font-mono text-[9.5px] text-zinc-400">{p.tr}</span>

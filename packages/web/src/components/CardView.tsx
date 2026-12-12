@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { CardDef, Resource } from '@maaars/cards';
 import { PlayerColor } from '@maaars/engine';
 import { Maximize2 } from 'lucide-react';
-import { PLAYER_COLOR_HEX, ResourceBadge, TagBadge } from './ResourceIcons';
+import { PlayerCube, ResourceCubeCluster } from './BoardCubes';
+import { ResourceBadge, TagBadge } from './ResourceIcons';
 
 export interface CardViewProps {
   card: CardDef;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'stack' | 'carousel';
   fluid?: boolean;
+  showFullImage?: boolean;
   stacked?: boolean;
   coveredBelow?: boolean;
   effectiveCost?: number;
@@ -34,10 +36,10 @@ const SIZE_CLASSES: Record<
     portrait: 'w-[240px] h-[336px] sm:w-[280px] sm:h-[392px]',
     landscape: 'w-[308px] h-[220px] sm:w-[378px] sm:h-[270px]',
   },
-  stack: { portrait: 'w-[90px] h-[126px]', landscape: 'w-[126px] h-[90px]' },
+  stack: { portrait: 'w-[94px] h-[132px]', landscape: 'w-[132px] h-[94px]' },
   carousel: {
-    portrait: 'w-[192px] h-[269px] sm:w-[224px] sm:h-[314px]',
-    landscape: 'w-[252px] h-[180px] sm:w-[294px] sm:h-[210px]',
+    portrait: 'w-[144px] h-[202px] sm:w-[164px] sm:h-[230px]',
+    landscape: 'w-[196px] h-[140px] sm:w-[224px] sm:h-[160px]',
   },
 };
 
@@ -48,7 +50,7 @@ const IMAGE_WIDTHS: Record<
   xs: { portrait: [220, 360], landscape: [280, 440] },
   sm: { portrait: [300, 520], landscape: [380, 600] },
   md: { portrait: [360, 600], landscape: [460, 720] },
-  lg: { portrait: [600, 960], landscape: [760, 1140] },
+  lg: { portrait: [800, 1200], landscape: [960, 1400] },
   stack: { portrait: [200, 360], landscape: [260, 460] },
   carousel: { portrait: [460, 760], landscape: [560, 900] },
 };
@@ -130,56 +132,60 @@ const SchematicCardFace: React.FC<{ card: CardDef; compact?: boolean }> = ({ car
 
   return (
     <div
-      className={`relative flex h-full w-full flex-col rounded-[9px] bg-gradient-to-br p-[3px] shadow-md ${palette.rim}`}
+      className={`relative flex h-full w-full flex-col rounded-[9px] bg-gradient-to-br p-[2px] shadow-md ${palette.rim}`}
     >
       <div className="tm-card-metal relative flex h-full w-full flex-col overflow-hidden rounded-[7px] border border-zinc-800 text-zinc-950">
-        {/* Top bar */}
-        <div className="flex items-center justify-between gap-1 bg-gradient-to-r from-zinc-300 via-zinc-100 to-zinc-400 px-1.5 py-1">
-          <div className="flex items-center gap-1">
+        {/* Top bar (20px deterministic height for crisp stacked peeks) */}
+        <div className="flex h-[20px] shrink-0 items-center justify-between gap-1 bg-gradient-to-r from-zinc-300 via-zinc-100 to-zinc-400 px-1">
+          <div className="flex min-w-0 items-center gap-0.5">
             {card.cost !== undefined && (
-              <span className="tm-cost-octagon inline-flex h-5 w-5 items-center justify-center border border-amber-950 font-display text-[10px] font-black text-zinc-950">
+              <span className="tm-cost-octagon inline-flex h-[16px] w-[16px] shrink-0 items-center justify-center border border-amber-950 font-display text-[9px] font-black text-zinc-950">
                 {card.cost}
               </span>
             )}
+            {card.type === 'prelude' && (
+              <span className="shrink-0 rounded bg-fuchsia-700 px-1 py-[1px] font-display text-[7px] font-black uppercase leading-none text-white">
+                PRELUDE
+              </span>
+            )}
             {card.startingMegaCredits !== undefined && (
-              <span className="rounded bg-amber-400 px-1 py-0.5 font-display text-[9px] font-black text-zinc-950">
+              <span className="shrink-0 rounded bg-amber-400 px-1 py-[1px] font-display text-[8px] font-black leading-none text-zinc-950">
                 {card.startingMegaCredits} M€
               </span>
             )}
             {reqText && (
-              <span className="rounded border border-amber-700 bg-amber-100/90 px-1 py-0.5 text-[8px] font-bold text-red-900">
+              <span className="truncate rounded border border-amber-700 bg-amber-100/90 px-1 py-[1px] text-[7px] font-bold leading-none text-red-900">
                 {reqText}
               </span>
             )}
           </div>
-          <div className="flex items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-0.5">
             {card.tags.map((t, i) => (
-              <TagBadge key={`${t}-${i}`} tag={t} size={compact ? 14 : 16} />
+              <TagBadge key={`${t}-${i}`} tag={t} size={14} />
             ))}
           </div>
         </div>
 
-        {/* Title banner */}
+        {/* Title banner (16px deterministic height so stacked cards expose both tags & name) */}
         <div
-          className={`flex items-center justify-between border-y border-zinc-800 bg-gradient-to-r px-1.5 py-0.5 ${palette.banner}`}
+          className={`flex h-[16px] shrink-0 items-center justify-between border-y border-zinc-800 bg-gradient-to-r px-1 ${palette.banner}`}
         >
-          <span className="truncate font-display text-[9.5px] font-black uppercase tracking-wide text-zinc-950">
+          <span
+            className={`truncate font-display font-black uppercase tracking-wide text-zinc-950 ${
+              compact ? 'text-[8.5px]' : 'text-[9.5px]'
+            }`}
+          >
             {card.name}
           </span>
-          {card.number && (
-            <span className="ml-1 shrink-0 rounded bg-zinc-900/80 px-1 text-[7.5px] font-mono text-zinc-200">
+          {card.number && !compact && (
+            <span className="ml-1 shrink-0 rounded bg-zinc-900/80 px-1 text-[7px] font-mono text-zinc-200">
               {card.number}
             </span>
           )}
         </div>
 
-        {/* Blanked Art Window (only when not compact) */}
-        {!compact && (
-          <div className="mx-1.5 mt-1 h-9 shrink-0 rounded border border-zinc-600 bg-gradient-to-b from-zinc-800 to-zinc-900 shadow-inner" />
-        )}
-
-        {/* Production boxes + Rules text */}
-        <div className="flex flex-1 flex-col items-center justify-center gap-1 px-1.5 py-1 text-center">
+        {/* Production box, optional repeatable action indicator, and concise rules text */}
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-0.5 overflow-hidden px-1.5 py-1 text-center">
           {prodOps.length > 0 && (
             <div className="tm-prod-box inline-flex flex-wrap items-center justify-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold text-white">
               {prodOps.flatMap((op, oi) =>
@@ -194,7 +200,16 @@ const SchematicCardFace: React.FC<{ card: CardDef; compact?: boolean }> = ({ car
               )}
             </div>
           )}
-          <p className="font-card-serif line-clamp-4 text-[10px] leading-tight text-zinc-900">
+          {card.action && (
+            <span className="rounded border border-sky-700/60 bg-sky-100/90 px-1 py-[1px] text-[7px] font-extrabold uppercase leading-none text-sky-950">
+              Action →
+            </span>
+          )}
+          <p
+            className={`font-card-serif leading-tight text-zinc-900 ${
+              compact ? 'line-clamp-4 text-[9px]' : 'line-clamp-5 text-[9.5px]'
+            }`}
+          >
             {card.description}
           </p>
         </div>
@@ -214,6 +229,7 @@ export const CardView: React.FC<CardViewProps> = ({
   card,
   size = 'md',
   fluid = false,
+  showFullImage = false,
   stacked = false,
   coveredBelow = false,
   effectiveCost,
@@ -242,15 +258,31 @@ export const CardView: React.FC<CardViewProps> = ({
     : isLandscape
       ? SIZE_CLASSES[size].landscape
       : SIZE_CLASSES[size].portrait;
-  const [w1, w2] = isLandscape ? IMAGE_WIDTHS[size].landscape : IMAGE_WIDTHS[size].portrait;
-  const showSchematic = preferSchematic || imgStage === 'schematic';
+
+  const useFullImage = Boolean(
+    !preferSchematic && (size === 'lg' || showFullImage) && imgStage !== 'schematic',
+  );
+  const [w1, w2] = isLandscape ? IMAGE_WIDTHS.lg.landscape : IMAGE_WIDTHS.lg.portrait;
   const hasDiscount =
     effectiveCost !== undefined && card.cost !== undefined && effectiveCost !== card.cost;
-  const hasTopLeftActionBadge = Boolean((canUseAction && onUseAction && !actionUsed) || actionUsed);
-  const imgLoading = size === 'lg' || size === 'carousel' ? 'eager' : 'lazy';
+  const hasLeftActionOverlay = Boolean((canUseAction && onUseAction && !actionUsed) || actionUsed);
+
+  const actionUsedPos = stacked
+    ? 'left-[5px] top-[5px]'
+    : size === 'lg'
+      ? 'left-3 top-[26%]'
+      : 'left-2 top-2';
+
+  const resourcePos =
+    stacked && coveredBelow
+      ? `top-[5px] ${hasLeftActionOverlay ? 'left-[22px]' : 'left-[5px]'}`
+      : size === 'lg'
+        ? 'bottom-3 left-3'
+        : 'bottom-1.5 left-1.5';
 
   return (
     <div
+      data-card-id={card.id}
       onClick={onClick}
       className={`group relative ${fluid ? '' : 'shrink-0'} select-none rounded-[10px] transition-all duration-150 ${cls} ${
         onClick ? 'cursor-pointer' : ''
@@ -261,7 +293,7 @@ export const CardView: React.FC<CardViewProps> = ({
       }`}
       title={lockedReason ? `${card.name} — ${lockedReason}` : card.name}
     >
-      {showSchematic ? (
+      {!useFullImage ? (
         <SchematicCardFace
           card={card}
           compact={!fluid && (size === 'xs' || size === 'sm' || size === 'stack')}
@@ -272,18 +304,18 @@ export const CardView: React.FC<CardViewProps> = ({
           srcSet={`${buildWsrvCardUrl(card.image.fullUrl, w1)} 1x, ${buildWsrvCardUrl(card.image.fullUrl, w2)} 2x`}
           alt={card.name}
           decoding="async"
-          loading={imgLoading}
+          loading="eager"
           onError={() => setImgStage('direct')}
-          className="h-full w-full rounded-[9px] border border-zinc-700/80 bg-zinc-900 object-cover shadow-lg"
+          className="h-full w-full rounded-[9px] border border-zinc-700/80 bg-zinc-900 object-contain shadow-2xl"
         />
       ) : (
         <img
           src={card.image.fullUrl}
           alt={card.name}
           decoding="async"
-          loading={imgLoading}
+          loading="eager"
           onError={() => setImgStage('schematic')}
-          className="h-full w-full rounded-[9px] border border-zinc-700/80 bg-zinc-900 object-cover shadow-lg"
+          className="h-full w-full rounded-[9px] border border-zinc-700/80 bg-zinc-900 object-contain shadow-2xl"
         />
       )}
 
@@ -295,19 +327,15 @@ export const CardView: React.FC<CardViewProps> = ({
         </div>
       )}
 
-      {/* Resource Cubes Stored on Card */}
+      {/* Opaque Resource Cubes Stored on Card */}
       {card.resourceType && resourceCount > 0 && (
         <div
-          className={`absolute z-10 flex items-center gap-1 rounded-full border border-zinc-200/40 bg-zinc-950/90 px-1.5 py-0.5 shadow-lg ${
-            stacked && coveredBelow
-              ? `top-1 ${hasTopLeftActionBadge ? 'left-[46px]' : 'left-1'}`
-              : 'bottom-1.5 left-1.5'
-          }`}
+          data-testid="card-resource-cubes"
+          title={`${resourceCount} ${card.resourceType}`}
+          className={`pointer-events-none absolute ${resourcePos} z-10`}
         >
-          <ResourceBadge resource={card.resourceType} size={13} />
-          <span className="font-display text-[10px] font-black text-amber-300">
-            ×{resourceCount}
-          </span>
+          <ResourceCubeCluster amount={resourceCount} sizeScale={size === 'lg' ? 'lg' : 'card'} />
+          <span className="sr-only">×{resourceCount}</span>
         </div>
       )}
 
@@ -321,7 +349,7 @@ export const CardView: React.FC<CardViewProps> = ({
             onUseAction();
           }}
           className={`absolute ${
-            stacked ? 'left-1 top-1' : 'right-1.5 top-1.5'
+            stacked ? 'left-[4px] top-[4px]' : 'right-1.5 top-1.5'
           } z-20 rounded border border-sky-200 bg-sky-500 px-1.5 py-0.5 text-[9.5px] font-black uppercase text-zinc-950 shadow-lg hover:bg-sky-400`}
           title={`Use 1/Generation action on ${card.name}`}
         >
@@ -332,19 +360,18 @@ export const CardView: React.FC<CardViewProps> = ({
       {/* Player Ownership Cube on Tapped 1/Gen Action Card */}
       {actionUsed && (
         <div
-          className={`absolute ${
-            stacked ? 'left-1 top-1' : 'right-1.5 top-1.5'
-          } z-10 flex items-center gap-1 rounded border border-white/70 bg-zinc-950/85 px-1.5 py-0.5 shadow-lg`}
+          className={`pointer-events-none absolute ${actionUsedPos} z-10`}
           title="Action used this generation"
         >
-          <span
-            className="inline-block h-2.5 w-2.5 rounded-[3px] border"
-            style={{
-              background: `linear-gradient(135deg, ${PLAYER_COLOR_HEX[playerColor].light} 0%, ${PLAYER_COLOR_HEX[playerColor].glass} 48%, ${PLAYER_COLOR_HEX[playerColor].shadow} 100%)`,
-              borderColor: PLAYER_COLOR_HEX[playerColor].edge,
-            }}
-          />
-          <span className="text-[8.5px] font-bold uppercase text-zinc-200">Used</span>
+          <PlayerCube
+            color={playerColor}
+            testId="card-used-cube"
+            sizeClass={
+              size === 'lg' ? 'h-[15px] w-[15px]' : 'h-[10px] w-[10px] sm:h-[12px] sm:w-[12px]'
+            }
+          >
+            <span className="sr-only">Used</span>
+          </PlayerCube>
         </div>
       )}
 
@@ -364,7 +391,7 @@ export const CardView: React.FC<CardViewProps> = ({
             onInspect(card);
           }}
           className="absolute right-1 bottom-1 z-20 rounded bg-zinc-950/85 p-1.5 text-zinc-200 opacity-95 transition lg:opacity-0 lg:group-hover:opacity-100 hover:bg-amber-500 hover:text-zinc-950"
-          title="Inspect card & JSON trigger rules"
+          title="Inspect full card"
         >
           <Maximize2 className="h-3.5 w-3.5" />
         </button>

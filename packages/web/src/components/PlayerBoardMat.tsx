@@ -8,12 +8,14 @@ import {
 } from '@maaars/engine';
 import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
 import { viewToQueryState } from '../utils/viewHelpers';
+import { decomposeResourceCubes, PlayerCube, ResourceCubeCluster } from './BoardCubes';
 import { PLAYER_COLOR_HEX, ResourceBadge } from './ResourceIcons';
+
+export { decomposeResourceCubes };
 
 const PLAYER_BOARD_W = 2062;
 const PLAYER_BOARD_H = 1500;
-const PROD_CUBE_SIZE = 48;
-const CUBE_ROTATIONS = [-6, 5, -3, 7, -4, 4];
+const PROD_CUBE_SIZE = 50;
 
 const COMPARTMENT_ORDER: Array<{ key: Resource; label: string }> = [
   { key: 'megacredits', label: 'M€' },
@@ -62,96 +64,6 @@ function getProdSlotCenter(resource: Resource, slot: number): { cx: number; cy: 
   }
 }
 
-/**
- * Decompose a numeric resource stock into physical Terraforming Mars 10/5/1 cubes.
- */
-export function decomposeResourceCubes(amount: number): {
-  gold: number;
-  silver: number;
-  copper: number;
-} {
-  const safe = Math.max(0, Math.floor(amount));
-  const gold = Math.floor(safe / 10);
-  const rem = safe % 10;
-  const silver = Math.floor(rem / 5);
-  const copper = rem % 5;
-  return { gold, silver, copper };
-}
-
-const CubeCluster: React.FC<{ amount: number; compact: boolean }> = ({ amount, compact }) => {
-  const { gold, silver, copper } = decomposeResourceCubes(amount);
-  const totalCubes = gold + silver + copper;
-
-  if (amount <= 0) return null;
-
-  const dense = totalCubes > 22;
-  const medium = !dense && totalCubes > 11;
-
-  const goldCls = dense
-    ? 'h-2 w-2 sm:h-2.5 sm:w-2.5'
-    : medium || compact
-      ? 'h-2.5 w-2.5 sm:h-3 sm:w-3'
-      : 'h-3.5 w-3.5 sm:h-4 sm:w-4';
-  const silverCls = dense
-    ? 'h-1.5 w-1.5 sm:h-2 sm:w-2'
-    : medium || compact
-      ? 'h-2 w-2 sm:h-2.5 sm:w-2.5'
-      : 'h-3 w-3 sm:h-3.5 sm:w-3.5';
-  const copperCls = dense
-    ? 'h-1.5 w-1.5'
-    : medium || compact
-      ? 'h-2 w-2'
-      : 'h-2.5 w-2.5 sm:h-3 sm:w-3';
-
-  return (
-    <div
-      className={`pointer-events-none flex flex-wrap content-start items-center ${
-        dense || medium ? 'gap-0.5' : 'gap-1'
-      }`}
-    >
-      {Array.from({ length: gold }).map((_, i) => (
-        <span
-          key={`g-${i}`}
-          data-cube-tier="gold"
-          title="10 Resource Cube (Gold Crystal)"
-          style={{
-            transform: `rotate(${CUBE_ROTATIONS[i % CUBE_ROTATIONS.length]}deg)`,
-            background:
-              'linear-gradient(135deg, rgba(254,240,138,0.86) 0%, rgba(250,204,21,0.74) 48%, rgba(180,83,9,0.86) 100%)',
-          }}
-          className={`${goldCls} inline-block shrink-0 rounded-[3px] border border-yellow-100/90 shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.85)]`}
-        />
-      ))}
-      {Array.from({ length: silver }).map((_, i) => (
-        <span
-          key={`s-${i}`}
-          data-cube-tier="silver"
-          title="5 Resource Cube (Silver Crystal)"
-          style={{
-            transform: `rotate(${CUBE_ROTATIONS[(gold + i) % CUBE_ROTATIONS.length]}deg)`,
-            background:
-              'linear-gradient(135deg, rgba(255,255,255,0.88) 0%, rgba(226,232,240,0.72) 48%, rgba(100,116,139,0.84) 100%)',
-          }}
-          className={`${silverCls} inline-block shrink-0 rounded-[3px] border border-white/95 shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.9)]`}
-        />
-      ))}
-      {Array.from({ length: copper }).map((_, i) => (
-        <span
-          key={`c-${i}`}
-          data-cube-tier="copper"
-          title="1 Resource Cube (Copper Crystal)"
-          style={{
-            transform: `rotate(${CUBE_ROTATIONS[(gold + silver + i) % CUBE_ROTATIONS.length]}deg)`,
-            background:
-              'linear-gradient(135deg, rgba(254,215,170,0.88) 0%, rgba(234,88,12,0.74) 48%, rgba(124,45,18,0.86) 100%)',
-          }}
-          className={`${copperCls} inline-block shrink-0 rounded-[3px] border border-orange-200/90 shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.75)]`}
-        />
-      ))}
-    </div>
-  );
-};
-
 const FallbackMetalPlayerBoard: React.FC<{
   view: PlayerView;
   inspectedId: string;
@@ -170,7 +82,6 @@ const FallbackMetalPlayerBoard: React.FC<{
   onRequestConversion,
 }) => {
   const inspected = view.players.find((p) => p.id === inspectedId) ?? view.players[0];
-  const palette = PLAYER_COLOR_HEX[playerColor];
 
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -207,26 +118,20 @@ const FallbackMetalPlayerBoard: React.FC<{
                 {slots.map((n) => (
                   <div key={n} className="flex items-center justify-center">
                     {n === onesSlot ? (
-                      <span
-                        data-testid={`prod-marker-${key}`}
-                        style={{
-                          background: `linear-gradient(135deg, ${palette.light} 0%, ${palette.glass} 48%, ${palette.shadow} 100%)`,
-                          borderColor: palette.edge,
-                        }}
-                        className="inline-flex h-4 min-w-[14px] items-center justify-center rounded-[3px] border px-0.5 font-mono text-[8.5px] font-black text-white shadow-[0_2px_4px_rgba(0,0,0,0.75)]"
+                      <PlayerCube
+                        color={playerColor}
+                        testId={`prod-marker-${key}`}
+                        sizeClass="h-[10px] w-[10px] sm:h-[12px] sm:w-[12px]"
                       >
                         <span className="sr-only">{n}</span>
-                      </span>
+                      </PlayerCube>
                     ) : tensBonus > 0 && n === 10 ? (
-                      <span
-                        style={{
-                          background: `linear-gradient(135deg, ${palette.light} 0%, ${palette.glass} 48%, ${palette.shadow} 100%)`,
-                          borderColor: palette.edge,
-                        }}
-                        className="inline-flex h-4 min-w-[14px] items-center justify-center rounded-[3px] border px-0.5 shadow-[0_2px_4px_rgba(0,0,0,0.75)]"
+                      <PlayerCube
+                        color={playerColor}
+                        sizeClass="h-[10px] w-[10px] sm:h-[12px] sm:w-[12px]"
                       >
                         <span className="sr-only">+{tensBonus}</span>
-                      </span>
+                      </PlayerCube>
                     ) : (
                       <span className="font-mono text-[8px] text-amber-100/55">{n}</span>
                     )}
@@ -241,7 +146,7 @@ const FallbackMetalPlayerBoard: React.FC<{
                 compact ? 'min-h-[42px]' : 'min-h-[54px]'
               }`}
             >
-              <CubeCluster amount={stock} compact={compact} />
+              <ResourceCubeCluster amount={stock} compact={compact} />
               {key === 'plants' && (
                 <button
                   type="button"
@@ -355,12 +260,9 @@ export const PlayerBoardMat: React.FC<{
       {!compact && !bare && (
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-700/60 pb-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span
-              style={{
-                background: `linear-gradient(135deg, ${palette.light} 0%, ${palette.glass} 48%, ${palette.shadow} 100%)`,
-                borderColor: palette.edge,
-              }}
-              className="h-3.5 w-3.5 rounded-[3px] border shadow"
+            <PlayerCube
+              color={inspected.color}
+              sizeClass="h-3.5 w-3.5"
               title={`${inspected.name} color`}
             />
             <span className="font-display text-xs font-black uppercase tracking-wider text-zinc-100">
@@ -434,7 +336,7 @@ export const PlayerBoardMat: React.FC<{
                 }}
                 className="absolute overflow-hidden p-[1.5%]"
               >
-                <CubeCluster amount={stock} compact={compact} />
+                <ResourceCubeCluster amount={stock} compact={compact} />
 
                 {key === 'plants' && (
                   <button
@@ -512,7 +414,7 @@ export const PlayerBoardMat: React.FC<{
                     background: `linear-gradient(135deg, ${palette.light} 0%, ${palette.glass} 48%, ${palette.shadow} 100%)`,
                     borderColor: palette.edge,
                   }}
-                  className="absolute flex items-center justify-center rounded-[3px] border shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.85)]"
+                  className="absolute flex items-center justify-center rounded-[3px] border shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.85),inset_-1px_-1px_1px_rgba(0,0,0,0.35)]"
                   title={`${key} production: ${prod}`}
                 >
                   <span className="sr-only">{onesSlot}</span>
@@ -534,7 +436,7 @@ export const PlayerBoardMat: React.FC<{
                         background: `linear-gradient(135deg, ${palette.light} 0%, ${palette.glass} 48%, ${palette.shadow} 100%)`,
                         borderColor: palette.edge,
                       }}
-                      className="absolute flex items-center justify-center rounded-[3px] border shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.85)]"
+                      className="absolute flex items-center justify-center rounded-[3px] border shadow-[0_2px_5px_rgba(0,0,0,0.78),inset_0_1px_1px_rgba(255,255,255,0.85),inset_-1px_-1px_1px_rgba(0,0,0,0.35)]"
                       title={`+${tensBonus} production tier`}
                     >
                       {idx === 0 && <span className="sr-only">+{tensBonus}</span>}

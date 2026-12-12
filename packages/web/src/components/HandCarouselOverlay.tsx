@@ -5,7 +5,7 @@ import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { viewToQueryState } from '../utils/viewHelpers';
 import { CardView } from './CardView';
 
-const STEP_PX = 92;
+const STEP_PX = 82;
 
 interface VelocitySample {
   x: number;
@@ -40,12 +40,12 @@ function getCarouselTransform(offset: number) {
   const abs = Math.abs(offset);
   const theta = Math.max(-1.45, Math.min(1.45, offset * 0.46));
 
-  const tx = Math.sin(theta) * 230;
-  const ty = (1 - Math.cos(theta)) * 42;
-  const scale = Math.max(0.56, 1 - 0.13 * abs);
-  const rotY = -Math.max(-62, Math.min(62, offset * 23));
-  const rotZ = Math.max(-9, Math.min(9, offset * 2.8));
-  const opacity = abs <= 2.6 ? 1 : Math.max(0, 1 - (abs - 2.6));
+  const tx = Math.sin(theta) * 190;
+  const ty = (1 - Math.cos(theta)) * 28;
+  const scale = Math.max(0.62, 1 - 0.11 * abs);
+  const rotY = -Math.max(-52, Math.min(52, offset * 18));
+  const rotZ = Math.max(-8, Math.min(8, offset * 2.4));
+  const opacity = abs <= 2.7 ? 1 : Math.max(0, 1 - (abs - 2.7));
   const brightness = Math.max(0.72, 1 - 0.09 * Math.min(3, abs));
   const zIndex = Math.max(1, Math.round(60 - abs * 10));
 
@@ -436,101 +436,77 @@ export const HandCarouselOverlay: React.FC<{
   const activeIndex = normalizeIndex(renderPos, count);
 
   return (
-    <>
-      {/* Dim blurred backdrop behind Wheel-of-Fortune 3D Hand carousel */}
+    <div
+      data-testid="hand-carousel-overlay"
+      data-hand-open={handOpen ? 'true' : 'false'}
+      aria-hidden={!handOpen && openProgress <= 0.05}
+      style={{
+        transform: `translate3d(0, ${((1 - openProgress) * 105).toFixed(2)}%, 0)`,
+        opacity: Math.min(1, openProgress * 1.4),
+        transition: isDraggingVertical
+          ? 'none'
+          : 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease',
+        pointerEvents: handOpen || openProgress > 0.05 ? 'auto' : 'none',
+        touchAction: 'none',
+      }}
+      className="fixed inset-x-0 bottom-0 z-[35] flex h-[228px] sm:h-[260px] flex-col items-center justify-end bg-gradient-to-t from-zinc-950/95 via-zinc-950/75 to-transparent pb-2 pb-safe"
+    >
       <div
-        aria-hidden="true"
-        onClick={onClose}
-        style={{
-          opacity: openProgress,
-          transition: isDraggingVertical ? 'none' : 'opacity 280ms cubic-bezier(0.22, 1, 0.36, 1)',
-          pointerEvents: handOpen ? 'auto' : 'none',
-        }}
-        className="fixed inset-0 z-30 bg-black/75 backdrop-blur-sm"
-      />
-
-      {/* Fullscreen Pure 3D Cylindrical Card Wheel (swipe down anywhere to close) */}
-      <div
-        data-testid="hand-carousel-overlay"
-        data-hand-open={handOpen ? 'true' : 'false'}
-        aria-hidden={!handOpen && openProgress <= 0.05}
-        style={{
-          transform: `translate3d(0, ${((1 - openProgress) * 100).toFixed(2)}%, 0) scale(${(
-            0.92 +
-            0.08 * openProgress
-          ).toFixed(4)})`,
-          opacity: Math.min(1, openProgress * 1.35),
-          transition: isDraggingVertical
-            ? 'none'
-            : 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease',
-          pointerEvents: handOpen || openProgress > 0.05 ? 'auto' : 'none',
-          touchAction: 'none',
-        }}
-        className="fixed inset-0 z-[35] flex flex-col items-center justify-center px-3 pb-safe"
+        ref={stageRef}
+        data-testid="hand-carousel-stage"
+        data-active-index={activeIndex}
+        data-scroll-pos={renderPos.toFixed(2)}
+        style={{ perspective: '1100px', transformStyle: 'preserve-3d' }}
+        className="relative flex h-full w-full flex-1 items-center justify-center overflow-hidden select-none"
       >
-        <div
-          ref={stageRef}
-          data-testid="hand-carousel-stage"
-          data-active-index={activeIndex}
-          data-scroll-pos={renderPos.toFixed(2)}
-          onClick={(e) => {
-            if (ignoreCardClickRef.current) return;
-            if (!(e.target as Element)?.closest('[data-carousel-card-id]')) {
-              onClose();
-            }
-          }}
-          style={{ perspective: '1100px', transformStyle: 'preserve-3d' }}
-          className="relative flex h-full w-full flex-1 items-center justify-center overflow-hidden select-none"
-        >
-          {count > 0 &&
-            cardsWithMeta.map(({ card, check }, idx) => {
-              const offset =
-                count >= 3
-                  ? ((((idx - renderPos) % count) + count + count / 2) % count) - count / 2
-                  : idx - renderPos;
-              const absOffset = Math.abs(offset);
-              const xform = getCarouselTransform(offset);
-              const hidden = absOffset > 3.65;
+        {count > 0 &&
+          cardsWithMeta.map(({ card, check }, idx) => {
+            const offset =
+              count >= 3
+                ? ((((idx - renderPos) % count) + count + count / 2) % count) - count / 2
+                : idx - renderPos;
+            const absOffset = Math.abs(offset);
+            const xform = getCarouselTransform(offset);
+            const hidden = absOffset > 3.65;
 
-              return (
-                <div
-                  key={card.id}
-                  data-carousel-card-id={card.id}
-                  data-carousel-offset={Math.round(offset)}
-                  style={{
-                    left: '50%',
-                    top: '50%',
-                    zIndex: xform.zIndex,
-                    opacity: hidden ? 0 : xform.opacity,
-                    pointerEvents: hidden ? 'none' : 'auto',
-                    filter: `brightness(${xform.brightness.toFixed(2)})`,
-                    transform: `translate(-50%, -50%) translate3d(${xform.tx.toFixed(1)}px, ${xform.ty.toFixed(1)}px, 0) scale(${xform.scale.toFixed(3)}) rotateY(${xform.rotY.toFixed(1)}deg) rotateZ(${xform.rotZ.toFixed(1)}deg)`,
-                    transition:
-                      isDraggingHoriz || rafRef.current !== null ? 'none' : undefined,
+            return (
+              <div
+                key={card.id}
+                data-carousel-card-id={card.id}
+                data-carousel-offset={Math.round(offset)}
+                style={{
+                  left: '50%',
+                  top: '50%',
+                  zIndex: xform.zIndex,
+                  opacity: hidden ? 0 : xform.opacity,
+                  pointerEvents: hidden ? 'none' : 'auto',
+                  filter: `brightness(${xform.brightness.toFixed(2)})`,
+                  transform: `translate(-50%, -50%) translate3d(${xform.tx.toFixed(1)}px, ${xform.ty.toFixed(1)}px, 0) scale(${xform.scale.toFixed(3)}) rotateY(${xform.rotY.toFixed(1)}deg) rotateZ(${xform.rotZ.toFixed(1)}deg)`,
+                  transition:
+                    isDraggingHoriz || rafRef.current !== null ? 'none' : undefined,
+                }}
+                className="absolute will-change-transform"
+              >
+                <CardView
+                  card={card}
+                  size="carousel"
+                  effectiveCost={check?.effectiveCost}
+                  playerColor={viewer?.color}
+                  selected={selectedHandCardId === card.id}
+                  onClick={() => {
+                    if (ignoreCardClickRef.current) return;
+                    if (absOffset >= 0.45) {
+                      targetSnapRef.current = idx;
+                      startPhysicsLoop();
+                    } else {
+                      onSelectHandCard(selectedHandCardId === card.id ? null : card.id);
+                    }
                   }}
-                  className="absolute will-change-transform"
-                >
-                  <CardView
-                    card={card}
-                    size="carousel"
-                    effectiveCost={check?.effectiveCost}
-                    playerColor={viewer?.color}
-                    selected={selectedHandCardId === card.id}
-                    onClick={() => {
-                      if (ignoreCardClickRef.current) return;
-                      if (absOffset >= 0.45) {
-                        targetSnapRef.current = idx;
-                        startPhysicsLoop();
-                      } else {
-                        onSelectHandCard(selectedHandCardId === card.id ? null : card.id);
-                      }
-                    }}
-                  />
-                </div>
-              );
-            })}
-        </div>
+                />
+              </div>
+            );
+          })}
       </div>
-    </>
+    </div>
   );
 };

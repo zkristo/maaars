@@ -17,6 +17,9 @@ import {
 import { useBoardCamera } from '../hooks/useBoardCamera';
 import {
   AWARD_FUND_ORDER_X,
+  AWARD_FUND_ORDER_Y,
+  AWARD_ICON_OFFSET_X,
+  AWARD_ICON_Y,
   AWARD_SLOTS,
   BOARD_H,
   BOARD_W,
@@ -31,6 +34,9 @@ import {
   MARS_CX,
   MARS_CY,
   MILESTONE_CLAIM_ORDER_X,
+  MILESTONE_CLAIM_ORDER_Y,
+  MILESTONE_ICON_OFFSET_X,
+  MILESTONE_ICON_Y,
   MILESTONE_SLOTS,
   ROW_COUNTS,
   STANDARD_PROJECT_SLOTS,
@@ -39,6 +45,7 @@ import {
 import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
 import { viewToQueryState } from '../utils/viewHelpers';
 import {
+  BOARD_PLAYER_CUBE_SIZE,
   PlayerCubeGradientDefs,
   renderPlayerCubeSvg,
   renderWhiteGlobalCubeSvg,
@@ -182,7 +189,7 @@ export const MarsBoardStage: React.FC<{
               <polygon points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)} fill="#15803d" />
               {bgStage !== 'vector' && renderTileImage('greenery', cx, cy, rx, ry)}
             </g>
-            {renderPlayerCubeSvg(cx, cy, 28, color, `own-${hex.id}`)}
+            {renderPlayerCubeSvg(cx, cy, BOARD_PLAYER_CUBE_SIZE, color, `own-${hex.id}`)}
           </g>
         )}
 
@@ -203,7 +210,7 @@ export const MarsBoardStage: React.FC<{
                 strokeWidth={4}
               />
             )}
-            {renderPlayerCubeSvg(cx, cy, 28, color, `own-${hex.id}`)}
+            {renderPlayerCubeSvg(cx, cy, BOARD_PLAYER_CUBE_SIZE, color, `own-${hex.id}`)}
           </g>
         )}
 
@@ -236,7 +243,13 @@ export const MarsBoardStage: React.FC<{
               >
                 {hex.tile.kind.replace(/_/g, ' ').slice(0, 10).toUpperCase()}
               </text>
-              {renderPlayerCubeSvg(cx + 24, cy - 22, 24, color, `own-${hex.id}`)}
+              {renderPlayerCubeSvg(
+                cx + 22,
+                cy - 20,
+                BOARD_PLAYER_CUBE_SIZE,
+                color,
+                `own-${hex.id}`,
+              )}
             </g>
           )}
       </>
@@ -462,7 +475,7 @@ export const MarsBoardStage: React.FC<{
                 renderPlayerCubeSvg(
                   cx,
                   cy,
-                  28,
+                  BOARD_PLAYER_CUBE_SIZE,
                   getPlayerColor(hex.claimedBy),
                   `claim-${hex.id}`,
                   'Land Claim',
@@ -623,20 +636,24 @@ export const MarsBoardStage: React.FC<{
                 {stateEntry.claimedBy && (
                   <>
                     {renderPlayerCubeSvg(
-                      x + 118,
-                      1362,
-                      26,
+                      x + MILESTONE_ICON_OFFSET_X,
+                      MILESTONE_ICON_Y,
+                      BOARD_PLAYER_CUBE_SIZE,
                       getPlayerColor(stateEntry.claimedBy),
-                      `ms-plaque-${def.id}`,
+                      `ms-icon-${def.id}`,
+                      `${def.name} claimed`,
+                      `ms-icon-${def.id}`,
                     )}
                     {claimedOrderIdx >= 0 &&
                       claimedOrderIdx < MILESTONE_CLAIM_ORDER_X.length &&
                       renderPlayerCubeSvg(
                         MILESTONE_CLAIM_ORDER_X[claimedOrderIdx],
-                        1306,
-                        24,
+                        MILESTONE_CLAIM_ORDER_Y,
+                        BOARD_PLAYER_CUBE_SIZE,
                         getPlayerColor(stateEntry.claimedBy),
-                        `ms-order-${def.id}`,
+                        `ms-price-${def.id}`,
+                        `${def.name} claim cost (8 M€)`,
+                        `ms-price-${def.id}`,
                       )}
                   </>
                 )}
@@ -706,20 +723,24 @@ export const MarsBoardStage: React.FC<{
                 {entry.fundedBy && (
                   <>
                     {renderPlayerCubeSvg(
-                      x + 120,
-                      1362,
-                      26,
+                      x + AWARD_ICON_OFFSET_X,
+                      AWARD_ICON_Y,
+                      BOARD_PLAYER_CUBE_SIZE,
                       getPlayerColor(entry.fundedBy),
-                      `aw-plaque-${def.id}`,
+                      `aw-icon-${def.id}`,
+                      `${def.name} funded`,
+                      `aw-icon-${def.id}`,
                     )}
                     {fundedOrderIdx >= 0 &&
                       fundedOrderIdx < AWARD_FUND_ORDER_X.length &&
                       renderPlayerCubeSvg(
                         AWARD_FUND_ORDER_X[fundedOrderIdx],
-                        1299,
-                        24,
+                        AWARD_FUND_ORDER_Y,
+                        BOARD_PLAYER_CUBE_SIZE,
                         getPlayerColor(entry.fundedBy),
-                        `aw-order-${def.id}`,
+                        `aw-price-${def.id}`,
+                        `${def.name} funding slot`,
+                        `aw-price-${def.id}`,
                       )}
                   </>
                 )}
@@ -769,10 +790,10 @@ export const MarsBoardStage: React.FC<{
             group.length === 1
               ? [[0, 0]]
               : [
-                  [-8, -8],
-                  [8, -8],
-                  [-8, 8],
-                  [8, 8],
+                  [-9, -9],
+                  [9, -9],
+                  [-9, 9],
+                  [9, 9],
                 ];
           return group.map((p, idx) => {
             const [ox, oy] = offsets[idx % offsets.length];
@@ -782,10 +803,11 @@ export const MarsBoardStage: React.FC<{
             return renderPlayerCubeSvg(
               base.x + ox,
               base.y + oy + shiftY,
-              group.length > 1 ? 20 : 25,
+              group.length > 1 ? 30 : BOARD_PLAYER_CUBE_SIZE,
               p.color,
               `tr-cube-${p.id}`,
               `${p.name}: TR ${p.tr}`,
+              `tr-cube-${p.id}`,
             );
           });
         })}
