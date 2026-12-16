@@ -2,16 +2,38 @@ import React, { useState } from 'react';
 import { CardDef, getCardOrThrow, Resource } from '@maaars/cards';
 import {
   getGreeneryPlantCost,
+  PaymentCapabilities,
+  PaymentSpec,
   PlayerColor,
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
+import { useTabletopUiStore } from '../store/useTabletopUiStore';
+import { PaymentWellKey } from '../utils/paymentHelpers';
 import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
 import { viewToQueryState } from '../utils/viewHelpers';
-import { decomposeResourceCubes, PlayerCube, ResourceCubeCluster } from './BoardCubes';
+import {
+  decomposeResourceCubes,
+  PlayerCube,
+  RESOURCE_CUBE_STYLES,
+  ResourceCubeCluster,
+} from './BoardCubes';
+import { ConfirmDialogModal } from './ConfirmDialogModal';
 import { PLAYER_COLOR_HEX, ResourceBadge } from './ResourceIcons';
 
 export { decomposeResourceCubes };
+
+export interface PlayerMatPaymentSession {
+  cost: number;
+  paidTotal: number;
+  payment: PaymentSpec;
+  caps: PaymentCapabilities;
+  maxAmounts: Record<PaymentWellKey, number>;
+  activeWell: PaymentWellKey | null;
+  onSelectWell: (well: PaymentWellKey | null) => void;
+  onAddCubes: (well: PaymentWellKey, delta: 1 | 5 | 10 | 'all') => void;
+  onResetWell: (well: PaymentWellKey) => void;
+}
 
 const PLAYER_BOARD_W = 2062;
 const PLAYER_BOARD_H = 1500;
@@ -33,6 +55,13 @@ const WELL_RECTS: Record<Resource, { x: number; y: number; w: number; h: number 
   plants: { x: 75, y: 1075, w: 655, h: 340 },
   energy: { x: 762, y: 1075, w: 568, h: 340 },
   heat: { x: 1360, y: 1075, w: 625, h: 340 },
+};
+
+const WELL_LABEL_BY_KEY: Record<PaymentWellKey, string> = {
+  megacredits: 'M€',
+  steel: 'Steel',
+  titanium: 'Titanium',
+  heat: 'Heat',
 };
 
 function getProdSlotCenter(resource: Resource, slot: number): { cx: number; cy: number } {
@@ -64,6 +93,101 @@ function getProdSlotCenter(resource: Resource, slot: number): { cx: number; cy: 
   }
 }
 
+function getWellUnitValue(well: PaymentWellKey, caps: PaymentCapabilities): number {
+  if (well === 'steel') return caps.steelValue;
+  if (well === 'titanium') return caps.titaniumValue;
+  return 1;
+}
+
+const PaymentCubePickerBar: React.FC<{
+  session: PlayerMatPaymentSession;
+  well: PaymentWellKey;
+  anchorClass?: string;
+}> = ({ session, well, anchorClass = '' }) => {
+  const maxStock = session.maxAmounts[well];
+  const allocated = session.payment[well];
+  const remainingStock = Math.max(0, maxStock - allocated);
+  const unitValue = getWellUnitValue(well, session.caps);
+  const remainingNeed = Math.max(0, session.cost - session.paidTotal);
+  const maxUseful =
+    remainingNeed <= 0 ? 0 : Math.ceil(remainingNeed / Math.max(1, unitValue));
+
+  const tiers: Array<{
+    tier: 'gold' | 'silver' | 'copper';
+    delta: 10 | 5 | 1;
+    testId: string;
+    label: string;
+  }> = [
+    { tier: 'gold', delta: 10, testId: 'pay-cube-gold', label: '10' },
+    { tier: 'silver', delta: 5, testId: 'pay-cube-silver', label: '5' },
+    { tier: 'copper', delta: 1, testId: 'pay-cube-copper', label: '1' },
+  ];
+
+  return (
+    <div
+      data-testid="payment-cube-picker"
+      onClick={(e) => e.stopPropagation()}
+      className={`flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-amber-400/75 bg-zinc-950/95 px-2.5 py-1.5 shadow-2xl backdrop-blur-md ${anchorClass}`}
+    >
+      <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-amber-200">
+        <span>
+          {WELL_LABEL_BY_KEY[well]}
+          {unitValue > 1 ? ` (×${unitValue})` : ''}
+        </span>
+        <span className="font-mono text-[10px] text-zinc-400">
+          {allocated}/{maxStock}
+        </span>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        {tiers.map(({ tier, delta, testId, label }) => {
+          const styleCfg = RESOURCE_CUBE_STYLES[tier];
+          const disabled = remainingStock < delta || maxUseful < 1;
+          return (
+            <button
+              key={tier}
+              type="button"
+              data-testid={testId}
+              disabled={disabled}
+              onClick={() => session.onAddCubes(well, delta)}
+              className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] font-black text-zinc-100 shadow hover:border-amber-400 disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              <span
+                style={{
+                  background: styleCfg.background,
+                  boxShadow: `inset 0 0 0 0.5px ${styleCfg.edge}`,
+                }}
+                className="inline-block h-3 w-3 shrink-0 rounded-[2px]"
+              />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+
+        <button
+          type="button"
+          data-testid="pay-cube-all"
+          disabled={remainingStock < 1 || maxUseful < 1}
+          onClick={() => session.onAddCubes(well, 'all')}
+          className="rounded-md border border-amber-400/70 bg-amber-500/20 px-2 py-1 text-[11px] font-extrabold text-amber-200 hover:bg-amber-500/35 disabled:cursor-not-allowed disabled:opacity-35"
+        >
+          Use All
+        </button>
+
+        <button
+          type="button"
+          data-testid="pay-cube-reset"
+          disabled={allocated === 0}
+          onClick={() => session.onResetWell(well)}
+          className="rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1 text-[11px] font-bold text-zinc-200 hover:border-zinc-500 disabled:cursor-not-allowed disabled:opacity-35"
+        >
+          Reset
+        </button>
+      </div>
+    </div>
+  );
+};
+
 const FallbackMetalPlayerBoard: React.FC<{
   view: PlayerView;
   inspectedId: string;
@@ -71,6 +195,7 @@ const FallbackMetalPlayerBoard: React.FC<{
   canConvertPlants: boolean;
   canConvertHeat: boolean;
   compact: boolean;
+  paymentSession?: PlayerMatPaymentSession | null;
   onRequestConversion: (kind: 'plants' | 'heat') => void;
 }> = ({
   view,
@@ -79,113 +204,175 @@ const FallbackMetalPlayerBoard: React.FC<{
   canConvertPlants,
   canConvertHeat,
   compact,
+  paymentSession,
   onRequestConversion,
 }) => {
   const inspected = view.players.find((p) => p.id === inspectedId) ?? view.players[0];
 
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {COMPARTMENT_ORDER.map(({ key, label }) => {
-        const stock = inspected.stock[key];
-        const prod = inspected.production[key];
-        const isEnergy = key === 'energy';
-        const slots =
-          key === 'megacredits' && prod < 0
-            ? [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]
-            : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-        const onesSlot = prod < 0 ? prod : prod <= 10 ? prod : prod % 10;
-        const tensBonus = prod > 10 ? Math.floor(prod / 10) * 10 : 0;
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {COMPARTMENT_ORDER.map(({ key, label }) => {
+          const stock = inspected.stock[key];
+          const prod = inspected.production[key];
+          const isEnergy = key === 'energy';
+          const isPayWell =
+            key === 'megacredits' ||
+            key === 'steel' ||
+            key === 'titanium' ||
+            key === 'heat';
+          const allocated =
+            paymentSession && isPayWell ? paymentSession.payment[key] : 0;
+          const maxAvail =
+            paymentSession && isPayWell ? paymentSession.maxAmounts[key] : 0;
+          const payEligible = Boolean(paymentSession && isPayWell && maxAvail > 0);
+          const isActiveWell = Boolean(
+            paymentSession && isPayWell && paymentSession.activeWell === key,
+          );
+          const displayStock = Math.max(0, stock - allocated);
 
-        return (
-          <div
-            key={key}
-            className={`relative flex flex-col gap-1.5 rounded-lg border border-zinc-700/70 bg-zinc-900/65 p-1.5 shadow-inner ${
-              isEnergy ? 'z-10' : ''
-            }`}
-          >
-            <div className="flex items-center justify-between gap-1">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <ResourceBadge resource={key} size={20} />
-                <span className="truncate font-display text-[11px] font-extrabold uppercase tracking-wide text-zinc-200">
-                  {label}
-                </span>
-              </div>
-              {key === 'megacredits' && <span className="text-[10px] font-mono text-zinc-400">min -5</span>}
-            </div>
+          const slots =
+            key === 'megacredits' && prod < 0
+              ? [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]
+              : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+          const onesSlot = prod < 0 ? prod : prod <= 10 ? prod : prod % 10;
+          const tensBonus = prod > 10 ? Math.floor(prod / 10) * 10 : 0;
 
-            <div data-testid={`prod-track-${key}`} className="tm-prod-box flex items-center justify-between gap-1 rounded px-1 py-0.5">
-              <div className="grid min-w-0 flex-1 grid-cols-11 items-center gap-[1px]">
-                {slots.map((n) => (
-                  <div key={n} className="flex items-center justify-center">
-                    {n === onesSlot ? (
-                      <PlayerCube
-                        color={playerColor}
-                        testId={`prod-marker-${key}`}
-                        sizeClass="h-[9px] w-[9px] sm:h-[11px] sm:w-[11px]"
-                      >
-                        <span className="sr-only">{n}</span>
-                      </PlayerCube>
-                    ) : tensBonus > 0 && n === 10 ? (
-                      <PlayerCube
-                        color={playerColor}
-                        sizeClass="h-[9px] w-[9px] sm:h-[11px] sm:w-[11px]"
-                      >
-                        <span className="sr-only">+{tensBonus}</span>
-                      </PlayerCube>
-                    ) : (
-                      <span className="font-mono text-[8px] text-amber-100/55">{n}</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-
+          return (
             <div
-              data-testid={`cube-well-${key}`}
-              className={`tm-cube-well relative flex items-start justify-start overflow-hidden rounded-md border border-zinc-800/90 px-2 py-1 ${
-                compact ? 'min-h-[42px]' : 'min-h-[54px]'
+              key={key}
+              className={`relative flex flex-col gap-1.5 rounded-lg border border-zinc-700/70 bg-zinc-900/65 p-1.5 shadow-inner ${
+                isEnergy ? 'z-10' : ''
               }`}
             >
-              <ResourceCubeCluster amount={stock} compact={compact} />
-              {key === 'plants' && (
-                <button
-                  type="button"
-                  data-testid="mat-convert-plants"
-                  aria-label="Convert Plants to Greenery"
-                  onClick={() => {
-                    if (canConvertPlants) onRequestConversion('plants');
-                  }}
-                  className={`absolute inset-0 bg-transparent ${
-                    canConvertPlants ? 'cursor-pointer' : 'cursor-default'
-                  }`}
-                />
-              )}
-              {key === 'heat' && (
-                <button
-                  type="button"
-                  data-testid="mat-convert-heat"
-                  aria-label="Convert 8 Heat to raise Temperature"
-                  onClick={() => {
-                    if (canConvertHeat) onRequestConversion('heat');
-                  }}
-                  className={`absolute inset-0 bg-transparent ${
-                    canConvertHeat ? 'cursor-pointer' : 'cursor-default'
-                  }`}
-                />
+              <div className="flex items-center justify-between gap-1">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <ResourceBadge resource={key} size={20} />
+                  <span className="truncate font-display text-[11px] font-extrabold uppercase tracking-wide text-zinc-200">
+                    {label}
+                  </span>
+                </div>
+                {key === 'megacredits' && (
+                  <span className="text-[10px] font-mono text-zinc-400">min -5</span>
+                )}
+              </div>
+
+              <div
+                data-testid={`prod-track-${key}`}
+                className="tm-prod-box flex items-center justify-between gap-1 rounded px-1 py-0.5"
+              >
+                <div className="grid min-w-0 flex-1 grid-cols-11 items-center gap-[1px]">
+                  {slots.map((n) => (
+                    <div key={n} className="flex items-center justify-center">
+                      {n === onesSlot ? (
+                        <PlayerCube
+                          color={playerColor}
+                          testId={`prod-marker-${key}`}
+                          sizeClass="h-[9px] w-[9px] sm:h-[11px] sm:w-[11px]"
+                        >
+                          <span className="sr-only">{n}</span>
+                        </PlayerCube>
+                      ) : tensBonus > 0 && n === 10 ? (
+                        <PlayerCube
+                          color={playerColor}
+                          sizeClass="h-[9px] w-[9px] sm:h-[11px] sm:w-[11px]"
+                        >
+                          <span className="sr-only">+{tensBonus}</span>
+                        </PlayerCube>
+                      ) : (
+                        <span className="font-mono text-[8px] text-amber-100/55">{n}</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div
+                data-testid={`cube-well-${key}`}
+                className={`tm-cube-well relative flex items-start justify-start overflow-hidden rounded-md border border-zinc-800/90 px-2 py-1 ${
+                  compact ? 'min-h-[42px]' : 'min-h-[54px]'
+                }`}
+              >
+                <ResourceCubeCluster amount={displayStock} compact={compact} />
+
+                {paymentSession ? (
+                  payEligible && isPayWell ? (
+                    <button
+                      type="button"
+                      data-testid={`payment-well-${key}`}
+                      aria-label={`Pay with ${label}`}
+                      onClick={() =>
+                        paymentSession.onSelectWell(isActiveWell ? null : key)
+                      }
+                      className={`absolute inset-0 z-10 h-full w-full bg-transparent transition ${
+                        isActiveWell
+                          ? 'ring-2 ring-inset ring-amber-300 bg-amber-400/15'
+                          : 'ring-2 ring-inset ring-amber-400/65 hover:bg-amber-400/10'
+                      }`}
+                    />
+                  ) : (
+                    <div className="pointer-events-none absolute inset-0 z-10 bg-black/45" />
+                  )
+                ) : (
+                  <>
+                    {key === 'plants' && (
+                      <button
+                        type="button"
+                        data-testid="mat-convert-plants"
+                        aria-label="Convert Plants to Greenery"
+                        onClick={() => {
+                          if (canConvertPlants) onRequestConversion('plants');
+                        }}
+                        className={`absolute inset-0 bg-transparent ${
+                          canConvertPlants ? 'cursor-pointer' : 'cursor-default'
+                        }`}
+                      />
+                    )}
+                    {key === 'heat' && (
+                      <button
+                        type="button"
+                        data-testid="mat-convert-heat"
+                        aria-label="Convert 8 Heat to raise Temperature"
+                        onClick={() => {
+                          if (canConvertHeat) onRequestConversion('heat');
+                        }}
+                        className={`absolute inset-0 bg-transparent ${
+                          canConvertHeat ? 'cursor-pointer' : 'cursor-default'
+                        }`}
+                      />
+                    )}
+                  </>
+                )}
+
+                {paymentSession && allocated > 0 && isPayWell && (
+                  <span
+                    data-testid={`payment-well-used-${key}`}
+                    className="pointer-events-none absolute right-1 top-1 z-20 rounded bg-amber-500 px-1 py-0.5 font-mono text-[9px] font-black text-zinc-950 shadow"
+                  >
+                    -{allocated}
+                  </span>
+                )}
+              </div>
+
+              {isEnergy && (
+                <div
+                  data-testid="energy-to-heat-arrow"
+                  className="pointer-events-none absolute -right-3 top-1/2 z-20 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full border border-amber-200/80 bg-gradient-to-r from-purple-700 via-red-600 to-orange-500 text-[10px] font-black text-white"
+                >
+                  →
+                </div>
               )}
             </div>
+          );
+        })}
+      </div>
 
-            {isEnergy && (
-              <div
-                data-testid="energy-to-heat-arrow"
-                className="pointer-events-none absolute -right-3 top-1/2 z-20 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full border border-amber-200/80 bg-gradient-to-r from-purple-700 via-red-600 to-orange-500 text-[10px] font-black text-white"
-              >
-                →
-              </div>
-            )}
-          </div>
-        );
-      })}
+      {paymentSession?.activeWell && (
+        <PaymentCubePickerBar
+          session={paymentSession}
+          well={paymentSession.activeWell}
+        />
+      )}
     </div>
   );
 };
@@ -196,6 +383,7 @@ export const PlayerBoardMat: React.FC<{
   canAct?: boolean;
   compact?: boolean;
   bare?: boolean;
+  paymentSession?: PlayerMatPaymentSession | null;
   onInspectCard?: (card: CardDef) => void;
   onCommand?: (cmd: PlayerCommand) => void;
 }> = ({
@@ -204,11 +392,14 @@ export const PlayerBoardMat: React.FC<{
   canAct = false,
   compact = false,
   bare = false,
+  paymentSession = null,
   onInspectCard,
   onCommand,
 }) => {
   const [bgStage, setBgStage] = useState<'wsrv' | 'direct' | 'metal'>('wsrv');
-  const [confirmConversion, setConfirmConversion] = useState<'plants' | 'heat' | null>(null);
+
+  const confirmDialog = useTabletopUiStore((s) => s.confirmDialog);
+  const setConfirmDialog = useTabletopUiStore((s) => s.setConfirmDialog);
 
   const queryState = viewToQueryState(view);
   const viewer = view.players.find((p) => p.id === view.viewerId);
@@ -224,7 +415,8 @@ export const PlayerBoardMat: React.FC<{
   const isViewingSelf = viewer?.id === inspected.id;
 
   const canConvertPlants = Boolean(
-    isViewingSelf &&
+    !paymentSession &&
+      isViewingSelf &&
       canAct &&
       !view.pendingPrompt &&
       view.phase === 'ACTION_PHASE' &&
@@ -233,7 +425,8 @@ export const PlayerBoardMat: React.FC<{
   );
 
   const canConvertHeat = Boolean(
-    isViewingSelf &&
+    !paymentSession &&
+      isViewingSelf &&
       canAct &&
       !view.pendingPrompt &&
       view.phase === 'ACTION_PHASE' &&
@@ -246,6 +439,13 @@ export const PlayerBoardMat: React.FC<{
     bgStage === 'wsrv'
       ? buildWsrvAssetUrl(TABLETOP_ASSET_URLS.playerBoard, 1400, 88)
       : TABLETOP_ASSET_URLS.playerBoard;
+
+  const conversionDialogKind =
+    confirmDialog?.kind === 'convertPlants' && confirmDialog.playerId === inspected.id
+      ? 'plants'
+      : confirmDialog?.kind === 'convertHeat' && confirmDialog.playerId === inspected.id
+        ? 'heat'
+        : null;
 
   return (
     <section
@@ -303,7 +503,13 @@ export const PlayerBoardMat: React.FC<{
           canConvertPlants={canConvertPlants}
           canConvertHeat={canConvertHeat}
           compact={compact}
-          onRequestConversion={(kind) => setConfirmConversion(kind)}
+          paymentSession={paymentSession}
+          onRequestConversion={(kind) =>
+            setConfirmDialog({
+              kind: kind === 'heat' ? 'convertHeat' : 'convertPlants',
+              playerId: inspected.id,
+            })
+          }
         />
       ) : (
         <div
@@ -321,9 +527,24 @@ export const PlayerBoardMat: React.FC<{
           />
 
           {/* 6 Physical Resource Cube Wells */}
-          {COMPARTMENT_ORDER.map(({ key }) => {
+          {COMPARTMENT_ORDER.map(({ key, label }) => {
             const rect = WELL_RECTS[key];
             const stock = inspected.stock[key];
+            const isPayWell =
+              key === 'megacredits' ||
+              key === 'steel' ||
+              key === 'titanium' ||
+              key === 'heat';
+            const allocated =
+              paymentSession && isPayWell ? paymentSession.payment[key] : 0;
+            const maxAvail =
+              paymentSession && isPayWell ? paymentSession.maxAmounts[key] : 0;
+            const payEligible = Boolean(paymentSession && isPayWell && maxAvail > 0);
+            const isActiveWell = Boolean(
+              paymentSession && isPayWell && paymentSession.activeWell === key,
+            );
+            const displayStock = Math.max(0, stock - allocated);
+
             return (
               <div
                 key={`well-${key}`}
@@ -336,25 +557,88 @@ export const PlayerBoardMat: React.FC<{
                 }}
                 className="absolute overflow-hidden p-[1.5%]"
               >
-                <ResourceCubeCluster amount={stock} compact={compact} />
+                <ResourceCubeCluster amount={displayStock} compact={compact} />
 
-                {key === 'plants' && (
-                  <button
-                    type="button"
-                    data-testid="mat-convert-plants"
-                    aria-label={`Convert ${plantCost} Plants to Greenery`}
-                    title={
-                      canConvertPlants
-                        ? `Tap to spend ${plantCost} Plants for a Greenery`
-                        : `${plantCost} Plants → Greenery`
-                    }
-                    onClick={() => {
-                      if (canConvertPlants) setConfirmConversion('plants');
-                    }}
-                    className={`absolute inset-0 z-10 h-full w-full bg-transparent ${
-                      canConvertPlants ? 'cursor-pointer' : 'cursor-default'
-                    }`}
-                  />
+                {paymentSession ? (
+                  payEligible && isPayWell ? (
+                    <button
+                      type="button"
+                      data-testid={`payment-well-${key}`}
+                      aria-label={`Pay with ${label}`}
+                      onClick={() =>
+                        paymentSession.onSelectWell(isActiveWell ? null : key)
+                      }
+                      className={`absolute inset-0 z-10 h-full w-full cursor-pointer rounded-md bg-transparent transition ${
+                        isActiveWell
+                          ? 'ring-2 ring-inset ring-amber-300 bg-amber-400/15'
+                          : 'ring-2 ring-inset ring-amber-400/70 hover:bg-amber-400/10'
+                      }`}
+                    />
+                  ) : (
+                    <div
+                      data-testid={`payment-well-dim-${key}`}
+                      className="pointer-events-none absolute inset-0 z-10 rounded-md bg-black/45"
+                    />
+                  )
+                ) : (
+                  <>
+                    {key === 'plants' && (
+                      <button
+                        type="button"
+                        data-testid="mat-convert-plants"
+                        aria-label={`Convert ${plantCost} Plants to Greenery`}
+                        title={
+                          canConvertPlants
+                            ? `Tap to spend ${plantCost} Plants for a Greenery`
+                            : `${plantCost} Plants → Greenery`
+                        }
+                        onClick={() => {
+                          if (canConvertPlants) {
+                            setConfirmDialog({
+                              kind: 'convertPlants',
+                              playerId: inspected.id,
+                            });
+                          }
+                        }}
+                        className={`absolute inset-0 z-10 h-full w-full bg-transparent ${
+                          canConvertPlants ? 'cursor-pointer' : 'cursor-default'
+                        }`}
+                      />
+                    )}
+
+                    {key === 'heat' && (
+                      <button
+                        type="button"
+                        data-testid="mat-convert-heat"
+                        aria-label="Convert 8 Heat to raise Temperature"
+                        title={
+                          canConvertHeat
+                            ? 'Tap to spend 8 Heat to raise Temperature (+2°C)'
+                            : '8 Heat → +2°C Temperature'
+                        }
+                        onClick={() => {
+                          if (canConvertHeat) {
+                            setConfirmDialog({
+                              kind: 'convertHeat',
+                              playerId: inspected.id,
+                            });
+                          }
+                        }}
+                        className={`absolute inset-0 z-10 h-full w-full bg-transparent ${
+                          canConvertHeat ? 'cursor-pointer' : 'cursor-default'
+                        }`}
+                      />
+                    )}
+                  </>
+                )}
+
+                {paymentSession && allocated > 0 && isPayWell && (
+                  <span
+                    data-testid={`payment-well-used-${key}`}
+                    className="pointer-events-none absolute right-[3%] top-[4%] z-20 rounded bg-amber-500 px-1.5 py-0.5 font-mono text-[10px] font-black text-zinc-950 shadow"
+                  >
+                    -{allocated}
+                  </span>
                 )}
 
                 {key === 'energy' && (
@@ -362,25 +646,6 @@ export const PlayerBoardMat: React.FC<{
                     data-testid="energy-to-heat-arrow"
                     title="Unspent Energy becomes Heat at end of generation"
                     className="pointer-events-none absolute right-[2%] top-[2%] h-3 w-3 rounded-full bg-amber-400/20"
-                  />
-                )}
-
-                {key === 'heat' && (
-                  <button
-                    type="button"
-                    data-testid="mat-convert-heat"
-                    aria-label="Convert 8 Heat to raise Temperature"
-                    title={
-                      canConvertHeat
-                        ? 'Tap to spend 8 Heat to raise Temperature (+2°C)'
-                        : '8 Heat → +2°C Temperature'
-                    }
-                    onClick={() => {
-                      if (canConvertHeat) setConfirmConversion('heat');
-                    }}
-                    className={`absolute inset-0 z-10 h-full w-full bg-transparent ${
-                      canConvertHeat ? 'cursor-pointer' : 'cursor-default'
-                    }`}
                   />
                 )}
               </div>
@@ -429,10 +694,12 @@ export const PlayerBoardMat: React.FC<{
                       className="absolute"
                       style={{
                         left: `${
-                          ((tenCenter.cx - PROD_CUBE_SIZE / 2 + idx * 8) / PLAYER_BOARD_W) * 100
+                          ((tenCenter.cx - PROD_CUBE_SIZE / 2 + idx * 8) / PLAYER_BOARD_W) *
+                          100
                         }%`,
                         top: `${
-                          ((tenCenter.cy - PROD_CUBE_SIZE / 2 - idx * 6) / PLAYER_BOARD_H) * 100
+                          ((tenCenter.cy - PROD_CUBE_SIZE / 2 - idx * 6) / PLAYER_BOARD_H) *
+                          100
                         }%`,
                         width: `${(PROD_CUBE_SIZE / PLAYER_BOARD_W) * 100}%`,
                         height: `${(PROD_CUBE_SIZE / PLAYER_BOARD_H) * 100}%`,
@@ -445,53 +712,40 @@ export const PlayerBoardMat: React.FC<{
               </div>
             );
           })}
+
+          {/* Anchored Gold/Silver/Copper Cube Picker Bar when a Well is Selected */}
+          {paymentSession?.activeWell && (
+            <PaymentCubePickerBar
+              session={paymentSession}
+              well={paymentSession.activeWell}
+              anchorClass={`absolute inset-x-1.5 z-30 ${
+                paymentSession.activeWell === 'heat' ? 'top-1.5' : 'bottom-1.5'
+              }`}
+            />
+          )}
         </div>
       )}
 
       {/* Confirmation Dialog for Full-Well Plant / Heat Conversion */}
-      {confirmConversion && (
-        <div
-          data-testid="conversion-confirm-modal"
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => setConfirmConversion(null)}
-        >
-          <div
-            className="w-full max-w-xs rounded-xl border border-amber-400/60 bg-zinc-900 p-4 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="font-display text-sm font-black uppercase tracking-wide text-amber-300">
-              {confirmConversion === 'heat' ? 'Increase Temperature?' : 'Place Greenery?'}
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-zinc-200">
-              {confirmConversion === 'heat'
-                ? 'Are you sure you want to spend 8 Heat to raise Temperature (+2°C)?'
-                : `Are you sure you want to spend ${plantCost} Plants to place a Greenery tile?`}
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmConversion(null)}
-                className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-bold text-zinc-200 hover:border-zinc-500"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const cmdType =
-                    confirmConversion === 'heat' ? 'CONVERT_HEAT' : 'CONVERT_PLANTS';
-                  setConfirmConversion(null);
-                  onCommand?.({ type: cmdType, playerId: inspected.id });
-                }}
-                className="rounded-md bg-amber-500 px-3.5 py-1.5 text-xs font-black text-zinc-950 hover:bg-amber-400"
-              >
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
+      {conversionDialogKind && (
+        <ConfirmDialogModal
+          testId="conversion-confirm-modal"
+          title={
+            conversionDialogKind === 'heat' ? 'Increase Temperature?' : 'Place Greenery?'
+          }
+          message={
+            conversionDialogKind === 'heat'
+              ? 'Are you sure you want to spend 8 Heat to raise Temperature (+2°C)?'
+              : `Are you sure you want to spend ${plantCost} Plants to place a Greenery tile?`
+          }
+          onCancel={() => setConfirmDialog(null)}
+          onConfirm={() => {
+            const cmdType =
+              conversionDialogKind === 'heat' ? 'CONVERT_HEAT' : 'CONVERT_PLANTS';
+            setConfirmDialog(null);
+            onCommand?.({ type: cmdType, playerId: inspected.id });
+          }}
+        />
       )}
     </section>
   );

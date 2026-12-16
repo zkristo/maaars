@@ -15,6 +15,7 @@ import {
   PlayerView,
 } from '@maaars/engine';
 import { useBoardCamera } from '../hooks/useBoardCamera';
+import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import {
   AWARD_FUND_ORDER_X,
   AWARD_FUND_ORDER_Y,
@@ -23,6 +24,8 @@ import {
   AWARD_SLOTS,
   BOARD_H,
   BOARD_W,
+  getHexCenter,
+  getHexNeighborhoodCamera,
   getOxygenMarkerPos,
   getTemperatureMarkerY,
   getTrTrackPos,
@@ -40,6 +43,8 @@ import {
   MILESTONE_SLOTS,
   ROW_COUNTS,
   STANDARD_PROJECT_SLOTS,
+  STANDARD_PROJECTS_CAMERA,
+  STANDARD_PROJECTS_PANEL_RECT,
   TILE_INTRINSICS,
 } from '../utils/boardGeometry';
 import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
@@ -50,6 +55,7 @@ import {
   renderPlayerCubeSvg,
   renderWhiteGlobalCubeSvg,
 } from './BoardCubes';
+import { ConfirmDialogModal } from './ConfirmDialogModal';
 
 export const MarsBoardStage: React.FC<{
   view: PlayerView;
@@ -58,7 +64,10 @@ export const MarsBoardStage: React.FC<{
 }> = ({ view, canAct, onCommand }) => {
   const [hoveredHex, setHoveredHex] = useState<HexState | null>(null);
   const [bgStage, setBgStage] = useState<'wsrv' | 'direct' | 'vector'>('wsrv');
-  const [confirmGenAction, setConfirmGenAction] = useState<'pass' | 'end' | null>(null);
+
+  const confirmDialog = useTabletopUiStore((s) => s.confirmDialog);
+  const setConfirmDialog = useTabletopUiStore((s) => s.setConfirmDialog);
+  const setPaymentTarget = useTabletopUiStore((s) => s.setPaymentTarget);
 
   const {
     camera,
@@ -66,6 +75,8 @@ export const MarsBoardStage: React.FC<{
     loupePoint,
     svgRef,
     ignoreNextClickRef,
+    zoomToCamera,
+    resetCamera,
     handlePointerDown,
     handlePointerMove,
     handlePointerEnd,
@@ -127,16 +138,24 @@ export const MarsBoardStage: React.FC<{
       return;
     }
     const isTarget = validSet.has(hex.id);
-    if (isTarget && selectSpacePrompt && viewer) {
-      onCommand({
-        type: 'RESPOND_PROMPT',
-        playerId: viewer.id,
-        promptId: selectSpacePrompt.id,
-        spaceId: hex.id,
-      });
-    } else {
-      setHoveredHex((prev) => (prev?.id === hex.id ? null : hex));
+    if (selectSpacePrompt && viewer) {
+      if (!isZoomed) {
+        const { cx, cy } = getHexCenter(hex);
+        zoomToCamera(getHexNeighborhoodCamera(cx, cy));
+        return;
+      }
+      if (isTarget) {
+        resetCamera();
+        onCommand({
+          type: 'RESPOND_PROMPT',
+          playerId: viewer.id,
+          promptId: selectSpacePrompt.id,
+          spaceId: hex.id,
+        });
+        return;
+      }
     }
+    setHoveredHex((prev) => (prev?.id === hex.id ? null : hex));
   };
 
   const renderTileImage = (
@@ -489,64 +508,91 @@ export const MarsBoardStage: React.FC<{
         `Temperature: ${view.globals.temperature}°C`,
       )}
 
-      {/* 7. Printed Standard Projects (6 Rows, pure transparent hitboxes) */}
+      {/* 7. Printed Standard Projects (1st tap zooms panel, 2nd tap opens Player Mat payment or confirm) */}
       {interactive &&
-        STANDARD_PROJECT_SLOTS.map(({ id, y }) => {
-          const sp = STANDARD_PROJECTS_BY_ID[id];
-          if (!sp) return null;
-          const effCost = viewer
-            ? getEffectiveStandardProjectCost(queryState, viewer.id, sp.id)
-            : sp.cost;
-          const caps = viewer
-            ? getPaymentCapabilities(queryState, viewer.id, { cost: effCost })
-            : null;
-          const isSellPatents = sp.id === 'sell_patents';
-          const legal = Boolean(
-            canAct &&
-              !view.pendingPrompt &&
-              viewer &&
-              view.phase === 'ACTION_PHASE' &&
-              (isSellPatents
-                ? (view.viewerPrivate?.hand.length ?? 0) > 0
-                : (caps?.maxSpendable ?? 0) >= effCost) &&
-              !(sp.id === 'aquifer' && view.globals.oceansPlaced >= 9) &&
-              !(sp.id === 'asteroid' && view.globals.temperature >= 8),
-          );
+        !selectSpacePrompt &&
+        (!isZoomed ? (
+          <g
+            key="sp-zoom-hitbox"
+            role="button"
+            aria-label="Zoom to Standard Projects"
+            onClick={() => {
+              if (ignoreNextClickRef.current) {
+                ignoreNextClickRef.current = false;
+                return;
+              }
+              zoomToCamera(STANDARD_PROJECTS_CAMERA);
+            }}
+            className="cursor-pointer"
+          >
+            <rect
+              data-testid="standard-projects-zoom-hitbox"
+              x={STANDARD_PROJECTS_PANEL_RECT.x}
+              y={STANDARD_PROJECTS_PANEL_RECT.y}
+              width={STANDARD_PROJECTS_PANEL_RECT.w}
+              height={STANDARD_PROJECTS_PANEL_RECT.h}
+              rx={10}
+              fill="transparent"
+              stroke="transparent"
+              strokeWidth={0}
+            />
+          </g>
+        ) : (
+          STANDARD_PROJECT_SLOTS.map(({ id, y }) => {
+            const sp = STANDARD_PROJECTS_BY_ID[id];
+            if (!sp) return null;
+            const effCost = viewer
+              ? getEffectiveStandardProjectCost(queryState, viewer.id, sp.id)
+              : sp.cost;
+            const caps = viewer
+              ? getPaymentCapabilities(queryState, viewer.id, { cost: effCost })
+              : null;
+            const isSellPatents = sp.id === 'sell_patents';
+            const legal = Boolean(
+              canAct &&
+                !view.pendingPrompt &&
+                viewer &&
+                view.phase === 'ACTION_PHASE' &&
+                (isSellPatents
+                  ? (view.viewerPrivate?.hand.length ?? 0) > 0
+                  : (caps?.maxSpendable ?? 0) >= effCost) &&
+                !(sp.id === 'aquifer' && view.globals.oceansPlaced >= 9) &&
+                !(sp.id === 'asteroid' && view.globals.temperature >= 8),
+            );
 
-          return (
-            <g
-              key={sp.id}
-              role="button"
-              aria-label={`Standard Project: ${sp.name}`}
-              onClick={() => {
-                if (!legal || !viewer || ignoreNextClickRef.current) return;
-                onCommand({
-                  type: 'STANDARD_PROJECT',
-                  playerId: viewer.id,
-                  projectId: sp.id,
-                  payment: isSellPatents
-                    ? undefined
-                    : buildDefaultPayment(queryState, viewer.id, { cost: effCost }),
-                });
-              }}
-              className={legal ? 'cursor-pointer' : 'cursor-default'}
-            >
-              <title>
-                {sp.name} ({isSellPatents ? '+1 M€/card' : `${effCost} M€`}) — {sp.description}
-              </title>
-              <rect
-                x={115}
-                y={y}
-                width={252}
-                height={50}
-                rx={6}
-                fill="transparent"
-                stroke="transparent"
-                strokeWidth={0}
-              />
-            </g>
-          );
-        })}
+            return (
+              <g
+                key={sp.id}
+                role="button"
+                aria-label={`Standard Project: ${sp.name}`}
+                onClick={() => {
+                  if (!legal || !viewer || ignoreNextClickRef.current) return;
+                  if (isSellPatents) {
+                    setConfirmDialog({ kind: 'sellPatents', playerId: viewer.id });
+                  } else {
+                    resetCamera();
+                    setPaymentTarget({ kind: 'standardProject', projectId: sp.id });
+                  }
+                }}
+                className={legal ? 'cursor-pointer' : 'cursor-default'}
+              >
+                <title>
+                  {sp.name} ({isSellPatents ? '+1 M€/card' : `${effCost} M€`}) — {sp.description}
+                </title>
+                <rect
+                  x={115}
+                  y={y}
+                  width={252}
+                  height={50}
+                  rx={6}
+                  fill="transparent"
+                  stroke="transparent"
+                  strokeWidth={0}
+                />
+              </g>
+            );
+          })
+        ))}
 
       {/* 8. Printed Milestones (5 Slots) */}
       {!view.options.soloMode &&
@@ -757,11 +803,11 @@ export const MarsBoardStage: React.FC<{
         onClick={
           interactive
             ? () => {
-                if (ignoreNextClickRef.current) return;
+                if (ignoreNextClickRef.current || !viewer) return;
                 if (canPassGen) {
-                  setConfirmGenAction('pass');
+                  setConfirmDialog({ kind: 'genAction', action: 'pass', playerId: viewer.id });
                 } else if (canEndTurn) {
-                  setConfirmGenAction('end');
+                  setConfirmDialog({ kind: 'genAction', action: 'end', playerId: viewer.id });
                 }
               }
             : undefined
@@ -885,50 +931,46 @@ export const MarsBoardStage: React.FC<{
         </div>
       )}
 
-      {confirmGenAction && viewer && (
-        <div
-          data-testid="gen-pass-confirm-modal"
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => setConfirmGenAction(null)}
-        >
-          <div
-            className="w-full max-w-xs rounded-xl border border-amber-400/60 bg-zinc-900 p-4 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="font-display text-sm font-black uppercase tracking-wide text-amber-300">
-              {confirmGenAction === 'pass' ? 'Pass Generation?' : 'End Turn?'}
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-zinc-200">
-              {confirmGenAction === 'pass'
+      {confirmDialog?.kind === 'genAction' &&
+        viewer &&
+        confirmDialog.playerId === viewer.id && (
+          <ConfirmDialogModal
+            testId="gen-pass-confirm-modal"
+            title={confirmDialog.action === 'pass' ? 'Pass Generation?' : 'End Turn?'}
+            message={
+              confirmDialog.action === 'pass'
                 ? 'Are you sure you want to pass for the rest of this generation?'
-                : 'Are you sure you want to end your turn?'}
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmGenAction(null)}
-                className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-bold text-zinc-200 hover:border-zinc-500"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const cmdType =
-                    confirmGenAction === 'pass' ? 'PASS_GENERATION' : 'END_TURN';
-                  setConfirmGenAction(null);
-                  onCommand({ type: cmdType, playerId: viewer.id });
-                }}
-                className="rounded-md bg-amber-500 px-3.5 py-1.5 text-xs font-black text-zinc-950 hover:bg-amber-400"
-              >
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                : 'Are you sure you want to end your turn?'
+            }
+            onCancel={() => setConfirmDialog(null)}
+            onConfirm={() => {
+              const cmdType =
+                confirmDialog.action === 'pass' ? 'PASS_GENERATION' : 'END_TURN';
+              setConfirmDialog(null);
+              onCommand({ type: cmdType, playerId: viewer.id });
+            }}
+          />
+        )}
+
+      {confirmDialog?.kind === 'sellPatents' &&
+        viewer &&
+        confirmDialog.playerId === viewer.id && (
+          <ConfirmDialogModal
+            testId="sell-patents-confirm-modal"
+            title="Sell Patents?"
+            message="Are you sure you want to use Sell Patents to discard cards from hand for 1 M€ each?"
+            onCancel={() => setConfirmDialog(null)}
+            onConfirm={() => {
+              setConfirmDialog(null);
+              resetCamera();
+              onCommand({
+                type: 'STANDARD_PROJECT',
+                playerId: viewer.id,
+                projectId: 'sell_patents',
+              });
+            }}
+          />
+        )}
     </main>
   );
 };

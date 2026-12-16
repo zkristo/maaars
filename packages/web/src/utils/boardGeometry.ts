@@ -76,6 +76,13 @@ export const STANDARD_PROJECT_SLOTS: Array<{ id: string; y: number }> = [
   { id: 'city', y: 1148 },
 ];
 
+export const STANDARD_PROJECTS_PANEL_RECT = {
+  x: 92,
+  y: 800,
+  w: 300,
+  h: 416,
+};
+
 export const MILESTONE_SLOTS: Array<{ id: string; x: number }> = [
   { id: 'terraformer', x: 103 },
   { id: 'mayor', x: 258 },
@@ -116,6 +123,37 @@ export function clampCamera(cam: CameraBox): CameraBox {
   const x = Math.max(0, Math.min(BOARD_W - w, cam.x));
   const y = Math.max(0, Math.min(BOARD_H - h, cam.y));
   return { x, y, w, h };
+}
+
+export const STANDARD_PROJECTS_CAMERA: CameraBox = clampCamera({
+  x: 55,
+  y: 788,
+  w: 520,
+  h: 520 * (BOARD_H / BOARD_W),
+});
+
+export function getHexCenter(hex: { id: string; row: number; col: number }): {
+  cx: number;
+  cy: number;
+} {
+  if (hex.id === 'c02') return { cx: 289.5, cy: 236 };
+  if (hex.id === 'c01') return { cx: 257, cy: 619 };
+  const cnt = ROW_COUNTS[hex.row] ?? 5;
+  return {
+    cx: MARS_CX + (hex.col - (cnt - 1) / 2) * HEX_DX,
+    cy: MARS_CY + (hex.row - 4) * HEX_DY,
+  };
+}
+
+export function getHexNeighborhoodCamera(cx: number, cy: number): CameraBox {
+  const w = 480;
+  const h = w * (BOARD_H / BOARD_W);
+  return clampCamera({
+    x: cx - w / 2,
+    y: cy - h / 2,
+    w,
+    h,
+  });
 }
 
 export function hexPolygonPoints(cx: number, cy: number, rx: number, ry = rx): string {

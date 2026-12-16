@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CardDef, getCardOrThrow } from '@maaars/cards';
 import { PlayerCommand, PlayerView } from '@maaars/engine';
 import { Trophy } from 'lucide-react';
+import { CardGrid, CardGridModalShell } from './CardGridOverlay';
 import { CardView } from './CardView';
 
 export const SetupModal: React.FC<{
@@ -46,109 +47,26 @@ export const SetupModal: React.FC<{
   const canSubmit = Boolean(corpId) && remainingMc >= 0 && validPreludes;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4">
-      <div className="thin-scroll flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-y-auto overscroll-contain rounded-2xl border border-amber-500/40 bg-zinc-900 p-3 shadow-2xl sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
-          <div>
-            <h2 className="font-display text-lg font-black uppercase tracking-wider text-amber-300">
-              Corporation &amp; Initial Research · {viewer.name}
-            </h2>
-            <p className="text-xs text-zinc-400">
-              Choose 1 Corporation{view.options.prelude ? ', 2 Preludes,' : ''} and Project cards to keep (3 M€ each, free for Beginner Corp).
-            </p>
-          </div>
-          <div className="rounded-lg border border-amber-500/40 bg-zinc-950 px-3 py-1.5 text-right">
-            <div className="text-[10px] uppercase text-zinc-400">Starting M€ After Buy</div>
-            <div
-              className={`font-display text-lg font-black ${
-                remainingMc < 0 ? 'text-red-400' : 'text-emerald-300'
-              }`}
-            >
-              {remainingMc} M€
-            </div>
+    <CardGridModalShell
+      title={`Corporation & Initial Research · ${viewer.name}`}
+      subtitle={`Choose 1 Corporation${
+        view.options.prelude ? ', 2 Preludes,' : ''
+      } and Project cards to keep (3 M€ each, free for Beginner Corp).`}
+      maxWidthClass="max-w-5xl"
+      rightSlot={
+        <div className="rounded-lg border border-amber-500/40 bg-zinc-950 px-3 py-1 text-right">
+          <div className="text-[10px] uppercase text-zinc-400">Starting M€ After Buy</div>
+          <div
+            className={`font-display text-base font-black sm:text-lg ${
+              remainingMc < 0 ? 'text-red-400' : 'text-emerald-300'
+            }`}
+          >
+            {remainingMc} M€
           </div>
         </div>
-
-        {/* 1. Corporations */}
-        <div className="mt-4">
-          <div className="mb-2 text-xs font-bold uppercase tracking-wider text-zinc-300">
-            1. Select Corporation
-          </div>
-          <div className="flex flex-wrap justify-center gap-3 sm:justify-start">
-            {offer.corporationIds.map((id) => (
-              <CardView
-                key={id}
-                card={getCardOrThrow(id)}
-                size="md"
-                selected={corpId === id}
-                onClick={() => setCorpId(id)}
-                onInspect={onInspectCard}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* 2. Preludes */}
-        {view.options.prelude && offer.preludeIds.length > 0 && (
-          <div className="mt-5">
-            <div className="mb-2 text-xs font-bold uppercase tracking-wider text-fuchsia-300">
-              2. Select 2 Preludes ({preludeIds.length} / 2)
-            </div>
-            <div className="flex flex-wrap justify-center gap-3 sm:justify-start">
-              {offer.preludeIds.map((id) => {
-                const selected = preludeIds.includes(id);
-                return (
-                  <CardView
-                    key={id}
-                    card={getCardOrThrow(id)}
-                    size="sm"
-                    selected={selected}
-                    onInspect={onInspectCard}
-                    onClick={() =>
-                      setPreludeIds((prev) =>
-                        prev.includes(id)
-                          ? prev.filter((x) => x !== id)
-                          : prev.length < 2
-                            ? [...prev, id]
-                            : [prev[1], id],
-                      )
-                    }
-                  />
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* 3. Initial Project Cards */}
-        <div className="mt-5">
-          <div className="mb-2 text-xs font-bold uppercase tracking-wider text-sky-300">
-            {view.options.prelude ? '3.' : '2.'} Select Project Cards to Keep (
-            {isBeginner ? 'All 10 free!' : `${keepIds.length} kept · ${projectCost} M€`})
-          </div>
-          <div className="flex flex-wrap justify-center gap-2.5 sm:justify-start">
-            {offer.projectIds.map((id) => {
-              const selected = isBeginner || keepIds.includes(id);
-              return (
-                <CardView
-                  key={id}
-                  card={getCardOrThrow(id)}
-                  size="sm"
-                  selected={selected}
-                  onInspect={onInspectCard}
-                  onClick={() => {
-                    if (isBeginner) return;
-                    setKeepIds((prev) =>
-                      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-                    );
-                  }}
-                />
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="sticky bottom-0 -mx-3 -mb-3 mt-4 flex items-center justify-between gap-2 border-t border-zinc-800 bg-zinc-900/95 px-3 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5">
+      }
+      footer={
+        <div className="flex items-center justify-between gap-2">
           <div className="text-xs font-bold text-zinc-300">
             Remaining:{' '}
             <span
@@ -176,8 +94,90 @@ export const SetupModal: React.FC<{
             Confirm Setup &amp; Launch
           </button>
         </div>
+      }
+    >
+      {/* 1. Corporations */}
+      <div>
+        <div className="mb-2 text-xs font-bold uppercase tracking-wider text-zinc-300">
+          1. Select Corporation
+        </div>
+        <CardGrid>
+          {offer.corporationIds.map((id) => (
+            <CardView
+              key={id}
+              card={getCardOrThrow(id)}
+              fluid
+              size="md"
+              selected={corpId === id}
+              onClick={() => setCorpId(id)}
+              onInspect={onInspectCard}
+            />
+          ))}
+        </CardGrid>
       </div>
-    </div>
+
+      {/* 2. Preludes */}
+      {view.options.prelude && offer.preludeIds.length > 0 && (
+        <div className="mt-5">
+          <div className="mb-2 text-xs font-bold uppercase tracking-wider text-fuchsia-300">
+            2. Select 2 Preludes ({preludeIds.length} / 2)
+          </div>
+          <CardGrid>
+            {offer.preludeIds.map((id) => {
+              const selected = preludeIds.includes(id);
+              return (
+                <CardView
+                  key={id}
+                  card={getCardOrThrow(id)}
+                  fluid
+                  size="sm"
+                  selected={selected}
+                  onInspect={onInspectCard}
+                  onClick={() =>
+                    setPreludeIds((prev) =>
+                      prev.includes(id)
+                        ? prev.filter((x) => x !== id)
+                        : prev.length < 2
+                          ? [...prev, id]
+                          : [prev[1], id],
+                    )
+                  }
+                />
+              );
+            })}
+          </CardGrid>
+        </div>
+      )}
+
+      {/* 3. Initial Project Cards */}
+      <div className="mt-5">
+        <div className="mb-2 text-xs font-bold uppercase tracking-wider text-sky-300">
+          {view.options.prelude ? '3.' : '2.'} Select Project Cards to Keep (
+          {isBeginner ? 'All 10 free!' : `${keepIds.length} kept · ${projectCost} M€`})
+        </div>
+        <CardGrid>
+          {offer.projectIds.map((id) => {
+            const selected = isBeginner || keepIds.includes(id);
+            return (
+              <CardView
+                key={id}
+                card={getCardOrThrow(id)}
+                fluid
+                size="sm"
+                selected={selected}
+                onInspect={onInspectCard}
+                onClick={() => {
+                  if (isBeginner) return;
+                  setKeepIds((prev) =>
+                    prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+                  );
+                }}
+              />
+            );
+          })}
+        </CardGrid>
+      </div>
+    </CardGridModalShell>
   );
 };
 
@@ -217,32 +217,29 @@ export const ResearchModal: React.FC<{
 
   if (isDrafting) {
     return (
-      <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4">
-        <div className="thin-scroll max-h-[94dvh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-2xl border border-sky-500/40 bg-zinc-900 p-3 shadow-2xl sm:p-5">
-          <div className="border-b border-zinc-800 pb-3">
-            <h2 className="font-display text-lg font-black text-sky-300">
-              Generation {view.generation} · Research Draft ({viewer.name})
-            </h2>
-            <p className="text-xs text-zinc-400">
-              Pick 1 card to keep; pass remaining {draftHand.length - 1} to the{' '}
-              {view.generation % 2 === 0 ? 'left' : 'right'}.
-            </p>
-          </div>
-          <div className="mt-4 flex flex-wrap justify-center gap-3">
-            {draftHand.map((id) => (
-              <CardView
-                key={id}
-                card={getCardOrThrow(id)}
-                size="md"
-                onInspect={onInspectCard}
-                onClick={() =>
-                  onCommand({ type: 'SUBMIT_DRAFT', playerId: viewer.id, cardId: id })
-                }
-              />
-            ))}
-          </div>
-        </div>
-      </div>
+      <CardGridModalShell
+        title={`Generation ${view.generation} · Research Draft (${viewer.name})`}
+        subtitle={`Pick 1 card to keep; pass remaining ${draftHand.length - 1} to the ${
+          view.generation % 2 === 0 ? 'left' : 'right'
+        }.`}
+        borderAccentClass="border-sky-500/40"
+        titleColorClass="text-sky-300"
+      >
+        <CardGrid>
+          {draftHand.map((id) => (
+            <CardView
+              key={id}
+              card={getCardOrThrow(id)}
+              fluid
+              size="md"
+              onInspect={onInspectCard}
+              onClick={() =>
+                onCommand({ type: 'SUBMIT_DRAFT', playerId: viewer.id, cardId: id })
+              }
+            />
+          ))}
+        </CardGrid>
+      </CardGridModalShell>
     );
   }
 
@@ -250,43 +247,16 @@ export const ResearchModal: React.FC<{
   const canAfford = totalCost <= viewer.stock.megacredits;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4">
-      <div className="thin-scroll max-h-[94dvh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-2xl border border-amber-500/40 bg-zinc-900 p-3 shadow-2xl sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
-          <div>
-            <h2 className="font-display text-lg font-black text-amber-300">
-              Generation {view.generation} · Buy Research Cards ({viewer.name})
-            </h2>
-            <p className="text-xs text-zinc-400">
-              Select cards to buy into your hand for 3 M€ each (You have {viewer.stock.megacredits} M€).
-            </p>
-          </div>
-          <div className="font-display text-sm font-black text-emerald-300">
-            Selected: {buyIds.length} ({totalCost} M€)
-          </div>
+    <CardGridModalShell
+      title={`Generation ${view.generation} · Buy Research Cards (${viewer.name})`}
+      subtitle={`Select cards to buy into your hand for 3 M€ each (You have ${viewer.stock.megacredits} M€).`}
+      rightSlot={
+        <div className="font-display text-sm font-black text-emerald-300">
+          Selected: {buyIds.length} ({totalCost} M€)
         </div>
-
-        <div className="mt-4 flex flex-wrap justify-center gap-3">
-          {offer.map((id) => {
-            const selected = buyIds.includes(id);
-            return (
-              <CardView
-                key={id}
-                card={getCardOrThrow(id)}
-                size="md"
-                selected={selected}
-                onInspect={onInspectCard}
-                onClick={() =>
-                  setBuyIds((prev) =>
-                    prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-                  )
-                }
-              />
-            );
-          })}
-        </div>
-
-        <div className="sticky bottom-0 -mx-3 -mb-3 mt-4 flex justify-end border-t border-zinc-800 bg-zinc-900/95 px-3 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5">
+      }
+      footer={
+        <div className="flex justify-end">
           <button
             type="button"
             disabled={!canAfford}
@@ -302,8 +272,29 @@ export const ResearchModal: React.FC<{
             {buyIds.length === 0 ? 'Skip Buying (0 M€)' : `Buy ${buyIds.length} Card(s) (${totalCost} M€)`}
           </button>
         </div>
-      </div>
-    </div>
+      }
+    >
+      <CardGrid>
+        {offer.map((id) => {
+          const selected = buyIds.includes(id);
+          return (
+            <CardView
+              key={id}
+              card={getCardOrThrow(id)}
+              fluid
+              size="md"
+              selected={selected}
+              onInspect={onInspectCard}
+              onClick={() =>
+                setBuyIds((prev) =>
+                  prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+                )
+              }
+            />
+          );
+        })}
+      </CardGrid>
+    </CardGridModalShell>
   );
 };
 

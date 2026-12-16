@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { CARDS_BY_ID } from '@maaars/cards';
 import { createGame, PLAYER_COLORS, projectForPlayer } from '@maaars/engine';
 import { App } from '../App';
+import { PlayedCardGridOverlay } from '../components/CardGridOverlay';
 import { CardLightbox } from '../components/CardLightbox';
 import {
   buildWsrvCardUrl,
@@ -16,6 +17,8 @@ import { decomposeResourceCubes, PlayerBoardMat } from '../components/PlayerBoar
 import { PlayedCardsArea } from '../components/PlayedCardsArea';
 import { collectActiveCardIds } from '../hooks/usePreloadActiveCardScans';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
+import { BOARD_W } from '../utils/boardGeometry';
+import { computeNextWellAllocation } from '../utils/paymentHelpers';
 import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
 
 describe('@maaars/web tabletop UI', () => {
@@ -47,7 +50,9 @@ describe('@maaars/web tabletop UI', () => {
     expect(img.getAttribute('srcset')).toBeNull();
     expect(getSmallCardImageUrl(card, 'stack')).toBe(buildWsrvCardUrl(card.image.fullUrl, 160, 72));
 
-    // Real unified inline-SVG player cube replaces visible "Used" text pill
+    // Real unified inline-SVG player cube replaces visible "Used" text pill, and zero Tap buttons render on card
+    expect(screen.queryByTestId(/use-card-action/)).toBeNull();
+    expect(screen.queryByText(/Tap ⚡/)).toBeNull();
     const usedCube = screen.getByTestId('card-used-cube');
     expect(usedCube.querySelector('svg[viewBox="0 0 40 40"]')).toBeTruthy();
     expect(usedCube.className).not.toContain('border');
@@ -137,6 +142,7 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.getByTestId('card-resource-cubes')).toBeTruthy();
     expect(screen.queryByText(/Data-Driven Card & Trigger Definition/i)).toBeNull();
     expect(screen.queryByText(/Bucket/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Use Action/i })).toBeNull();
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -471,6 +477,7 @@ describe('@maaars/web tabletop UI', () => {
       ],
     });
     state.phase = 'ACTION_PHASE';
+    state.players[0].hand = ['birds'];
     state.players[0].stock.megacredits = 20;
     state.players[0].tr = 21;
     state.players[1].tr = 22;
@@ -577,19 +584,46 @@ describe('@maaars/web tabletop UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     expect(onCommand).toHaveBeenCalledWith({ type: 'PASS_GENERATION', playerId: 'p1' });
 
-    // Pure transparent Standard Projects hitbox (no yellow outline or graying box)
-    const powerPlantBtn = screen.getByRole('button', { name: 'Standard Project: Power Plant' });
-    const spRect = powerPlantBtn.querySelector('rect');
-    expect(spRect?.getAttribute('fill')).toBe('transparent');
-    expect(spRect?.getAttribute('stroke')).toBe('transparent');
+    // Pure transparent Standard Projects hitbox zooms cleanly on 1st tap; 2nd tap opens payment or Sell Patents confirm
+    onCommand.mockClear();
+    const spZoomBtn = screen.getByRole('button', { name: 'Zoom to Standard Projects' });
+    const spHitRect = spZoomBtn.querySelector('rect');
+    expect(spHitRect?.getAttribute('fill')).toBe('transparent');
+    expect(spHitRect?.getAttribute('stroke')).toBe('transparent');
 
-    fireEvent.click(powerPlantBtn);
-    expect(onCommand).toHaveBeenCalledWith({
-      type: 'STANDARD_PROJECT',
-      playerId: 'p1',
-      projectId: 'power_plant',
-      payment: { megacredits: 11, steel: 0, titanium: 0, heat: 0, microbes: 0 },
-    });
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(spZoomBtn);
+      expect(onCommand).not.toHaveBeenCalled();
+      expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
+
+      const powerPlantBtn = screen.getByRole('button', { name: 'Standard Project: Power Plant' });
+      fireEvent.click(powerPlantBtn);
+      expect(onCommand).not.toHaveBeenCalled();
+      expect(useTabletopUiStore.getState().paymentTarget).toEqual({
+        kind: 'standardProject',
+        projectId: 'power_plant',
+      });
+      expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
+
+      // 2nd tap on Sell Patents opens confirm dialog and dispatches STANDARD_PROJECT sell_patents
+      fireEvent.click(screen.getByRole('button', { name: 'Zoom to Standard Projects' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Standard Project: Sell Patents' }));
+      expect(screen.getByTestId('sell-patents-confirm-modal')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      expect(onCommand).toHaveBeenCalledWith({
+        type: 'STANDARD_PROJECT',
+        playerId: 'p1',
+        projectId: 'sell_patents',
+      });
+      expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
+
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
 
     // Single-finger downward drag on the unzoomed board cancels pull-to-refresh without changing viewBox
     expect(svg.style.touchAction).toBe('none');
@@ -620,41 +654,101 @@ describe('@maaars/web tabletop UI', () => {
     fireEvent.touchEnd(svg, { touches: [] });
 
     const zoomedViewBox = svg.getAttribute('viewBox')!.split(' ').map(Number);
-    expect(zoomedViewBox[2]).toBeLessThan(1773);
+    expect(zoomedViewBox[2]).toBeLessThan(BOARD_W);
   });
 
-  it('stacks Preludes above Corporation and Project cards vertically with low-res scans and unobstructed tags in PlayedCardsArea', () => {
+  it('zooms into tapped hex + 6 neighbors on 1st tap during selectSpace and places on 2nd tap', () => {
     const state = createGame({
-      seed: 'played-action-test',
+      seed: 'hex-zoom-test',
       players: [{ id: 'p1', name: 'Alice', color: 'yellow' }],
     });
     state.phase = 'ACTION_PHASE';
-    state.players[0].corporationId = 'helion';
-    state.players[0].tableau = [
-      'allied_bank',
-      'dome_farming',
-      'birds',
-      'ants',
-      'colonizer_training_camp',
-    ];
-    state.globals.oxygen = 13;
+    const validHexIds = state.spaces
+      .filter((s) => s.spaceType === 'land')
+      .slice(0, 5)
+      .map((s) => s.id);
+    const targetHexId = validHexIds[0];
+
+    state.pendingPrompt = {
+      id: 'prompt-greenery-1',
+      kind: 'selectSpace',
+      playerId: 'p1',
+      title: 'Select space for Greenery',
+      validSpaceIds: validHexIds,
+    } as any;
 
     const view = projectForPlayer(state, 'p1');
     const onCommand = vi.fn();
 
     const { container } = render(
-      <PlayedCardsArea
-        view={view}
-        inspectedPlayerId="p1"
-        canAct
-        onInspectCard={() => {}}
-        onCommand={onCommand}
-      />,
+      <MarsBoardStage view={view} canAct onCommand={onCommand} />,
     );
 
-    // Stacked cards render real low-res thumbnails (w=160 portrait / w=200 landscape), never full scans
+    const targetHexEl = container.querySelector(`[data-hex-id="${targetHexId}"]`)!;
+    expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
+
+    // 1st tap: smoothly zooms into neighborhood instead of immediately placing
+    fireEvent.click(targetHexEl);
+    expect(onCommand).not.toHaveBeenCalled();
+    expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
+
+    // 2nd tap: places on highlighted hex and zooms back out
+    fireEvent.click(targetHexEl);
+    expect(onCommand).toHaveBeenCalledWith({
+      type: 'RESPOND_PROMPT',
+      playerId: 'p1',
+      promptId: 'prompt-greenery-1',
+      spaceId: targetHexId,
+    });
+    expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
+  });
+
+  it('groups played cards cleanly, hides empty groups, opens 2-up scrollable grid, and supports tap-to-use vs hold-to-inspect', () => {
+    const state = createGame({
+      seed: 'played-grouped-test',
+      players: [{ id: 'p1', name: 'Alice', color: 'yellow' }],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.players[0].corporationId = 'helion';
+    state.players[0].stock.megacredits = 20;
+    state.players[0].stock.steel = 2;
+    state.players[0].tableau = [
+      'allied_bank',
+      'birds',
+      'aquifer_pumping',
+      'pets',
+      'earth_catapult',
+      'colonizer_training_camp',
+    ];
+    state.players[0].playedEvents = ['imported_hydrogen'];
+    state.players[0].cardResources.birds = 1;
+    state.globals.oxygen = 13;
+
+    const view = projectForPlayer(state, 'p1');
+    const onInspectCard = vi.fn();
+
+    const { container } = render(
+      <>
+        <PlayedCardsArea view={view} inspectedPlayerId="p1" />
+        <PlayedCardGridOverlay view={view} canAct onInspectCard={onInspectCard} />
+      </>,
+    );
+
+    // Zero Tap buttons anywhere
+    expect(screen.queryByTestId(/use-card-action/)).toBeNull();
+    expect(screen.queryByText(/Tap ⚡/)).toBeNull();
+
+    // All 6 non-empty groups render cleanly
+    expect(screen.getByTestId('played-group-corp')).toBeTruthy();
+    expect(screen.getByTestId('played-group-tap')).toBeTruthy();
+    expect(screen.getByTestId('played-group-trigger')).toBeTruthy();
+    expect(screen.getByTestId('played-group-continuous')).toBeTruthy();
+    expect(screen.getByTestId('played-group-automated')).toBeTruthy();
+    expect(screen.getByTestId('played-group-events')).toBeTruthy();
+
+    // Stacked cards keep low-res thumbnails and opaque stored resource cubes
     const imgs = Array.from(container.querySelectorAll('img')) as HTMLImageElement[];
-    expect(imgs).toHaveLength(6);
+    expect(imgs).toHaveLength(8);
     expect(
       imgs.every(
         (img) =>
@@ -663,44 +757,182 @@ describe('@maaars/web tabletop UI', () => {
           !img.src.includes('&w=1200&'),
       ),
     ).toBe(true);
+    expect(screen.getByTestId('card-resource-cubes')).toBeTruthy();
 
-    expect(screen.queryByText(/1\/Gen Actions/i)).toBeNull();
-    expect(screen.queryByText(/Played \(/i)).toBeNull();
-    expect(screen.queryByText(/Swipe up for Hand/i)).toBeNull();
+    // Clicking Tap group opens reusable 2-up scrollable CardGrid
+    fireEvent.click(screen.getByTestId('played-group-tap'));
+    const gridOverlay = screen.getByTestId('played-card-grid-overlay');
+    const grid = within(gridOverlay).getByTestId('card-grid');
+    expect(grid.className).toContain('grid-cols-2');
+    expect(within(grid).getAllByAltText(/Birds|Aquifer Pumping/)).toHaveLength(2);
 
-    // Leftmost column stacks Preludes above Corporation at top: 0px, 19px, 38px
-    const corpColumn = screen.getByTestId('played-corp-column');
-    const corpStackCards = Array.from(
-      corpColumn.querySelectorAll('[data-played-card-id]'),
-    ) as HTMLElement[];
-    expect(corpStackCards.map((el) => el.getAttribute('data-played-card-id'))).toEqual([
-      'allied_bank',
-      'dome_farming',
-      'helion',
-    ]);
-    expect(corpStackCards.map((el) => el.style.top)).toEqual(['0px', '19px', '38px']);
+    // Long-press on usable Tap card inspects full card instead of activating
+    vi.useFakeTimers();
+    try {
+      const birdsCell = gridOverlay.querySelector('[data-grid-card-id="birds"]')!;
+      fireEvent.touchStart(birdsCell, {
+        touches: [{ clientX: 120, clientY: 220 }],
+      });
+      act(() => {
+        vi.advanceTimersByTime(460);
+      });
+      fireEvent.touchEnd(birdsCell, { changedTouches: [] });
+      fireEvent.click(within(birdsCell as HTMLElement).getByAltText('Birds'));
+      expect(onInspectCard).toHaveBeenCalledWith(CARDS_BY_ID.birds);
+      expect(useTabletopUiStore.getState().confirmDialog).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
 
-    // Right columns stack projects vertically at top: 0px, 27px, ...
-    const projectsCols = screen.getByTestId('played-projects-columns');
-    const activeColCards = Array.from(
-      projectsCols.firstElementChild!.querySelectorAll('[data-played-card-id]'),
-    ) as HTMLElement[];
-    expect(activeColCards.map((el) => el.getAttribute('data-played-card-id'))).toEqual([
-      'birds',
-      'ants',
-    ]);
-    expect(activeColCards.map((el) => el.style.top)).toEqual(['0px', '27px']);
-
-    // 1/Gen Tap button stays unobstructed at left-[4px] top-[4px] and still triggers action
-    const birdsBtn = screen.getByTestId('use-card-action-birds');
-    expect(birdsBtn.className).toContain('left-[4px]');
-    expect(birdsBtn.className).toContain('top-[4px]');
-    fireEvent.click(birdsBtn);
-    expect(onCommand).toHaveBeenCalledWith({
-      type: 'USE_CARD_ACTION',
-      playerId: 'p1',
+    // Short tap on free usable card (Birds) opens "Are you sure?" confirm modal
+    fireEvent.click(within(gridOverlay).getByAltText('Birds'));
+    expect(useTabletopUiStore.getState().confirmDialog).toEqual({
+      kind: 'cardAction',
       cardId: 'birds',
-      payment: undefined,
     });
+
+    // Short tap on M€-cost Tap card (Aquifer Pumping) switches straight to Player Mat payment mode
+    act(() => {
+      useTabletopUiStore.getState().setConfirmDialog(null);
+    });
+    fireEvent.click(within(gridOverlay).getByAltText('Aquifer Pumping'));
+    expect(useTabletopUiStore.getState().paymentTarget).toEqual({
+      kind: 'cardAction',
+      cardId: 'aquifer_pumping',
+    });
+    expect(screen.queryByTestId('played-card-grid-overlay')).toBeNull();
+
+    // Tapping a card in Continuous group inspects full card
+    fireEvent.click(screen.getByTestId('played-group-continuous'));
+    const continuousOverlay = screen.getByTestId('played-card-grid-overlay');
+    fireEvent.click(within(continuousOverlay).getByAltText('Earth Catapult'));
+    expect(onInspectCard).toHaveBeenCalledWith(CARDS_BY_ID.earth_catapult);
+  });
+
+  it('pays for hand cards interactively via Player Mat Gold/Silver/Copper cubes and supports Android Back LIFO stack', () => {
+    expect(computeNextWellAllocation(0, 14, 1, 13, 10)).toBe(10);
+    expect(computeNextWellAllocation(10, 14, 1, 3, 5)).toBe(13);
+    expect(computeNextWellAllocation(0, 5, 2, 3, 'all')).toBe(2);
+
+    const state = createGame({
+      seed: 'payment-back-e2e',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.activePlayerIndex = 0;
+    state.players[0].corporationId = 'tharsis_republic';
+    state.players[0].stock = {
+      megacredits: 15,
+      steel: 3,
+      titanium: 0,
+      plants: 0,
+      energy: 0,
+      heat: 4,
+    };
+    state.players[0].hand = ['deep_well_heating', 'terraforming_ganymede'];
+    state.players[0].tableau = ['allied_bank', 'birds'];
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(state));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+
+    // Open Hand carousel via keyboard shortcut and verify Deep Well Heating (13 M€, building tag) is centered
+    fireEvent.keyDown(window, { key: 'h' });
+    const handOverlay = screen.getByTestId('hand-carousel-overlay');
+    expect(handOverlay.getAttribute('data-hand-open')).toBe('true');
+
+    // Tapping playable card opens Map-over-Card payment overlay & keeps Player Mat un-darkened (no bottom contextual-sheet)
+    fireEvent.click(within(handOverlay).getByAltText('Deep Well Heating'));
+    expect(handOverlay.getAttribute('data-hand-open')).toBe('false');
+    expect(screen.queryByTestId('contextual-sheet')).toBeNull();
+
+    const payOverlay = screen.getByTestId('card-payment-map-overlay');
+    expect(payOverlay).toBeTruthy();
+    expect(screen.getByTestId('payment-progress').textContent).toBe('0 / 13 M€');
+    expect((screen.getByTestId('payment-confirm-btn') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByTestId('played-cards-dim-scrim').length).toBeGreaterThanOrEqual(1);
+
+    // Ineligible wells (heat without Helion, plants, energy, titanium with 0 stock) are dimmed on Player Mat
+    expect(screen.getByTestId('payment-well-dim-heat')).toBeTruthy();
+    expect(screen.getByTestId('payment-well-megacredits')).toBeTruthy();
+    expect(screen.getByTestId('payment-well-steel')).toBeTruthy();
+
+    // Tap M€ well -> shows Gold(10), Silver(5), Copper(1), Use All, Reset
+    fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+    expect(screen.getByTestId('payment-cube-picker')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('pay-cube-silver'));
+    fireEvent.click(screen.getByTestId('pay-cube-copper'));
+    fireEvent.click(screen.getByTestId('pay-cube-copper'));
+    expect(screen.getByTestId('payment-progress').textContent).toBe('7 / 13 M€');
+    expect(screen.getByTestId('payment-well-used-megacredits').textContent).toBe('-7');
+
+    // Tap Steel well -> Use All adds 3 Steel (6 M€) -> 13 / 13 M€ -> Play Card!
+    fireEvent.click(screen.getByTestId('payment-well-steel'));
+    fireEvent.click(screen.getByTestId('pay-cube-all'));
+    expect(screen.getByTestId('payment-progress').textContent).toBe('13 / 13 M€');
+    const confirmBtn = screen.getByTestId('payment-confirm-btn') as HTMLButtonElement;
+    expect(confirmBtn.disabled).toBe(false);
+
+    // Reset Steel removes it cleanly, then Use All restores it
+    fireEvent.click(screen.getByTestId('pay-cube-reset'));
+    expect(screen.getByTestId('payment-progress').textContent).toBe('7 / 13 M€');
+    fireEvent.click(screen.getByTestId('pay-cube-all'));
+    expect(screen.getByTestId('payment-progress').textContent).toBe('13 / 13 M€');
+
+    fireEvent.click(confirmBtn);
+    expect(screen.queryByTestId('card-payment-map-overlay')).toBeNull();
+    // Deep Well Heating moved into Automated group in PlayedCardsArea
+    expect(
+      within(screen.getByTestId('played-group-automated')).getByAltText('Deep Well Heating'),
+    ).toBeTruthy();
+
+    // Tapping unplayable Terraforming Ganymede (cost 33 M€ > remaining resources) opens CardLightbox
+    fireEvent.keyDown(window, { key: 'h' });
+    fireEvent.click(within(handOverlay).getByAltText('Terraforming Ganymede'));
+    expect(screen.getByTestId('card-lightbox')).toBeTruthy();
+
+    // Android Back stack unwinds cleanly: Lightbox -> Hand -> Board Zoom -> Leave Game Confirm -> Dismiss -> Leave
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom to Standard Projects' }));
+    expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
+
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(screen.queryByTestId('card-lightbox')).toBeNull();
+    expect(handOverlay.getAttribute('data-hand-open')).toBe('true');
+
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(handOverlay.getAttribute('data-hand-open')).toBe('false');
+    expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
+
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
+
+    // Next Back at bare tabletop opens "Leave Game?" confirm instead of exiting
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(screen.getByTestId('leave-game-confirm-modal')).toBeTruthy();
+
+    // Back again dismisses Leave confirm and stays in game
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(screen.queryByTestId('leave-game-confirm-modal')).toBeNull();
+    expect(screen.getByTestId('tabletop-stage')).toBeTruthy();
+
+    // Trigger Leave confirm and tap Leave -> returns to Launchpad
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
+    expect(screen.getByText('MAAARS')).toBeTruthy();
   });
 });

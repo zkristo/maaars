@@ -1,20 +1,42 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CreateGameConfig, PlayerCommand } from '@maaars/engine';
+import { CardDef, getCardOrThrow } from '@maaars/cards';
+import {
+  canPlayProjectCard,
+  CreateGameConfig,
+  PaymentSpec,
+  PlayerCommand,
+} from '@maaars/engine';
 import {
   GameSessionSnapshot,
   LocalTransport,
   PartyTransport,
 } from '@maaars/multiplayer';
+import { PlayedCardGridOverlay } from './components/CardGridOverlay';
 import { CardLightbox } from './components/CardLightbox';
+import { CardPaymentMapOverlay } from './components/CardPaymentMapOverlay';
+import { ConfirmDialogModal } from './components/ConfirmDialogModal';
 import { HandCarouselOverlay } from './components/HandCarouselOverlay';
 import { LauncherScreen } from './components/LauncherScreen';
 import { MarsBoardStage } from './components/MarsBoardStage';
 import { GameOverModal, ResearchModal, SetupModal } from './components/PhaseOverlays';
+import { PlayerMatPaymentSession } from './components/PlayerBoardMat';
 import { PlayerMatPager } from './components/PlayerMatPager';
 import { RightContextRail } from './components/RightContextRail';
+import { useBackNavigationStack } from './hooks/useBackNavigationStack';
 import { usePreloadActiveCardScans } from './hooks/usePreloadActiveCardScans';
 import { useTabletopUiStore } from './store/useTabletopUiStore';
-import { buildCardActionCommand, canActivateCardAction } from './utils/viewHelpers';
+import {
+  computeNextWellAllocation,
+  computePaidTotal,
+  PaymentWellKey,
+  resolvePaymentContext,
+  ZERO_PAYMENT,
+} from './utils/paymentHelpers';
+import {
+  buildCardActionCommand,
+  getCardActionCostInfo,
+  viewToQueryState,
+} from './utils/viewHelpers';
 
 interface RootSwipeState {
   startX: number;
@@ -34,16 +56,22 @@ export function App() {
   const [partyTransport, setPartyTransport] = useState<PartyTransport | null>(null);
   const [snapshot, setSnapshot] = useState<GameSessionSnapshot | null>(null);
   const [dragProgress, setDragProgress] = useState<number | null>(null);
+  const [paymentDraft, setPaymentDraft] = useState<PaymentSpec>(ZERO_PAYMENT);
+  const [activePaymentWell, setActivePaymentWell] = useState<PaymentWellKey | null>(null);
 
   const {
     handOpen,
     inspectedPlayerId,
-    selectedHandCardId,
+    expandedPlayedGroup,
+    paymentTarget,
+    confirmDialog,
     lightboxCard,
     setHandOpen,
     toggleHand,
     setInspectedPlayerId,
-    setSelectedHandCardId,
+    setExpandedPlayedGroup,
+    setPaymentTarget,
+    setConfirmDialog,
     setLightboxCard,
     resetUi,
   } = useTabletopUiStore();
@@ -124,7 +152,10 @@ export function App() {
   };
 
   const view = snapshot?.view ?? null;
+  const isPlaying = Boolean(view && snapshot?.status === 'playing');
+  useBackNavigationStack(isPlaying);
   usePreloadActiveCardScans(view);
+
   const pendingPromptId = view?.pendingPrompt?.id;
   const pendingPromptKind = view?.pendingPrompt?.kind;
   const pendingPromptPlayer = view?.pendingPrompt?.playerId;
@@ -137,7 +168,6 @@ export function App() {
       pendingPromptKind === 'selectSpace'
     ) {
       setHandOpen(false);
-      setSelectedHandCardId(null);
     }
   }, [
     pendingPromptId,
@@ -145,8 +175,40 @@ export function App() {
     pendingPromptPlayer,
     currentViewerId,
     setHandOpen,
-    setSelectedHandCardId,
   ]);
+
+  const paymentTargetKey = paymentTarget
+    ? paymentTarget.kind === 'standardProject'
+      ? `sp:${paymentTarget.projectId}`
+      : `${paymentTarget.kind}:${paymentTarget.cardId}`
+    : '';
+
+  useEffect(() => {
+    setPaymentDraft(ZERO_PAYMENT);
+    setActivePaymentWell(null);
+  }, [paymentTargetKey, view?.generation, view?.actionsTakenThisTurn, view?.activePlayerIndex]);
+
+  const resolvedPayment =
+    view && paymentTarget ? resolvePaymentContext(view, paymentTarget) : null;
+
+  useEffect(() => {
+    if (paymentTarget && !resolvedPayment) {
+      setPaymentTarget(null);
+    }
+  }, [paymentTarget, resolvedPayment, setPaymentTarget]);
+
+  useEffect(() => {
+    if (!paymentTargetKey || !resolvedPayment) return;
+    if (view?.viewerId) {
+      setInspectedPlayerId(view.viewerId);
+    }
+    const stage = stageScrollRef.current;
+    if (stage?.scrollTo) {
+      stage.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (stage) {
+      stage.scrollTop = 0;
+    }
+  }, [paymentTargetKey, Boolean(resolvedPayment), view?.viewerId, setInspectedPlayerId]);
 
   const viewer = view?.players.find((p) => p.id === view.viewerId);
   const activePlayer = view ? view.players[view.activePlayerIndex] : undefined;
@@ -160,15 +222,10 @@ export function App() {
     ? view.players.find((p) => p.id === inspectedId) ?? viewer
     : undefined;
 
-  const hasValidSelectedCard = Boolean(
-    view && selectedHandCardId && view.viewerPrivate?.hand.includes(selectedHandCardId),
-  );
-
   const showContextualSheet = Boolean(
     view &&
       viewer &&
       ((isPromptForViewer && view.pendingPrompt?.kind !== 'selectSpace') ||
-        (!isPromptForViewer && hasValidSelectedCard) ||
         (!isPromptForViewer &&
           canAct &&
           view.phase === 'PRELUDE_PHASE' &&
@@ -176,10 +233,12 @@ export function App() {
         (!isPromptForViewer && canAct && view.phase === 'FINAL_GREENERY_PHASE')),
   );
 
-  const isPlaying = Boolean(view && snapshot?.status === 'playing');
   const hasBlockingOverlay = Boolean(
     !isPlaying ||
       lightboxCard ||
+      confirmDialog ||
+      paymentTarget ||
+      expandedPlayedGroup ||
       view?.phase === 'SETUP_CHOICE' ||
       view?.phase === 'RESEARCH_PHASE' ||
       view?.phase === 'GAME_OVER',
@@ -350,7 +409,7 @@ export function App() {
     if (!isPlaying) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (blockedGlobalSwipeRef.current || e.metaKey || e.ctrlKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
+      const target = e.target instanceof Element ? e.target : null;
       if (
         target?.closest('input, select, textarea, [contenteditable="true"], [role="dialog"]') ||
         document.querySelector('[role="dialog"]')
@@ -404,26 +463,92 @@ export function App() {
       (view.options.soloMode || view.actionsTakenThisTurn === 0),
   );
 
+  const handleActivateHandCard = (card: CardDef, playable: boolean) => {
+    if (playable) {
+      setPaymentTarget({ kind: 'projectCard', cardId: card.id });
+    } else {
+      setLightboxCard(card);
+    }
+  };
+
+  const playerMatPaymentSession: PlayerMatPaymentSession | null = resolvedPayment
+    ? {
+        cost: resolvedPayment.cost,
+        paidTotal: computePaidTotal(paymentDraft, resolvedPayment.caps),
+        payment: paymentDraft,
+        caps: resolvedPayment.caps,
+        maxAmounts: resolvedPayment.maxAmounts,
+        activeWell: activePaymentWell,
+        onSelectWell: (well) => setActivePaymentWell(well),
+        onAddCubes: (well, delta) => {
+          setPaymentDraft((prev) => {
+            const paid = computePaidTotal(prev, resolvedPayment.caps);
+            const remainingNeed = Math.max(0, resolvedPayment.cost - paid);
+            const nextVal = computeNextWellAllocation(
+              prev[well],
+              resolvedPayment.maxAmounts[well],
+              resolvedPayment.unitValues[well],
+              remainingNeed,
+              delta,
+            );
+            return nextVal === prev[well] ? prev : { ...prev, [well]: nextVal };
+          });
+        },
+        onResetWell: (well) => {
+          setPaymentDraft((prev) => (prev[well] === 0 ? prev : { ...prev, [well]: 0 }));
+        },
+      }
+    : null;
+
+  const confirmActionCard =
+    confirmDialog?.kind === 'cardAction' ? getCardOrThrow(confirmDialog.cardId) : null;
+  const confirmActionCostInfo = confirmActionCard
+    ? getCardActionCostInfo(confirmActionCard)
+    : null;
+
+  const lightboxEffectiveCost =
+    lightboxCard && viewer && view.viewerPrivate?.hand.includes(lightboxCard.id)
+      ? canPlayProjectCard(viewToQueryState(view), viewer.id, lightboxCard).effectiveCost
+      : undefined;
+
   return (
     <div
       ref={tabletopRootRef}
       data-testid="tabletop-root"
       className="relative flex h-full w-full flex-col overflow-hidden bg-zinc-950 text-zinc-100 select-none"
     >
-      {/* Full-Width Tabletop Stage: Tharsis Board + Sliding Player Mat Pager */}
+      {/* Full-Width Tabletop Stage: Tharsis Board (+ Optional Payment Card) + Un-darkened Player Mat */}
       <div
         ref={stageScrollRef}
         data-testid="tabletop-stage"
         className="thin-scroll flex min-h-0 flex-1 w-full flex-col overflow-y-auto overscroll-contain bg-zinc-950"
       >
-        <div className="aspect-[1773/1500] w-full shrink-0">
+        <div className="relative aspect-[1773/1500] w-full shrink-0">
           <MarsBoardStage view={view} canAct={canAct} onCommand={handleCommand} />
+          {resolvedPayment && (
+            <CardPaymentMapOverlay
+              context={resolvedPayment}
+              payment={paymentDraft}
+              onChangeMicrobes={(next) =>
+                setPaymentDraft((p) => ({ ...p, microbes: next }))
+              }
+              onCancel={() => setPaymentTarget(null)}
+              onConfirm={() => {
+                const cmd = resolvedPayment.buildCommand(paymentDraft);
+                setPaymentTarget(null);
+                handleCommand(cmd);
+              }}
+            />
+          )}
         </div>
+
         <PlayerMatPager
           view={view}
           inspectedPlayerId={inspectedId}
           canAct={canAct}
           handOpen={handOpen}
+          paymentSession={playerMatPaymentSession}
+          disableSwipe={Boolean(expandedPlayedGroup || confirmDialog)}
           onChangeInspectedPlayerId={setInspectedPlayerId}
           onInspectCard={setLightboxCard}
           onCommand={handleCommand}
@@ -431,7 +556,7 @@ export function App() {
       </div>
 
       {/* Single Floating Next / Pass Button */}
-      {!handOpen && (canEndTurn || canPassGen) && viewer && (
+      {!handOpen && !resolvedPayment && !expandedPlayedGroup && (canEndTurn || canPassGen) && viewer && (
         <button
           type="button"
           data-testid="turn-action-btn"
@@ -456,11 +581,15 @@ export function App() {
       {/* Wheel-of-Fortune 3D Hand Carousel Overlay (smooth swipe-up / swipe-down) */}
       <HandCarouselOverlay
         view={view}
+        canAct={canAct}
         openProgress={openProgress}
         isDraggingVertical={isDraggingVertical}
         onClose={() => setHandOpen(false)}
-        onSelectHandCard={setSelectedHandCardId}
+        onActivateHandCard={handleActivateHandCard}
       />
+
+      {/* Reusable 2-Up Scrollable Grid for Played Card Groups */}
+      <PlayedCardGridOverlay view={view} canAct={canAct} onInspectCard={setLightboxCard} />
 
       {/* Floating Error Toast */}
       {snapshot?.error && (
@@ -476,7 +605,7 @@ export function App() {
         </div>
       )}
 
-      {/* Contextual Prompt / Card Payment / Prelude Sheet */}
+      {/* Contextual Engine Prompt / Prelude / Final Greenery Sheet */}
       {showContextualSheet && (
         <div
           data-testid="contextual-sheet"
@@ -485,10 +614,8 @@ export function App() {
           <RightContextRail
             view={view}
             inspectedPlayerId={inspectedId}
-            selectedHandCardId={selectedHandCardId}
             canAct={canAct}
             mode="sheet"
-            onClearSelectedCard={() => setSelectedHandCardId(null)}
             onInspectCard={setLightboxCard}
             onCommand={handleCommand}
           />
@@ -506,24 +633,49 @@ export function App() {
         <GameOverModal view={view} onLeaveToMenu={handleLeaveToMenu} />
       )}
 
+      {/* Card Action Confirmation Modal */}
+      {confirmActionCard && confirmActionCostInfo && (
+        <ConfirmDialogModal
+          testId="card-action-confirm-modal"
+          title={`Use ${confirmActionCard.name}?`}
+          confirmTone="sky"
+          message={
+            confirmActionCostInfo.nonMcCostSummary
+              ? `Are you sure you want to spend ${confirmActionCostInfo.nonMcCostSummary} to activate ${confirmActionCard.name}? (${confirmActionCard.description})`
+              : `Are you sure you want to activate ${confirmActionCard.name}? (${confirmActionCard.description})`
+          }
+          onCancel={() => setConfirmDialog(null)}
+          onConfirm={() => {
+            const cmd = buildCardActionCommand(view, confirmActionCard);
+            setConfirmDialog(null);
+            setExpandedPlayedGroup(null);
+            if (cmd) handleCommand(cmd);
+          }}
+        />
+      )}
+
+      {/* Root Android-Back Leave Game Confirmation Modal */}
+      {confirmDialog?.kind === 'leaveGame' && (
+        <ConfirmDialogModal
+          testId="leave-game-confirm-modal"
+          title="Leave Game?"
+          message="Are you sure you want to leave the current game and return to the Launchpad?"
+          cancelLabel="Stay"
+          confirmLabel="Leave"
+          confirmTone="danger"
+          onCancel={() => setConfirmDialog(null)}
+          onConfirm={handleLeaveToMenu}
+        />
+      )}
+
       <CardLightbox
         card={lightboxCard}
         resourceCount={lightboxCard ? inspectedPlayer?.cardResources[lightboxCard.id] ?? 0 : 0}
+        effectiveCost={lightboxEffectiveCost}
         actionUsed={Boolean(
           lightboxCard && inspectedPlayer?.usedActionCardIds.includes(lightboxCard.id),
         )}
         playerColor={inspectedPlayer?.color}
-        canUseAction={Boolean(
-          lightboxCard &&
-            viewer &&
-            inspectedPlayer?.id === viewer.id &&
-            canActivateCardAction(view, lightboxCard, canAct),
-        )}
-        onUseAction={() => {
-          if (!lightboxCard) return;
-          const cmd = buildCardActionCommand(view, lightboxCard);
-          if (cmd) handleCommand(cmd);
-        }}
         onClose={() => setLightboxCard(null)}
       />
     </div>

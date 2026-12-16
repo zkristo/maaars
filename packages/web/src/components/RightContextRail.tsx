@@ -1,11 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CardDef, getCardOrThrow, THARSIS_BOARD } from '@maaars/cards';
 import {
-  buildDefaultPayment,
-  canPlayProjectCard,
   checkRequirementSpec,
-  getPaymentCapabilities,
-  PaymentSpec,
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
@@ -15,24 +11,19 @@ import {
   cardHasRepeatableAction,
   viewToQueryState,
 } from '../utils/viewHelpers';
-import { ResourceBadge } from './ResourceIcons';
 
 export const RightContextRail: React.FC<{
   view: PlayerView;
   inspectedPlayerId: string;
-  selectedHandCardId: string | null;
   canAct: boolean;
   mode?: 'full' | 'sheet' | 'actionsOnly';
-  onClearSelectedCard: () => void;
   onInspectCard: (card: CardDef) => void;
   onCommand: (cmd: PlayerCommand) => void;
 }> = ({
   view,
   inspectedPlayerId,
-  selectedHandCardId,
   canAct,
   mode = 'full',
-  onClearSelectedCard,
   onInspectCard,
   onCommand,
 }) => {
@@ -48,44 +39,8 @@ export const RightContextRail: React.FC<{
       ? view.pendingPrompt
       : null;
 
-  const selectedCard =
-    selectedHandCardId && view.viewerPrivate?.hand.includes(selectedHandCardId)
-      ? getCardOrThrow(selectedHandCardId)
-      : null;
-
-  const selectedCheck =
-    selectedCard && viewer ? canPlayProjectCard(queryState, viewer.id, selectedCard) : null;
-
-  const selectedCaps =
-    selectedCard && viewer && selectedCheck
-      ? getPaymentCapabilities(queryState, viewer.id, {
-          cost: selectedCheck.effectiveCost,
-          tags: selectedCard.tags,
-          reserveHeat: selectedCard.id === 'local_heat_trapping' ? 5 : 0,
-        })
-      : null;
-
-  const [payment, setPayment] = useState<PaymentSpec>({
-    megacredits: 0,
-    steel: 0,
-    titanium: 0,
-    heat: 0,
-    microbes: 0,
-  });
   const [pickedCards, setPickedCards] = useState<string[]>([]);
   const [sliderAmount, setSliderAmount] = useState<number>(1);
-
-  useEffect(() => {
-    if (selectedCard && viewer && selectedCheck) {
-      setPayment(
-        buildDefaultPayment(queryState, viewer.id, {
-          cost: selectedCheck.effectiveCost,
-          tags: selectedCard.tags,
-          reserveHeat: selectedCard.id === 'local_heat_trapping' ? 5 : 0,
-        }),
-      );
-    }
-  }, [selectedHandCardId, view.generation, view.actionsTakenThisTurn, viewer?.stock.megacredits]);
 
   useEffect(() => {
     if (prompt?.kind === 'selectCard') {
@@ -117,15 +72,6 @@ export const RightContextRail: React.FC<{
   ].filter(
     (c) => (c.observers && c.observers.length > 0) || (c.modifiers && c.modifiers.length > 0),
   );
-
-  const paidTotal =
-    selectedCaps
-      ? payment.megacredits +
-        payment.steel * selectedCaps.steelValue +
-        payment.titanium * selectedCaps.titaniumValue +
-        payment.heat +
-        payment.microbes * selectedCaps.microbeValue
-      : 0;
 
   const content = (
     <>
@@ -203,7 +149,10 @@ export const RightContextRail: React.FC<{
           {prompt.kind === 'selectCard' && (
             <div className="mt-2 flex flex-col gap-1.5">
               <div className="text-[10px] text-zinc-300">
-                Select {prompt.minSelect === prompt.maxSelect ? prompt.minSelect : `${prompt.minSelect}–${prompt.maxSelect}`}
+                Select{' '}
+                {prompt.minSelect === prompt.maxSelect
+                  ? prompt.minSelect
+                  : `${prompt.minSelect}–${prompt.maxSelect}`}
                 {prompt.buyCost ? ` (${prompt.buyCost} M€ each)` : ''}
               </div>
               <div className="thin-scroll flex max-h-48 flex-col gap-1 overflow-y-auto">
@@ -326,149 +275,7 @@ export const RightContextRail: React.FC<{
         </div>
       )}
 
-      {/* 2. Smart Card Play & Payment Tray */}
-      {showPromptAndPlay && !prompt && selectedCard && viewer && selectedCheck && selectedCaps && (
-        <div className="rounded-lg border border-amber-500/60 bg-zinc-950/85 p-2.5">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="text-xs font-extrabold text-amber-300">{selectedCard.name}</div>
-              <div className="text-[10px] text-zinc-400">
-                Cost: <strong className="text-zinc-100">{selectedCheck.effectiveCost} M€</strong>
-                {selectedCheck.effectiveCost !== selectedCard.cost
-                  ? ` (was ${selectedCard.cost})`
-                  : ''}
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => onInspectCard(selectedCard)}
-                className="rounded border border-zinc-700 px-2 py-0.5 text-[11px] font-semibold text-zinc-300 hover:border-amber-400 hover:text-amber-200"
-              >
-                Inspect
-              </button>
-              <button
-                type="button"
-                onClick={onClearSelectedCard}
-                className="rounded border border-zinc-700 px-2 py-0.5 text-[11px] font-semibold text-zinc-300 hover:border-zinc-500 hover:text-white"
-              >
-                Clear
-              </button>
-            </div>
-          </div>
-
-          <p className="mt-1.5 text-[10.5px] leading-snug text-zinc-300">
-            {selectedCard.description}
-          </p>
-
-          {!selectedCheck.ok ? (
-            <div className="mt-2 rounded border border-red-500/40 bg-red-950/40 px-2 py-1 text-[11px] font-semibold text-red-200">
-              {selectedCheck.reason}
-            </div>
-          ) : (
-            <div className="mt-2 space-y-1.5">
-              {/* Currency steppers */}
-              {[
-                {
-                  key: 'megacredits' as const,
-                  label: 'M€ (1)',
-                  max: viewer.stock.megacredits,
-                  enabled: true,
-                },
-                {
-                  key: 'steel' as const,
-                  label: `Steel (${selectedCaps.steelValue})`,
-                  max: viewer.stock.steel,
-                  enabled: selectedCaps.canUseSteel && viewer.stock.steel > 0,
-                },
-                {
-                  key: 'titanium' as const,
-                  label: `Titan (${selectedCaps.titaniumValue})`,
-                  max: viewer.stock.titanium,
-                  enabled: selectedCaps.canUseTitanium && viewer.stock.titanium > 0,
-                },
-                {
-                  key: 'heat' as const,
-                  label: 'Heat (1)',
-                  max: viewer.stock.heat,
-                  enabled: selectedCaps.canUseHeat && viewer.stock.heat > 0,
-                },
-                {
-                  key: 'microbes' as const,
-                  label: `Microbes (${selectedCaps.microbeValue})`,
-                  max: selectedCaps.availableMicrobes,
-                  enabled: selectedCaps.availableMicrobes > 0 && selectedCaps.microbeValue > 0,
-                },
-              ]
-                .filter((row) => row.enabled)
-                .map((row) => (
-                  <div
-                    key={row.key}
-                    className="flex items-center justify-between rounded bg-zinc-900 px-2 py-1 text-[11px]"
-                  >
-                    <span className="flex items-center gap-1.5 text-zinc-200">
-                      <ResourceBadge
-                        resource={row.key === 'microbes' ? 'microbe' : row.key}
-                        size={13}
-                      />
-                      {row.label}
-                    </span>
-                    <div className="flex items-center gap-1.5 font-mono">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPayment((p) => ({
-                            ...p,
-                            [row.key]: Math.max(0, p[row.key] - 1),
-                          }))
-                        }
-                        className="h-7 w-7 rounded bg-zinc-800 text-sm font-bold text-zinc-100 hover:bg-zinc-700 active:bg-amber-500 active:text-zinc-950"
-                      >
-                        -
-                      </button>
-                      <span className="w-6 text-center font-bold">{payment[row.key]}</span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPayment((p) => ({
-                            ...p,
-                            [row.key]: Math.min(row.max, p[row.key] + 1),
-                          }))
-                        }
-                        className="h-7 w-7 rounded bg-zinc-800 text-sm font-bold text-zinc-100 hover:bg-zinc-700 active:bg-amber-500 active:text-zinc-950"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-                ))}
-
-              <button
-                type="button"
-                disabled={
-                  !canAct ||
-                  view.phase !== 'ACTION_PHASE' ||
-                  paidTotal < selectedCheck.effectiveCost
-                }
-                onClick={() => {
-                  onCommand({
-                    type: 'PLAY_CARD',
-                    playerId: viewer.id,
-                    cardId: selectedCard.id,
-                    payment,
-                  });
-                  onClearSelectedCard();
-                }}
-                className="w-full rounded-md bg-gradient-to-b from-amber-400 to-amber-600 py-2 text-xs font-black text-zinc-950 shadow hover:from-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Play Card ({paidTotal}/{selectedCheck.effectiveCost} M€)
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 3. Prelude Phase Quick Trigger when viewer has Preludes */}
+      {/* 2. Prelude Phase Quick Trigger when viewer has Preludes */}
       {showPromptAndPlay &&
         !prompt &&
         view.phase === 'PRELUDE_PHASE' &&
@@ -502,7 +309,7 @@ export const RightContextRail: React.FC<{
           </div>
         )}
 
-      {/* 4. Final Greenery Prompt */}
+      {/* 3. Final Greenery Prompt */}
       {showPromptAndPlay && !prompt && view.phase === 'FINAL_GREENERY_PHASE' && canAct && viewer && (
         <div className="rounded-lg border-2 border-emerald-500/70 bg-emerald-950/35 p-2.5">
           <div className="text-xs font-extrabold text-emerald-200">
@@ -534,69 +341,69 @@ export const RightContextRail: React.FC<{
         </div>
       )}
 
-      {/* 5. Ready 1/Gen Blue & Corp Actions */}
+      {/* 4. Ready 1/Gen Blue & Corp Actions (desktop inspector helper when mode='full') */}
       {showActionsAndPassives && (
         <div>
           <div className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-400">
             1/Gen Actions ({inspected.name})
           </div>
-        {actionCards.length === 0 ? (
-          <div className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-2.5 py-2 text-[11px] text-zinc-500">
-            No repeatable Blue or Corporation actions in play yet.
-          </div>
-        ) : (
-          <div className="flex flex-col gap-1.5">
-            {actionCards.map((card) => {
-              const used = inspected.usedActionCardIds.includes(card.id);
-              const isViewer = viewer?.id === inspected.id;
-              const canUse = isViewer && canActivateCardAction(view, card, canAct);
+          {actionCards.length === 0 ? (
+            <div className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-2.5 py-2 text-[11px] text-zinc-500">
+              No repeatable Blue or Corporation actions in play yet.
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              {actionCards.map((card) => {
+                const used = inspected.usedActionCardIds.includes(card.id);
+                const isViewer = viewer?.id === inspected.id;
+                const canUse = isViewer && canActivateCardAction(view, card, canAct);
 
-              return (
-                <div
-                  key={card.id}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-sky-700/40 bg-zinc-950/75 px-2.5 py-1.5"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onInspectCard(card)}
-                    className="min-w-0 flex-1 text-left"
+                return (
+                  <div
+                    key={card.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-sky-700/40 bg-zinc-950/75 px-2.5 py-1.5"
                   >
-                    <div className="truncate text-xs font-bold text-sky-200 hover:underline">
-                      {card.name}
-                    </div>
-                    <div className="truncate text-[10px] text-zinc-400">
-                      {card.resourceType ? `Tokens: ${inspected.cardResources[card.id] ?? 0} · ` : ''}
-                      {card.description}
-                    </div>
-                  </button>
-                  {isViewer && (
                     <button
                       type="button"
-                      disabled={!canUse}
-                      onClick={() => {
-                        const cmd = buildCardActionCommand(view, card);
-                        if (cmd) onCommand(cmd);
-                      }}
-                      className={`shrink-0 rounded px-3 py-1.5 text-[11px] font-extrabold transition ${
-                        used
-                          ? 'border border-zinc-700 bg-zinc-800 text-zinc-500'
-                          : canUse
-                            ? 'bg-sky-500 text-zinc-950 hover:bg-sky-400'
-                            : 'border border-zinc-700 bg-zinc-900 text-zinc-500'
-                      }`}
+                      onClick={() => onInspectCard(card)}
+                      className="min-w-0 flex-1 text-left"
                     >
-                      {used ? 'Used' : 'Tap'}
+                      <div className="truncate text-xs font-bold text-sky-200 hover:underline">
+                        {card.name}
+                      </div>
+                      <div className="truncate text-[10px] text-zinc-400">
+                        {card.resourceType ? `Tokens: ${inspected.cardResources[card.id] ?? 0} · ` : ''}
+                        {card.description}
+                      </div>
                     </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
+                    {isViewer && (
+                      <button
+                        type="button"
+                        disabled={!canUse}
+                        onClick={() => {
+                          const cmd = buildCardActionCommand(view, card);
+                          if (cmd) onCommand(cmd);
+                        }}
+                        className={`shrink-0 rounded px-3 py-1.5 text-[11px] font-extrabold transition ${
+                          used
+                            ? 'border border-zinc-700 bg-zinc-800 text-zinc-500'
+                            : canUse
+                              ? 'bg-sky-500 text-zinc-950 hover:bg-sky-400'
+                              : 'border border-zinc-700 bg-zinc-900 text-zinc-500'
+                        }`}
+                      >
+                        {used ? 'Used' : 'Use'}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
-      {/* 6. Active Observers & Modifiers Summary */}
+      {/* 5. Active Observers & Modifiers Summary */}
       {showActionsAndPassives && passiveCards.length > 0 && (
         <div>
           <div className="mb-1 text-[10px] font-bold uppercase tracking-widest text-zinc-400">

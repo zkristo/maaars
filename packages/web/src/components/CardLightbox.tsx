@@ -9,8 +9,6 @@ export const CardLightbox: React.FC<{
   effectiveCost?: number;
   actionUsed?: boolean;
   playerColor?: PlayerColor;
-  canUseAction?: boolean;
-  onUseAction?: () => void;
   onClose: () => void;
 }> = ({
   card,
@@ -18,8 +16,6 @@ export const CardLightbox: React.FC<{
   effectiveCost,
   actionUsed = false,
   playerColor = 'yellow',
-  canUseAction = false,
-  onUseAction,
   onClose,
 }) => {
   useEffect(() => {
@@ -66,20 +62,6 @@ export const CardLightbox: React.FC<{
           playerColor={playerColor}
         />
       </div>
-
-      {canUseAction && onUseAction && !actionUsed && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onUseAction();
-            onClose();
-          }}
-          className="rounded-lg bg-sky-500 px-5 py-2 text-xs font-black uppercase text-zinc-950 shadow-2xl hover:bg-sky-400"
-        >
-          Use Action ⚡
-        </button>
-      )}
     </div>
   );
 };

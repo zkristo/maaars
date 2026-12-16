@@ -15,14 +15,13 @@ export interface CardViewProps {
   effectiveCost?: number;
   resourceCount?: number;
   actionUsed?: boolean;
-  canUseAction?: boolean;
+  highlightAction?: boolean;
   playerColor?: PlayerColor;
   selected?: boolean;
   lockedReason?: string;
   preferSchematic?: boolean;
   onClick?: () => void;
   onInspect?: (card: CardDef) => void;
-  onUseAction?: () => void;
 }
 
 const SIZE_CLASSES: Record<
@@ -252,14 +251,13 @@ export const CardView: React.FC<CardViewProps> = ({
   effectiveCost,
   resourceCount = 0,
   actionUsed = false,
-  canUseAction = false,
+  highlightAction = false,
   playerColor = 'yellow',
   selected = false,
   lockedReason,
   preferSchematic = false,
   onClick,
   onInspect,
-  onUseAction,
 }) => {
   const [imgStage, setImgStage] = useState<'wsrv' | 'direct' | 'schematic'>('wsrv');
 
@@ -284,7 +282,7 @@ export const CardView: React.FC<CardViewProps> = ({
   const imgLoading = isFullInspect || size === 'carousel' ? 'eager' : 'lazy';
   const hasDiscount =
     effectiveCost !== undefined && card.cost !== undefined && effectiveCost !== card.cost;
-  const hasLeftActionOverlay = Boolean((canUseAction && onUseAction && !actionUsed) || actionUsed);
+  const hasLeftActionOverlay = Boolean(actionUsed);
 
   const actionUsedPos = stacked
     ? 'left-[5px] top-[5px]'
@@ -308,7 +306,9 @@ export const CardView: React.FC<CardViewProps> = ({
       } ${
         selected
           ? 'ring-2 ring-amber-400 shadow-[0_0_18px_rgba(245,158,11,0.45)] -translate-y-1'
-          : 'hover:-translate-y-0.5'
+          : highlightAction
+            ? 'ring-2 ring-sky-400/85 shadow-[0_0_14px_rgba(56,189,248,0.35)] hover:-translate-y-0.5'
+            : 'hover:-translate-y-0.5'
       }`}
       title={lockedReason ? `${card.name} — ${lockedReason}` : card.name}
     >
@@ -359,24 +359,6 @@ export const CardView: React.FC<CardViewProps> = ({
           <ResourceCubeCluster amount={resourceCount} sizeScale={size === 'lg' ? 'lg' : 'card'} />
           <span className="sr-only">×{resourceCount}</span>
         </div>
-      )}
-
-      {/* Ready 1/Gen Action Button on Played Card */}
-      {canUseAction && onUseAction && !actionUsed && (
-        <button
-          type="button"
-          data-testid={`use-card-action-${card.id}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onUseAction();
-          }}
-          className={`absolute ${
-            stacked ? 'left-[4px] top-[4px]' : 'right-1.5 top-1.5'
-          } z-20 rounded border border-sky-200 bg-sky-500 px-1.5 py-0.5 text-[9.5px] font-black uppercase text-zinc-950 shadow-lg hover:bg-sky-400`}
-          title={`Use 1/Generation action on ${card.name}`}
-        >
-          Tap ⚡
-        </button>
       )}
 
       {/* Player Ownership Cube on Tapped 1/Gen Action Card */}

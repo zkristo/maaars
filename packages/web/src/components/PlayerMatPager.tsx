@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CardDef } from '@maaars/cards';
 import { PlayerCommand, PlayerView } from '@maaars/engine';
 import { PlayedCardsArea } from './PlayedCardsArea';
-import { PlayerBoardMat } from './PlayerBoardMat';
+import { PlayerBoardMat, PlayerMatPaymentSession } from './PlayerBoardMat';
 
 interface PagerDragState {
   mode: 'touch' | 'mouse';
@@ -30,6 +30,8 @@ export const PlayerMatPager: React.FC<{
   inspectedPlayerId: string;
   canAct: boolean;
   handOpen: boolean;
+  paymentSession?: PlayerMatPaymentSession | null;
+  disableSwipe?: boolean;
   onChangeInspectedPlayerId: (id: string) => void;
   onInspectCard: (card: CardDef) => void;
   onCommand: (cmd: PlayerCommand) => void;
@@ -38,6 +40,8 @@ export const PlayerMatPager: React.FC<{
   inspectedPlayerId,
   canAct,
   handOpen,
+  paymentSession = null,
+  disableSwipe = false,
   onChangeInspectedPlayerId,
   onInspectCard,
   onCommand,
@@ -56,8 +60,8 @@ export const PlayerMatPager: React.FC<{
   playerIdsRef.current = view.players.map((p) => p.id);
   const activeIdxRef = useRef(activeIdx);
   activeIdxRef.current = activeIdx;
-  const handOpenRef = useRef(handOpen);
-  handOpenRef.current = handOpen;
+  const swipeBlockedRef = useRef(handOpen || Boolean(paymentSession) || disableSwipe);
+  swipeBlockedRef.current = handOpen || Boolean(paymentSession) || disableSwipe;
   const onChangeRef = useRef(onChangeInspectedPlayerId);
   onChangeRef.current = onChangeInspectedPlayerId;
 
@@ -103,7 +107,7 @@ export const PlayerMatPager: React.FC<{
     };
 
     const canStartGesture = (target: EventTarget | null) => {
-      if (playerIdsRef.current.length <= 1 || handOpenRef.current) return false;
+      if (playerIdsRef.current.length <= 1 || swipeBlockedRef.current) return false;
       const el = target instanceof Element ? target : null;
       if (el?.closest('[role="dialog"], input, select, textarea')) return false;
       if (hasHorizontalScrollOverflow(target, pager)) return false;
@@ -253,6 +257,7 @@ export const PlayerMatPager: React.FC<{
                 inspectedPlayerId={player.id}
                 canAct={canAct}
                 bare
+                paymentSession={player.id === view.viewerId ? paymentSession : null}
                 onInspectCard={onInspectCard}
                 onCommand={onCommand}
               />
@@ -261,9 +266,7 @@ export const PlayerMatPager: React.FC<{
               <PlayedCardsArea
                 view={view}
                 inspectedPlayerId={player.id}
-                canAct={canAct}
-                onInspectCard={onInspectCard}
-                onCommand={onCommand}
+                dimmed={Boolean(paymentSession)}
               />
             </div>
           </div>

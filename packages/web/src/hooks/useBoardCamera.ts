@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import {
   BOARD_H,
@@ -10,6 +10,7 @@ import {
 
 const LOUPE_HOLD_MS = 500;
 const LOUPE_CANCEL_MOVE_PX = 10;
+const CAMERA_ZOOM_DURATION_MS = 200;
 
 type TouchGestureState =
   | { kind: 'none' }
@@ -26,6 +27,7 @@ type TouchGestureState =
 
 export function useBoardCamera() {
   const [camera, setCamera] = useState<CameraBox>(FULL_CAMERA);
+  const [pendingZoomed, setPendingZoomed] = useState<boolean | null>(null);
   const [loupePoint, setLoupePoint] = useState<{ x: number; y: number } | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const cameraRef = useRef<CameraBox>(FULL_CAMERA);
@@ -44,14 +46,79 @@ export function useBoardCamera() {
   const loupeTimerRef = useRef<number | null>(null);
   const loupeActiveRef = useRef(false);
   const ignoreNextClickRef = useRef(false);
+  const animRafRef = useRef<number | null>(null);
 
   const setBoardLoupeActive = useTabletopUiStore((s) => s.setBoardLoupeActive);
   const setBoardZoomed = useTabletopUiStore((s) => s.setBoardZoomed);
+  const boardZoomResetSeq = useTabletopUiStore((s) => s.boardZoomResetSeq);
+  const prevResetSeqRef = useRef(boardZoomResetSeq);
 
-  const updateCamera = (next: CameraBox) => {
+  const cancelCameraAnim = useCallback(() => {
+    if (animRafRef.current !== null) {
+      window.cancelAnimationFrame(animRafRef.current);
+      animRafRef.current = null;
+    }
+  }, []);
+
+  const updateCamera = useCallback((next: CameraBox) => {
     cameraRef.current = next;
     setCamera(next);
-  };
+  }, []);
+
+  const animateCameraTo = useCallback(
+    (rawTarget: CameraBox) => {
+      const target = clampCamera(rawTarget);
+      const willBeZoomed = target.w < BOARD_W - 2;
+      cancelCameraAnim();
+      setPendingZoomed(willBeZoomed);
+      setBoardZoomed(willBeZoomed);
+
+      const start = cameraRef.current;
+      if (
+        Math.abs(start.x - target.x) < 0.5 &&
+        Math.abs(start.y - target.y) < 0.5 &&
+        Math.abs(start.w - target.w) < 0.5
+      ) {
+        updateCamera(target);
+        setPendingZoomed(null);
+        return;
+      }
+
+      const startTime = performance.now();
+
+      const step = (now: number) => {
+        const t = Math.min(1, Math.max(0, (now - startTime) / CAMERA_ZOOM_DURATION_MS));
+        const ease = 1 - (1 - t) ** 3;
+        updateCamera({
+          x: start.x + (target.x - start.x) * ease,
+          y: start.y + (target.y - start.y) * ease,
+          w: start.w + (target.w - start.w) * ease,
+          h: start.h + (target.h - start.h) * ease,
+        });
+        if (t < 1) {
+          animRafRef.current = window.requestAnimationFrame(step);
+        } else {
+          animRafRef.current = null;
+          updateCamera(target);
+          setPendingZoomed(null);
+        }
+      };
+
+      animRafRef.current = window.requestAnimationFrame(step);
+    },
+    [cancelCameraAnim, setBoardZoomed, updateCamera],
+  );
+
+  const zoomToCamera = useCallback(
+    (target: CameraBox) => {
+      animateCameraTo(target);
+    },
+    [animateCameraTo],
+  );
+
+  const resetCamera = useCallback(() => {
+    animateCameraTo(FULL_CAMERA);
+  }, [animateCameraTo]);
 
   const getSvgMetrics = () => {
     const svg = svgRef.current;
@@ -112,6 +179,8 @@ export function useBoardCamera() {
     if (!svg) return;
 
     const seedPinch = (touches: TouchList) => {
+      cancelCameraAnim();
+      setPendingZoomed(null);
       const t0 = touches[0];
       const t1 = touches[1];
       const dist = Math.max(12, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
@@ -223,6 +292,8 @@ export function useBoardCamera() {
           }
           if (!g.moved && dist < 8) return;
           clearLoupeTimer();
+          cancelCameraAnim();
+          setPendingZoomed(null);
           e.preventDefault();
           g.moved = true;
           ignoreNextClickRef.current = true;
@@ -274,6 +345,8 @@ export function useBoardCamera() {
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
+      cancelCameraAnim();
+      setPendingZoomed(null);
       const { left, top, width, height } = getSvgMetrics();
       const cam = cameraRef.current;
       const fx = (e.clientX - left) / width;
@@ -347,6 +420,8 @@ export function useBoardCamera() {
     }
     if (!drag.canPan || (!drag.moved && dist < 8)) return;
     drag.moved = true;
+    cancelCameraAnim();
+    setPendingZoomed(null);
     const rect = svgRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return;
     updateCamera(
@@ -373,20 +448,28 @@ export function useBoardCamera() {
     }
   };
 
-  const isZoomed = camera.w < BOARD_W - 2;
+  const isZoomed = pendingZoomed !== null ? pendingZoomed : camera.w < BOARD_W - 2;
 
   useEffect(() => {
     setBoardZoomed(isZoomed);
   }, [isZoomed, setBoardZoomed]);
 
   useEffect(() => {
+    if (boardZoomResetSeq !== prevResetSeqRef.current) {
+      prevResetSeqRef.current = boardZoomResetSeq;
+      resetCamera();
+    }
+  }, [boardZoomResetSeq, resetCamera]);
+
+  useEffect(() => {
     return () => {
       clearLoupeTimer();
+      cancelCameraAnim();
       loupeActiveRef.current = false;
       setBoardZoomed(false);
       setBoardLoupeActive(false);
     };
-  }, [setBoardLoupeActive, setBoardZoomed]);
+  }, [cancelCameraAnim, setBoardLoupeActive, setBoardZoomed]);
 
   return {
     camera,
@@ -394,6 +477,8 @@ export function useBoardCamera() {
     loupePoint,
     svgRef,
     ignoreNextClickRef,
+    zoomToCamera,
+    resetCamera,
     handlePointerDown,
     handlePointerMove,
     handlePointerEnd,

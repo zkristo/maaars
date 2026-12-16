@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { getCardOrThrow } from '@maaars/cards';
+import { CardDef, getCardOrThrow } from '@maaars/cards';
 import { canPlayProjectCard, PlayerView } from '@maaars/engine';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { viewToQueryState } from '../utils/viewHelpers';
@@ -54,12 +54,13 @@ function getCarouselTransform(offset: number) {
 
 export const HandCarouselOverlay: React.FC<{
   view: PlayerView;
+  canAct: boolean;
   openProgress: number;
   isDraggingVertical: boolean;
   onClose: () => void;
-  onSelectHandCard: (cardId: string | null) => void;
-}> = ({ view, openProgress, isDraggingVertical, onClose, onSelectHandCard }) => {
-  const { handOpen, handIndex, selectedHandCardId, setHandIndex } = useTabletopUiStore();
+  onActivateHandCard: (card: CardDef, playable: boolean) => void;
+}> = ({ view, canAct, openProgress, isDraggingVertical, onClose, onActivateHandCard }) => {
+  const { handOpen, handIndex, setHandIndex } = useTabletopUiStore();
   const [renderPos, setRenderPos] = useState<number>(handIndex);
   const [isDraggingHoriz, setIsDraggingHoriz] = useState(false);
 
@@ -492,14 +493,20 @@ export const HandCarouselOverlay: React.FC<{
                   size="carousel"
                   effectiveCost={check?.effectiveCost}
                   playerColor={viewer?.color}
-                  selected={selectedHandCardId === card.id}
                   onClick={() => {
                     if (ignoreCardClickRef.current) return;
                     if (absOffset >= 0.45) {
                       targetSnapRef.current = idx;
                       startPhysicsLoop();
                     } else {
-                      onSelectHandCard(selectedHandCardId === card.id ? null : card.id);
+                      const playable = Boolean(
+                        viewer &&
+                          canAct &&
+                          !view.pendingPrompt &&
+                          view.phase === 'ACTION_PHASE' &&
+                          check?.ok,
+                      );
+                      onActivateHandCard(card, playable);
                     }
                   }}
                 />
