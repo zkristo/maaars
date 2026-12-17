@@ -10,10 +10,58 @@ export const TABLETOP_ASSET_URLS = {
   specialTile: `${DIZED_TM_BASE}/0898a89c-adeb-4231-9878-2c306445deca-d41d8cd98f00b204e9800998ecf8427e.png`,
 } as const;
 
+export interface CardTileCropSpec {
+  cardId: string;
+  srcW: 1500;
+  srcH: 2100;
+  cx: number;
+  cy: number;
+  cw: number;
+  ch: number;
+}
+
+/**
+ * Calibrated pointy-top hex bounding boxes inside the 1500x2100 official card scans
+ * so capital and all 10 special tiles crop directly from their printed card tiles.
+ */
+export const CARD_CROPPED_TILE_SPECS: Readonly<Record<string, CardTileCropSpec>> = {
+  capital: { cardId: 'capital', srcW: 1500, srcH: 2100, cx: 665, cy: 1072, cw: 190, ch: 217 },
+  nuclear_zone: { cardId: 'nuclear_zone', srcW: 1500, srcH: 2100, cx: 332, cy: 1369, cw: 192, ch: 222 },
+  natural_preserve: { cardId: 'natural_preserve', srcW: 1500, srcH: 2100, cx: 208, cy: 1300, cw: 200, ch: 231 },
+  mining_rights: { cardId: 'mining_rights', srcW: 1500, srcH: 2100, cx: 174, cy: 1374, cw: 190, ch: 219 },
+  mining_area: { cardId: 'mining_area', srcW: 1500, srcH: 2100, cx: 191, cy: 1324, cw: 190, ch: 219 },
+  ecological_zone: { cardId: 'ecological_zone', srcW: 1500, srcH: 2100, cx: 104, cy: 1490, cw: 186, ch: 215 },
+  lava_flows: { cardId: 'lava_flows', srcW: 1500, srcH: 2100, cx: 872, cy: 1364, cw: 192, ch: 222 },
+  mohole_area: { cardId: 'mohole_area', srcW: 1500, srcH: 2100, cx: 500, cy: 1439, cw: 192, ch: 222 },
+  commercial_district: { cardId: 'commercial_district', srcW: 1500, srcH: 2100, cx: 191, cy: 1616, cw: 190, ch: 219 },
+  industrial_center: { cardId: 'industrial_center', srcW: 1500, srcH: 2100, cx: 222, cy: 1548, cw: 190, ch: 219 },
+  restricted_area: { cardId: 'restricted_area', srcW: 1500, srcH: 2100, cx: 332, cy: 1550, cw: 192, ch: 222 },
+};
+
+function encodeWsrvSourceUrl(rawUrl: string): string {
+  return encodeURIComponent(rawUrl).replace(/'/g, '%27');
+}
+
 /**
  * Build a WebP resized image URL via wsrv.nl for fast mobile loading.
  */
 export function buildWsrvAssetUrl(rawUrl: string, width: number, quality = 88): string {
-  const encoded = encodeURIComponent(rawUrl).replace(/'/g, '%27');
+  const encoded = encodeWsrvSourceUrl(rawUrl);
   return `https://wsrv.nl/?url=${encoded}&w=${width}&output=webp&q=${quality}`;
+}
+
+/**
+ * Build a server-side cropped WebP URL via wsrv.nl for extracting tile art from card scans.
+ */
+export function buildWsrvCropUrl(
+  rawUrl: string,
+  cx: number,
+  cy: number,
+  cw: number,
+  ch: number,
+  width: number,
+  quality = 90,
+): string {
+  const encoded = encodeWsrvSourceUrl(rawUrl);
+  return `https://wsrv.nl/?url=${encoded}&cx=${cx}&cy=${cy}&cw=${cw}&ch=${ch}&w=${width}&output=webp&q=${quality}`;
 }

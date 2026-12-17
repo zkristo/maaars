@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { STANDARD_PROJECTS_BY_ID, THARSIS_BOARD } from '@maaars/cards';
+import { CARDS_BY_ID, STANDARD_PROJECTS_BY_ID, THARSIS_BOARD } from '@maaars/cards';
 import {
   buildDefaultPayment,
   evaluateAwardValue,
@@ -48,7 +48,12 @@ import {
   STANDARD_PROJECTS_PANEL_RECT,
   TILE_INTRINSICS,
 } from '../utils/boardGeometry';
-import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
+import {
+  buildWsrvAssetUrl,
+  buildWsrvCropUrl,
+  CARD_CROPPED_TILE_SPECS,
+  TABLETOP_ASSET_URLS,
+} from '../utils/tabletopAssets';
 import { viewToQueryState } from '../utils/viewHelpers';
 import {
   BOARD_PLAYER_CUBE_SIZE,
@@ -191,6 +196,54 @@ export const MarsBoardStage: React.FC<{
     );
   };
 
+  const renderCardCroppedTileImage = (
+    kind: string,
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+  ) => {
+    const spec = CARD_CROPPED_TILE_SPECS[kind];
+    const card = spec ? CARDS_BY_ID[spec.cardId] : undefined;
+    if (!spec || !card || bgStage === 'vector') {
+      return null;
+    }
+    // Slight overscan ensures zero grey card background leaks past the clipped hex edges.
+    const overscan = 1.03;
+    const targetW = Math.sqrt(3) * rx * overscan;
+    const targetH = 2 * ry * overscan;
+
+    if (bgStage === 'wsrv') {
+      return (
+        <image
+          data-tile-art={kind}
+          href={buildWsrvCropUrl(card.image.fullUrl, spec.cx, spec.cy, spec.cw, spec.ch, 180, 90)}
+          x={cx - targetW / 2}
+          y={cy - targetH / 2}
+          width={targetW}
+          height={targetH}
+          preserveAspectRatio="none"
+        />
+      );
+    }
+
+    const imgW = targetW * (spec.srcW / spec.cw);
+    const imgH = targetH * (spec.srcH / spec.ch);
+    const imgX = cx - ((spec.cx + spec.cw / 2) / spec.srcW) * imgW;
+    const imgY = cy - ((spec.cy + spec.ch / 2) / spec.srcH) * imgH;
+    return (
+      <image
+        data-tile-art={kind}
+        href={encodeURI(card.image.fullUrl)}
+        x={imgX}
+        y={imgY}
+        width={imgW}
+        height={imgH}
+        preserveAspectRatio="none"
+      />
+    );
+  };
+
   const renderTileOverlay = (
     hex: HexState,
     cx: number,
@@ -240,13 +293,16 @@ export const MarsBoardStage: React.FC<{
           <g style={{ pointerEvents: 'none' }} data-tile-kind={hex.tile.kind}>
             <g clipPath={`url(#${clipId})`}>
               {hex.tile.kind === 'capital' ? (
-                renderCapitalTileSvg({
-                  cx,
-                  cy,
-                  rx,
-                  ry,
-                  points: hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8),
-                })
+                <>
+                  {renderCapitalTileSvg({
+                    cx,
+                    cy,
+                    rx,
+                    ry,
+                    points: hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8),
+                  })}
+                  {bgStage !== 'vector' && renderCardCroppedTileImage('capital', cx, cy, rx, ry)}
+                </>
               ) : (
                 <>
                   <polygon
@@ -283,9 +339,7 @@ export const MarsBoardStage: React.FC<{
                   ry,
                   points: hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8),
                 })}
-                {hex.tile.kind === 'nuclear_zone' &&
-                  bgStage !== 'vector' &&
-                  renderTileImage('special', cx, cy, rx, ry)}
+                {bgStage !== 'vector' && renderCardCroppedTileImage(hex.tile.kind, cx, cy, rx, ry)}
               </g>
               {renderPlayerCubeSvg(
                 cx,

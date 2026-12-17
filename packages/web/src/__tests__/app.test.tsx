@@ -20,7 +20,12 @@ import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { BOARD_W } from '../utils/boardGeometry';
 import { getCardRedArrowPos } from '../utils/cardLayoutGeometry';
 import { appendThrownCubes, computeNextWellAllocation } from '../utils/paymentHelpers';
-import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
+import {
+  buildWsrvAssetUrl,
+  buildWsrvCropUrl,
+  CARD_CROPPED_TILE_SPECS,
+  TABLETOP_ASSET_URLS,
+} from '../utils/tabletopAssets';
 
 describe('@maaars/web tabletop UI', () => {
   beforeEach(() => {
@@ -983,12 +988,20 @@ describe('@maaars/web tabletop UI', () => {
     expect(arrowWrapper.style.left).toBe(`${unmiArrow.leftPct}%`);
     expect(arrowWrapper.style.top).toBe(`${unmiArrow.topPct}%`);
 
-    // Board renders white Capital tile + distinct special tiles (no Nuclear Zone reuse for non-nuclear)
+    // Board renders official card-cropped tile artwork for capital & all special tiles above vector fallbacks
     state.spaces.find((s) => s.id === '12')!.tile = { kind: 'capital', ownerId: 'p1' };
     state.spaces.find((s) => s.id === '15')!.tile = { kind: 'mining_area', ownerId: 'p1' };
     state.spaces.find((s) => s.id === '22')!.tile = { kind: 'lava_flows', ownerId: 'p2' };
     state.spaces.find((s) => s.id === '31')!.tile = { kind: 'natural_preserve', ownerId: 'p1' };
     state.spaces.find((s) => s.id === '40')!.tile = { kind: 'nuclear_zone', ownerId: 'p2' };
+
+    const cropEntries = Object.entries(CARD_CROPPED_TILE_SPECS);
+    expect(cropEntries).toHaveLength(11);
+    for (const [, spec] of cropEntries) {
+      const card = CARDS_BY_ID[spec.cardId];
+      expect(card).toBeTruthy();
+      expect(card.image.fullUrl).toContain('cards.hadronikle.com');
+    }
 
     const selfView = projectForPlayer(state, 'p1');
     const { container: boardContainer } = render(
@@ -999,11 +1012,39 @@ describe('@maaars/web tabletop UI', () => {
     expect(boardContainer.querySelector('[data-tile-visual="mining_area"]')).toBeTruthy();
     expect(boardContainer.querySelector('[data-tile-visual="lava_flows"]')).toBeTruthy();
     expect(boardContainer.querySelector('[data-tile-visual="natural_preserve"]')).toBeTruthy();
+    expect(boardContainer.querySelector('[data-tile-visual="nuclear_zone"]')).toBeTruthy();
 
-    const miningImages = boardContainer.querySelectorAll('[data-hex-id="15"] image');
-    expect(miningImages).toHaveLength(0);
-    const nuclearImages = boardContainer.querySelectorAll('[data-hex-id="40"] image');
-    expect(nuclearImages.length).toBeGreaterThanOrEqual(1);
+    const expectedHexTiles: Array<[string, string]> = [
+      ['12', 'capital'],
+      ['15', 'mining_area'],
+      ['22', 'lava_flows'],
+      ['31', 'natural_preserve'],
+      ['40', 'nuclear_zone'],
+    ];
+    const seenHrefs = new Set<string>();
+    const dizedSpecialWsrv = buildWsrvAssetUrl(TABLETOP_ASSET_URLS.specialTile, 180, 88);
+    for (const [hexId, kind] of expectedHexTiles) {
+      const spec = CARD_CROPPED_TILE_SPECS[kind];
+      const expectedHref = buildWsrvCropUrl(
+        CARDS_BY_ID[spec.cardId].image.fullUrl,
+        spec.cx,
+        spec.cy,
+        spec.cw,
+        spec.ch,
+        180,
+        90,
+      );
+      const artImg = boardContainer.querySelector(
+        `[data-hex-id="${hexId}"] image[data-tile-art="${kind}"]`,
+      );
+      expect(artImg).toBeTruthy();
+      const href = artImg!.getAttribute('href') ?? '';
+      expect(href).toBe(expectedHref);
+      expect(href).toContain(`&cx=${spec.cx}&cy=${spec.cy}&cw=${spec.cw}&ch=${spec.ch}`);
+      expect(href).not.toBe(dizedSpecialWsrv);
+      expect(seenHrefs.has(href)).toBe(false);
+      seenHrefs.add(href);
+    }
   });
 
   it('tosses non-overlapping Gold/Silver/Copper cubes onto the card and returns tapped cubes to wells', () => {
