@@ -28,7 +28,7 @@ export const DevModeDrawer: React.FC<{
   transport: LocalTransport;
   state: GameState;
   activeBrush: DevTileBrush | null;
-  onSetBrush: (brush: DevTileBrush | null) => void;
+  onSetBrush: (brush: DevTileBrush | null, opts?: { returnToDrawer?: boolean }) => void;
   onInspectPlayerChange: (playerId: string) => void;
   onClose: () => void;
 }> = ({
@@ -695,8 +695,10 @@ export const DevModeDrawer: React.FC<{
                   type="button"
                   data-testid="dev-start-paint-btn"
                   onClick={() => {
-                    onSetBrush({ kind: selectedBrushKind, ownerId: brushOwnerId });
-                    onClose();
+                    onSetBrush(
+                      { kind: selectedBrushKind, ownerId: brushOwnerId },
+                      { returnToDrawer: true },
+                    );
                   }}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-black uppercase text-zinc-950 hover:bg-emerald-400"
                 >

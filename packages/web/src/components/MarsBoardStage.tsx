@@ -598,7 +598,15 @@ export const MarsBoardStage: React.FC<{
                     setConfirmDialog({ kind: 'sellPatents', playerId: viewer.id });
                   } else {
                     resetCamera();
-                    setPaymentTarget({ kind: 'standardProject', projectId: sp.id });
+                    setPaymentTarget(
+                      { kind: 'standardProject', projectId: sp.id },
+                      {
+                        returnTo: {
+                          kind: 'boardZoom',
+                          camera: STANDARD_PROJECTS_CAMERA,
+                        },
+                      },
+                    );
                   }
                 }}
                 className={legal ? 'cursor-pointer' : 'cursor-default'}

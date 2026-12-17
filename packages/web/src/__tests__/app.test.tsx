@@ -1247,4 +1247,160 @@ describe('@maaars/web tabletop UI', () => {
       window.history.replaceState(null, '', origSearch);
     }
   });
+
+  it('always unwinds browser Back to the exact previous screen without jumping out to New Game', () => {
+    const fireBack = () => {
+      act(() => {
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+    };
+
+    // 1. Launcher -> Explorer -> Lightbox -> Back (closes Lightbox, stays Explorer) -> Back (returns to Local Tabletop)
+    localStorage.clear();
+    const { unmount } = render(<App />);
+    fireEvent.click(screen.getByText(/268-Card & Trigger Explorer/i));
+    expect(screen.getByPlaceholderText(/Search 268 cards/i)).toBeTruthy();
+
+    fireEvent.click(document.querySelector('[data-card-id]')!);
+    expect(screen.getByTestId('card-lightbox')).toBeTruthy();
+
+    fireBack();
+    expect(screen.queryByTestId('card-lightbox')).toBeNull();
+    expect(screen.getByPlaceholderText(/Search 268 cards/i)).toBeTruthy();
+
+    fireBack();
+    expect(screen.queryByPlaceholderText(/Search 268 cards/i)).toBeNull();
+    expect(screen.getByText(/Launch Terraforming Mission/i)).toBeTruthy();
+
+    // Launch Dev Sandbox -> cleanShowcase state
+    fireEvent.click(screen.getByTestId('launch-dev-sandbox-btn'));
+    expect(screen.getByTestId('tabletop-stage')).toBeTruthy();
+
+    // 2. Hand -> Card Payment -> Well Picker -> Back (closes well picker) -> Back (restores Hand) -> Back (closes Hand)
+    fireEvent.keyDown(window, { key: 'h' });
+    const handOverlay = screen.getByTestId('hand-carousel-overlay');
+    expect(handOverlay.getAttribute('data-hand-open')).toBe('true');
+
+    fireEvent.click(within(handOverlay).getByAltText('Deep Well Heating'));
+    expect(screen.getByTestId('card-payment-map-overlay')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+    expect(screen.getByTestId('payment-cube-picker')).toBeTruthy();
+
+    fireBack();
+    expect(screen.queryByTestId('payment-cube-picker')).toBeNull();
+    expect(screen.getByTestId('card-payment-map-overlay')).toBeTruthy();
+
+    fireBack();
+    expect(screen.queryByTestId('card-payment-map-overlay')).toBeNull();
+    expect(handOverlay.getAttribute('data-hand-open')).toBe('true');
+
+    fireBack();
+    expect(handOverlay.getAttribute('data-hand-open')).toBe('false');
+
+    // 3. Played Grid (Tap) -> Extreme-Cold Fungus (CardChoiceOverlay) -> Back (restores Played Grid) -> Back (closes Played Grid)
+    fireEvent.click(screen.getByTestId('played-group-tap'));
+    expect(screen.getByTestId('played-card-grid-overlay')).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByTestId('played-card-grid-overlay')).getByAltText('Extreme-Cold Fungus'),
+    );
+    expect(screen.getByTestId('card-choice-overlay')).toBeTruthy();
+    expect(screen.queryByTestId('played-card-grid-overlay')).toBeNull();
+
+    fireBack();
+    expect(screen.queryByTestId('card-choice-overlay')).toBeNull();
+    expect(screen.getByTestId('played-card-grid-overlay')).toBeTruthy();
+
+    fireBack();
+    expect(screen.queryByTestId('played-card-grid-overlay')).toBeNull();
+
+    // 4. Played Grid (Tap) -> Electro Catapult (MatChoice) -> Steel Confirm -> Back (closes Confirm) -> Back (restores Played Grid) -> Back
+    fireEvent.click(screen.getByTestId('played-group-tap'));
+    fireEvent.click(
+      within(screen.getByTestId('played-card-grid-overlay')).getByAltText('Electro Catapult'),
+    );
+    expect(screen.getByTestId('card-mat-choice-overlay')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('mat-choice-well-steel'));
+    expect(screen.getByTestId('mat-choice-confirm-modal')).toBeTruthy();
+
+    fireBack();
+    expect(screen.queryByTestId('mat-choice-confirm-modal')).toBeNull();
+    expect(screen.getByTestId('card-mat-choice-overlay')).toBeTruthy();
+
+    fireBack();
+    expect(screen.queryByTestId('card-mat-choice-overlay')).toBeNull();
+    expect(screen.getByTestId('played-card-grid-overlay')).toBeTruthy();
+
+    fireBack();
+    expect(screen.queryByTestId('played-card-grid-overlay')).toBeNull();
+
+    // 5. Zoomed Standard Projects -> Payment -> Back (restores Zoomed Standard Projects) -> Back (unzooms board)
+    fireEvent.click(screen.getByTestId('standard-projects-zoom-hitbox'));
+    expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Standard Project: Power Plant' }));
+    expect(screen.getByTestId('card-payment-map-overlay')).toBeTruthy();
+    expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
+
+    fireBack();
+    expect(screen.queryByTestId('card-payment-map-overlay')).toBeNull();
+    expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
+
+    fireBack();
+    expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
+
+    // 6. Dev Drawer -> Paint on Map -> Back (exits Paint Mode & restores Drawer) -> Back (closes Drawer)
+    fireEvent.click(screen.getByTestId('dev-drawer-toggle-btn'));
+    expect(screen.getByTestId('dev-mode-drawer')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('dev-tab-board'));
+    fireEvent.click(screen.getByTestId('dev-brush-lava_flows'));
+    fireEvent.click(screen.getByTestId('dev-start-paint-btn'));
+    expect(screen.getByTestId('dev-paint-banner')).toBeTruthy();
+    expect(screen.queryByTestId('dev-mode-drawer')).toBeNull();
+
+    fireBack();
+    expect(screen.queryByTestId('dev-paint-banner')).toBeNull();
+    expect(screen.getByTestId('dev-mode-drawer')).toBeTruthy();
+
+    fireBack();
+    expect(screen.queryByTestId('dev-mode-drawer')).toBeNull();
+
+    // 7. Inspecting Bob's Player Mat -> Back returns to Alice's Player Mat before offering Leave Game
+    act(() => {
+      useTabletopUiStore.getState().setInspectedPlayerId('p2');
+    });
+    fireBack();
+    expect(useTabletopUiStore.getState().inspectedPlayerId).toBe('p1');
+    expect(screen.queryByTestId('leave-game-confirm-modal')).toBeNull();
+
+    // 8. Mandatory engine prompt -> Back stays safely on the prompt (never Leave Game / Launchpad)
+    fireEvent.click(screen.getByTestId('played-group-tap'));
+    fireEvent.click(
+      within(screen.getByTestId('played-card-grid-overlay')).getByAltText('Extreme-Cold Fungus'),
+    );
+    fireEvent.click(screen.getByTestId('card-choice-zone-1'));
+    expect(screen.getByTestId('card-select-prompt-overlay')).toBeTruthy();
+
+    fireBack();
+    expect(screen.getByTestId('card-select-prompt-overlay')).toBeTruthy();
+    expect(screen.queryByTestId('leave-game-confirm-modal')).toBeNull();
+
+    // Resolve mandatory prompt, then verify Leaving Sandbox strips ?dev= from URL
+    fireEvent.click(within(screen.getByTestId('card-select-prompt-overlay')).getByAltText('Ants'));
+    fireEvent.click(screen.getByTestId('card-select-confirm-btn'));
+    expect(screen.queryByTestId('card-select-prompt-overlay')).toBeNull();
+
+    const origSearch = window.location.search || '/';
+    window.history.replaceState(window.history.state, '', '/?dev=showcase');
+    try {
+      fireBack();
+      expect(screen.getByTestId('leave-game-confirm-modal')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
+      expect(screen.getByText('MAAARS')).toBeTruthy();
+      expect(window.location.search).toBe('');
+    } finally {
+      window.history.replaceState(null, '', origSearch);
+    }
+
+    unmount();
+  });
 });

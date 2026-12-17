@@ -37,7 +37,6 @@ import {
   appendThrownCubes,
   computeNextWellAllocation,
   computePaidTotal,
-  PaymentWellKey,
   resolvePaymentContext,
   ThrownPaymentCube,
   ZERO_PAYMENT,
@@ -46,7 +45,6 @@ import {
   buildDevScenarioState,
   DEV_TILE_BRUSHES,
   DevScenarioId,
-  DevTileBrush,
   parseDevScenarioParam,
 } from './utils/devScenarios';
 import {
@@ -79,10 +77,8 @@ export function App() {
   const [snapshot, setSnapshot] = useState<GameSessionSnapshot | null>(null);
   const [dragProgress, setDragProgress] = useState<number | null>(null);
   const [paymentDraft, setPaymentDraft] = useState<PaymentSpec>(ZERO_PAYMENT);
-  const [activePaymentWell, setActivePaymentWell] = useState<PaymentWellKey | null>(null);
   const [thrownCubes, setThrownCubes] = useState<ThrownPaymentCube[]>([]);
   const [devMode, setDevMode] = useState(false);
-  const [devBrush, setDevBrush] = useState<DevTileBrush | null>(null);
 
   const {
     handOpen,
@@ -91,7 +87,9 @@ export function App() {
     actionChoiceCardId,
     matChoiceActionCardId,
     devDrawerOpen,
+    devBrush,
     paymentTarget,
+    activePaymentWell,
     confirmDialog,
     lightboxCard,
     setHandOpen,
@@ -101,7 +99,9 @@ export function App() {
     setActionChoiceCardId,
     setMatChoiceActionCardId,
     setDevDrawerOpen,
+    setDevBrush,
     setPaymentTarget,
+    setActivePaymentWell,
     setConfirmDialog,
     setLightboxCard,
     resetUi,
@@ -200,6 +200,16 @@ export function App() {
     setDevMode(false);
     setDevBrush(null);
     resetUi();
+    if (typeof window !== 'undefined' && window.history?.replaceState) {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('dev')) {
+        try {
+          window.history.replaceState(window.history.state, '', window.location.pathname);
+        } catch {
+          // Ignore
+        }
+      }
+    }
   };
 
   useEffect(() => {
@@ -224,7 +234,15 @@ export function App() {
 
   const view = snapshot?.view ?? null;
   const isPlaying = Boolean(view && snapshot?.status === 'playing');
-  useBackNavigationStack(isPlaying);
+  const viewer = view?.players.find((p) => p.id === view.viewerId);
+  const isPromptForViewer = Boolean(
+    view?.pendingPrompt && viewer && view.pendingPrompt.playerId === viewer.id,
+  );
+  useBackNavigationStack({
+    isPlaying,
+    viewerId: viewer?.id,
+    hasMandatoryPrompt: Boolean(isPromptForViewer && view?.pendingPrompt),
+  });
   usePreloadActiveCardScans(view);
 
   const pendingPromptId = view?.pendingPrompt?.id;
@@ -258,7 +276,13 @@ export function App() {
     setPaymentDraft(ZERO_PAYMENT);
     setActivePaymentWell(null);
     setThrownCubes([]);
-  }, [paymentTargetKey, view?.generation, view?.actionsTakenThisTurn, view?.activePlayerIndex]);
+  }, [
+    paymentTargetKey,
+    view?.generation,
+    view?.actionsTakenThisTurn,
+    view?.activePlayerIndex,
+    setActivePaymentWell,
+  ]);
 
   const resolvedPayment =
     view && paymentTarget ? resolvePaymentContext(view, paymentTarget) : null;
@@ -282,12 +306,8 @@ export function App() {
     }
   }, [paymentTargetKey, Boolean(resolvedPayment), view?.viewerId, setInspectedPlayerId]);
 
-  const viewer = view?.players.find((p) => p.id === view.viewerId);
   const activePlayer = view ? view.players[view.activePlayerIndex] : undefined;
   const isViewerTurn = Boolean(viewer && activePlayer?.id === viewer.id);
-  const isPromptForViewer = Boolean(
-    view?.pendingPrompt && viewer && view.pendingPrompt.playerId === viewer.id,
-  );
   const canAct = Boolean(viewer && (isViewerTurn || isPromptForViewer));
   const inspectedId = view ? inspectedPlayerId || viewer?.id || view.players[0].id : '';
   const inspectedPlayer = view
@@ -743,7 +763,7 @@ export function App() {
       card: preCommitMatChoiceCard,
       title: preCommitMatChoiceCard.name,
       subtitle: 'Tap an eligible resource well below to spend 1 cube for 7 M€.',
-      onCancel: () => setMatChoiceActionCardId(null),
+      onCancel: () => setMatChoiceActionCardId(null, { restoreReturn: true }),
     };
     matChoiceSession = {
       mode: 'stockWell',
@@ -813,7 +833,7 @@ export function App() {
           });
         },
       })),
-      onCancel: () => setActionChoiceCardId(null),
+      onCancel: () => setActionChoiceCardId(null, { restoreReturn: true }),
     };
   }
 
@@ -901,7 +921,7 @@ export function App() {
               onChangeMicrobes={(next) =>
                 setPaymentDraft((p) => ({ ...p, microbes: next }))
               }
-              onCancel={() => setPaymentTarget(null)}
+              onCancel={() => setPaymentTarget(null, { restoreReturn: true })}
               onConfirm={() => {
                 const cmd = resolvedPayment.buildCommand(paymentDraft);
                 setPaymentTarget(null);

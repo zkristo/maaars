@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ALL_CARDS, CardDef, CardSet } from '@maaars/cards';
 import { CreateGameConfig, PLAYER_COLORS } from '@maaars/engine';
 import { GameSessionSnapshot, loadSavedLocalGameState, PartyTransport } from '@maaars/multiplayer';
@@ -13,6 +13,7 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
+import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { DevScenarioId } from '../utils/devScenarios';
 import { CardView } from './CardView';
 
@@ -55,9 +56,14 @@ export const LauncherScreen: React.FC<{
       ? new URLSearchParams(window.location.search).get('room') ?? ''
       : '';
 
-  const [section, setSection] = useState<'local' | 'online' | 'explorer'>(
-    urlRoom ? 'online' : 'local',
-  );
+  const section = useTabletopUiStore((s) => s.launcherSection);
+  const setSection = useTabletopUiStore((s) => s.setLauncherSection);
+
+  useEffect(() => {
+    if (urlRoom) {
+      setSection('online');
+    }
+  }, [urlRoom, setSection]);
 
   // Local settings
   const [localPreset, setLocalPreset] = useState<'solo' | 'bots' | 'passplay'>('bots');

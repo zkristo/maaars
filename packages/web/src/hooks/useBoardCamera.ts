@@ -51,7 +51,9 @@ export function useBoardCamera() {
   const setBoardLoupeActive = useTabletopUiStore((s) => s.setBoardLoupeActive);
   const setBoardZoomed = useTabletopUiStore((s) => s.setBoardZoomed);
   const boardZoomResetSeq = useTabletopUiStore((s) => s.boardZoomResetSeq);
+  const boardZoomTarget = useTabletopUiStore((s) => s.boardZoomTarget);
   const prevResetSeqRef = useRef(boardZoomResetSeq);
+  const prevZoomTargetSeqRef = useRef(boardZoomTarget?.seq ?? 0);
 
   const cancelCameraAnim = useCallback(() => {
     if (animRafRef.current !== null) {
@@ -460,6 +462,13 @@ export function useBoardCamera() {
       resetCamera();
     }
   }, [boardZoomResetSeq, resetCamera]);
+
+  useEffect(() => {
+    if (boardZoomTarget && boardZoomTarget.seq !== prevZoomTargetSeqRef.current) {
+      prevZoomTargetSeqRef.current = boardZoomTarget.seq;
+      zoomToCamera(boardZoomTarget.camera);
+    }
+  }, [boardZoomTarget, zoomToCamera]);
 
   useEffect(() => {
     return () => {
