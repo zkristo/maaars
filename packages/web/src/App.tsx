@@ -22,6 +22,7 @@ import {
 import { CardLightbox } from './components/CardLightbox';
 import { CardPaymentMapOverlay } from './components/CardPaymentMapOverlay';
 import { ConfirmDialogModal } from './components/ConfirmDialogModal';
+import { DevModeDrawer } from './components/DevModeDrawer';
 import { HandCarouselOverlay } from './components/HandCarouselOverlay';
 import { LauncherScreen } from './components/LauncherScreen';
 import { MarsBoardStage } from './components/MarsBoardStage';
@@ -41,6 +42,13 @@ import {
   ThrownPaymentCube,
   ZERO_PAYMENT,
 } from './utils/paymentHelpers';
+import {
+  buildDevScenarioState,
+  DEV_TILE_BRUSHES,
+  DevScenarioId,
+  DevTileBrush,
+  parseDevScenarioParam,
+} from './utils/devScenarios';
 import {
   getCardChoiceHotzones,
   getPreCommitActionOptions,
@@ -73,6 +81,8 @@ export function App() {
   const [paymentDraft, setPaymentDraft] = useState<PaymentSpec>(ZERO_PAYMENT);
   const [activePaymentWell, setActivePaymentWell] = useState<PaymentWellKey | null>(null);
   const [thrownCubes, setThrownCubes] = useState<ThrownPaymentCube[]>([]);
+  const [devMode, setDevMode] = useState(false);
+  const [devBrush, setDevBrush] = useState<DevTileBrush | null>(null);
 
   const {
     handOpen,
@@ -80,6 +90,7 @@ export function App() {
     expandedPlayedGroup,
     actionChoiceCardId,
     matChoiceActionCardId,
+    devDrawerOpen,
     paymentTarget,
     confirmDialog,
     lightboxCard,
@@ -89,6 +100,7 @@ export function App() {
     setExpandedPlayedGroup,
     setActionChoiceCardId,
     setMatChoiceActionCardId,
+    setDevDrawerOpen,
     setPaymentTarget,
     setConfirmDialog,
     setLightboxCard,
@@ -122,17 +134,34 @@ export function App() {
 
   const handleStartLocal = (config: CreateGameConfig) => {
     partyTransport?.disconnect();
+    localTransport?.disconnect();
     setPartyTransport(null);
     setLocalTransport(LocalTransport.startNew(config));
+    setDevMode(false);
+    setDevBrush(null);
     resetUi();
+  };
+
+  const handleStartDevSandbox = (scenarioId: DevScenarioId = 'showcase') => {
+    partyTransport?.disconnect();
+    localTransport?.disconnect();
+    setPartyTransport(null);
+    setLocalTransport(LocalTransport.fromSandboxState(buildDevScenarioState(scenarioId)));
+    resetUi();
+    setDevMode(true);
+    setDevBrush(null);
+    setInspectedPlayerId('p1');
   };
 
   const handleResumeLocal = () => {
     const t = LocalTransport.fromSaved();
     if (t) {
       partyTransport?.disconnect();
+      localTransport?.disconnect();
       setPartyTransport(null);
       setLocalTransport(t);
+      setDevMode(false);
+      setDevBrush(null);
       resetUi();
     }
   };
@@ -140,8 +169,11 @@ export function App() {
   const handleImportLocalJson = (raw: string) => {
     const t = LocalTransport.fromJson(raw);
     partyTransport?.disconnect();
+    localTransport?.disconnect();
     setPartyTransport(null);
     setLocalTransport(t);
+    setDevMode(false);
+    setDevBrush(null);
     resetUi();
   };
 
@@ -154,6 +186,8 @@ export function App() {
     setLocalTransport(null);
     partyTransport?.disconnect();
     setPartyTransport(new PartyTransport(opts));
+    setDevMode(false);
+    setDevBrush(null);
     resetUi();
   };
 
@@ -163,8 +197,26 @@ export function App() {
     setLocalTransport(null);
     setPartyTransport(null);
     setSnapshot(null);
+    setDevMode(false);
+    setDevBrush(null);
     resetUi();
   };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const scenarioId = parseDevScenarioParam(
+      new URLSearchParams(window.location.search).get('dev'),
+    );
+    if (!scenarioId) return;
+    const t = LocalTransport.fromSandboxState(buildDevScenarioState(scenarioId));
+    setLocalTransport(t);
+    resetUi();
+    setDevMode(true);
+    setDevBrush(null);
+    setInspectedPlayerId('p1');
+    return () => t.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleCommand = (cmd: PlayerCommand) => {
     activeTransport?.sendCommand(cmd);
@@ -325,6 +377,7 @@ export function App() {
     !isPlaying ||
       lightboxCard ||
       confirmDialog ||
+      devDrawerOpen ||
       actionChoiceCard ||
       preCommitMatChoiceCard ||
       promptMatChoice ||
@@ -497,14 +550,24 @@ export function App() {
     };
   }, [isPlaying, setHandOpen]);
 
-  // Desktop keyboard shortcut: 'h' toggles Hand carousel when playing
+  // Desktop keyboard shortcuts: 'h' toggles Hand carousel; Shift+D toggles Dev Sandbox drawer
   useEffect(() => {
     if (!isPlaying) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (blockedGlobalSwipeRef.current || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest('input, select, textarea, [contenteditable="true"]')) {
+        return;
+      }
+      if (localTransport && e.shiftKey && (e.key === 'd' || e.key === 'D')) {
+        e.preventDefault();
+        setDevMode(true);
+        setDevDrawerOpen(!useTabletopUiStore.getState().devDrawerOpen);
+        return;
+      }
       if (
-        target?.closest('input, select, textarea, [contenteditable="true"], [role="dialog"]') ||
+        blockedGlobalSwipeRef.current ||
+        target?.closest('[role="dialog"]') ||
         document.querySelector('[role="dialog"]')
       ) {
         return;
@@ -516,7 +579,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isPlaying, toggleHand]);
+  }, [isPlaying, localTransport, toggleHand, setDevDrawerOpen]);
 
   if (!view || snapshot?.status !== 'playing') {
     return (
@@ -525,6 +588,7 @@ export function App() {
           onlineSnapshot={partyTransport ? snapshot : null}
           activeParty={partyTransport}
           onStartLocal={handleStartLocal}
+          onStartDevSandbox={handleStartDevSandbox}
           onResumeLocal={handleResumeLocal}
           onImportLocalJson={handleImportLocalJson}
           onConnectOnline={handleConnectOnline}
@@ -753,6 +817,31 @@ export function App() {
     };
   }
 
+  const handleDevPaintTile =
+    devMode && localTransport && devBrush
+      ? (spaceId: string) => {
+          localTransport.mutateState((draft) => {
+            const sp = draft.spaces.find((s) => s.id === spaceId);
+            if (!sp) return;
+            if (devBrush.kind === 'erase') {
+              sp.tile = null;
+            } else if (devBrush.kind === 'ocean') {
+              sp.tile = { kind: 'ocean', ownerId: 'neutral' };
+            } else {
+              sp.tile = { kind: devBrush.kind, ownerId: devBrush.ownerId };
+            }
+            draft.globals.oceansPlaced = Math.min(
+              9,
+              draft.spaces.filter((s) => s.tile?.kind === 'ocean').length,
+            );
+          });
+        }
+      : null;
+
+  const activeBrushLabel = devBrush
+    ? DEV_TILE_BRUSHES.find((b) => b.kind === devBrush.kind)?.label ?? devBrush.kind
+    : null;
+
   const lightboxEffectiveCost =
     lightboxCard && viewer && view.viewerPrivate?.hand.includes(lightboxCard.id)
       ? canPlayProjectCard(viewToQueryState(view), viewer.id, lightboxCard).effectiveCost
@@ -771,7 +860,30 @@ export function App() {
         className="thin-scroll flex min-h-0 flex-1 w-full flex-col overflow-y-auto overscroll-contain bg-zinc-950"
       >
         <div className="relative aspect-[1773/1500] w-full shrink-0">
-          <MarsBoardStage view={view} canAct={canAct} onCommand={handleCommand} />
+          <MarsBoardStage
+            view={view}
+            canAct={canAct}
+            devPaintTile={handleDevPaintTile}
+            onCommand={handleCommand}
+          />
+          {devMode && devBrush && activeBrushLabel && (
+            <div
+              data-testid="dev-paint-banner"
+              className="fixed left-1/2 top-2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-400/75 bg-zinc-950/92 px-3 py-1 text-xs font-bold text-emerald-200 shadow-2xl backdrop-blur"
+            >
+              <span>
+                Paint: {activeBrushLabel} ({devBrush.ownerId})
+              </span>
+              <button
+                type="button"
+                data-testid="dev-paint-done-btn"
+                onClick={() => setDevBrush(null)}
+                className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-black uppercase text-zinc-950 hover:bg-emerald-400"
+              >
+                Done
+              </button>
+            </div>
+          )}
           {resolvedPayment && (
             <CardPaymentMapOverlay
               context={resolvedPayment}
@@ -820,6 +932,7 @@ export function App() {
           disableSwipe={Boolean(
             expandedPlayedGroup ||
               confirmDialog ||
+              devDrawerOpen ||
               actionChoiceCard ||
               promptCardChoice ||
               promptSelectCard,
@@ -860,6 +973,40 @@ export function App() {
         >
           {canEndTurn ? 'Next' : 'Pass'}
         </button>
+      )}
+
+      {/* Floating Dev Sandbox Toggle Pill (shown only in local Dev Sandbox) */}
+      {devMode &&
+        localTransport &&
+        !handOpen &&
+        !resolvedPayment &&
+        !expandedPlayedGroup &&
+        !actionChoiceCard &&
+        !preCommitMatChoiceCard &&
+        !promptMatChoice &&
+        !promptCardChoice &&
+        !promptSelectCard && (
+          <button
+            type="button"
+            data-testid="dev-drawer-toggle-btn"
+            style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}
+            onClick={() => setDevDrawerOpen(true)}
+            className="fixed left-3 z-20 rounded-full border border-emerald-400/80 bg-zinc-950/90 px-3 py-1.5 font-display text-xs font-black uppercase tracking-wider text-emerald-300 shadow-2xl backdrop-blur-md transition hover:border-emerald-300 hover:bg-emerald-950"
+          >
+            DEV
+          </button>
+        )}
+
+      {/* Dev Sandbox Drawer */}
+      {devMode && devDrawerOpen && localTransport && (
+        <DevModeDrawer
+          transport={localTransport}
+          state={localTransport.getRawState()}
+          activeBrush={devBrush}
+          onSetBrush={setDevBrush}
+          onInspectPlayerChange={setInspectedPlayerId}
+          onClose={() => setDevDrawerOpen(false)}
+        />
       )}
 
       {/* Wheel-of-Fortune 3D Hand Carousel Overlay (smooth swipe-up / swipe-down) */}

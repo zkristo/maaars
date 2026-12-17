@@ -61,11 +61,13 @@ export function clearSavedLocalGameState(): void {
 
 export class LocalTransport implements GameTransport {
   private state: GameState;
+  private sandbox: boolean;
   private preferredViewerId: string | null = null;
   private listeners = new Set<SnapshotListener>();
   private error: string | null = null;
 
-  constructor(initialState: GameState) {
+  constructor(initialState: GameState, options?: { sandbox?: boolean }) {
+    this.sandbox = options?.sandbox ?? false;
     this.state = this.drainBots(initialState);
     this.persistLocal();
   }
@@ -77,6 +79,10 @@ export class LocalTransport implements GameTransport {
   static fromSaved(): LocalTransport | null {
     const saved = loadSavedLocalGameState();
     return saved ? new LocalTransport(saved) : null;
+  }
+
+  static fromSandboxState(initialState: GameState): LocalTransport {
+    return new LocalTransport(initialState, { sandbox: true });
   }
 
   /**
@@ -97,6 +103,7 @@ export class LocalTransport implements GameTransport {
   }
 
   private persistLocal(): void {
+    if (this.sandbox) return;
     const storage = getStorage();
     if (storage) {
       try {
@@ -171,6 +178,29 @@ export class LocalTransport implements GameTransport {
 
   getRawState(): GameState {
     return this.state;
+  }
+
+  replaceState(nextState: GameState): void {
+    const cloned = JSON.parse(JSON.stringify(nextState)) as GameState;
+    this.state = cloned;
+    this.error = null;
+    if (
+      this.preferredViewerId &&
+      !this.state.players.some((p) => p.id === this.preferredViewerId)
+    ) {
+      this.preferredViewerId = null;
+    }
+    this.persistLocal();
+    this.emit();
+  }
+
+  mutateState(updater: (draft: GameState) => void): void {
+    const draft = JSON.parse(JSON.stringify(this.state)) as GameState;
+    updater(draft);
+    this.state = draft;
+    this.error = null;
+    this.persistLocal();
+    this.emit();
   }
 
   exportJson(): string {

@@ -2,7 +2,18 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ALL_CARDS, CardDef, CardSet } from '@maaars/cards';
 import { CreateGameConfig, PLAYER_COLORS } from '@maaars/engine';
 import { GameSessionSnapshot, loadSavedLocalGameState, PartyTransport } from '@maaars/multiplayer';
-import { Download, Globe2, Layers, Play, RotateCcw, Search, Upload, Users } from 'lucide-react';
+import {
+  Download,
+  FlaskConical,
+  Globe2,
+  Layers,
+  Play,
+  RotateCcw,
+  Search,
+  Upload,
+  Users,
+} from 'lucide-react';
+import { DevScenarioId } from '../utils/devScenarios';
 import { CardView } from './CardView';
 
 const BUCKET_FILTERS: Array<{ id: number | 'all'; label: string }> = [
@@ -19,6 +30,7 @@ export const LauncherScreen: React.FC<{
   onlineSnapshot: GameSessionSnapshot | null;
   activeParty: PartyTransport | null;
   onStartLocal: (config: CreateGameConfig) => void;
+  onStartDevSandbox?: (scenarioId?: DevScenarioId) => void;
   onResumeLocal: () => void;
   onImportLocalJson: (raw: string) => void;
   onConnectOnline: (opts: { host: string; roomCode: string; playerName: string }) => void;
@@ -28,6 +40,7 @@ export const LauncherScreen: React.FC<{
   onlineSnapshot,
   activeParty,
   onStartLocal,
+  onStartDevSandbox,
   onResumeLocal,
   onImportLocalJson,
   onConnectOnline,
@@ -186,6 +199,16 @@ export const LauncherScreen: React.FC<{
             >
               <Layers className="h-4 w-4" /> 268-Card &amp; Trigger Explorer
             </button>
+            {onStartDevSandbox && (
+              <button
+                type="button"
+                data-testid="launch-dev-sandbox-btn"
+                onClick={() => onStartDevSandbox('showcase')}
+                className="inline-flex items-center gap-2 rounded-lg border border-emerald-400/70 bg-emerald-950/50 px-4 py-2 text-sm font-bold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-900/60"
+              >
+                <FlaskConical className="h-4 w-4" /> Dev Sandbox
+              </button>
+            )}
           </div>
         </header>
 

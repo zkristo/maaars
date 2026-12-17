@@ -14,6 +14,7 @@ interface MaaarsHistoryState {
 export function useBackNavigationStack(isPlaying: boolean) {
   const lightboxCard = useTabletopUiStore((s) => s.lightboxCard);
   const confirmDialog = useTabletopUiStore((s) => s.confirmDialog);
+  const devDrawerOpen = useTabletopUiStore((s) => s.devDrawerOpen);
   const actionChoiceCardId = useTabletopUiStore((s) => s.actionChoiceCardId);
   const matChoiceActionCardId = useTabletopUiStore((s) => s.matChoiceActionCardId);
   const paymentTarget = useTabletopUiStore((s) => s.paymentTarget);
@@ -28,6 +29,7 @@ export function useBackNavigationStack(isPlaying: boolean) {
   const activeLayerCount = isPlaying
     ? Number(Boolean(lightboxCard)) +
       Number(Boolean(confirmDialog)) +
+      Number(devDrawerOpen) +
       Number(Boolean(actionChoiceCardId)) +
       Number(Boolean(matChoiceActionCardId)) +
       Number(Boolean(paymentTarget)) +
@@ -75,6 +77,8 @@ export function useBackNavigationStack(isPlaying: boolean) {
         ui.setLightboxCard(null);
       } else if (ui.confirmDialog) {
         ui.setConfirmDialog(null);
+      } else if (ui.devDrawerOpen) {
+        ui.setDevDrawerOpen(false);
       } else if (ui.actionChoiceCardId) {
         ui.setActionChoiceCardId(null);
       } else if (ui.matChoiceActionCardId) {

@@ -62,8 +62,9 @@ import { renderCapitalTileSvg, renderSpecialTileSvg } from './SpecialBoardTiles'
 export const MarsBoardStage: React.FC<{
   view: PlayerView;
   canAct: boolean;
+  devPaintTile?: ((spaceId: string) => void) | null;
   onCommand: (cmd: PlayerCommand) => void;
-}> = ({ view, canAct, onCommand }) => {
+}> = ({ view, canAct, devPaintTile = null, onCommand }) => {
   const [hoveredHex, setHoveredHex] = useState<HexState | null>(null);
   const [bgStage, setBgStage] = useState<'wsrv' | 'direct' | 'vector'>('wsrv');
 
@@ -137,6 +138,10 @@ export const MarsBoardStage: React.FC<{
   const handleHexActivate = (hex: HexState) => {
     if (ignoreNextClickRef.current) {
       ignoreNextClickRef.current = false;
+      return;
+    }
+    if (devPaintTile) {
+      devPaintTile(hex.id);
       return;
     }
     const isTarget = validSet.has(hex.id);

@@ -42,6 +42,7 @@ interface TabletopUiState {
   expandedPlayedGroup: { playerId: string; groupId: PlayedCardGroupId } | null;
   actionChoiceCardId: string | null;
   matChoiceActionCardId: string | null;
+  devDrawerOpen: boolean;
   paymentTarget: PaymentTarget | null;
   confirmDialog: ConfirmDialogState | null;
   lightboxCard: CardDef | null;
@@ -57,6 +58,7 @@ interface TabletopUiState {
   ) => void;
   setActionChoiceCardId: (cardId: string | null) => void;
   setMatChoiceActionCardId: (cardId: string | null) => void;
+  setDevDrawerOpen: (open: boolean) => void;
   setPaymentTarget: (target: PaymentTarget | null) => void;
   setConfirmDialog: (dialog: ConfirmDialogState | null) => void;
   setLightboxCard: (card: CardDef | null) => void;
@@ -73,6 +75,7 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
   expandedPlayedGroup: null,
   actionChoiceCardId: null,
   matChoiceActionCardId: null,
+  devDrawerOpen: false,
   paymentTarget: null,
   confirmDialog: null,
   lightboxCard: null,
@@ -96,6 +99,7 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
       handOpen: matChoiceActionCardId ? false : s.handOpen,
       expandedPlayedGroup: matChoiceActionCardId ? null : s.expandedPlayedGroup,
     })),
+  setDevDrawerOpen: (devDrawerOpen) => set({ devDrawerOpen }),
   setPaymentTarget: (paymentTarget) =>
     set((s) => ({
       paymentTarget,
@@ -117,6 +121,7 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
       expandedPlayedGroup: null,
       actionChoiceCardId: null,
       matChoiceActionCardId: null,
+      devDrawerOpen: false,
       paymentTarget: null,
       confirmDialog: null,
       lightboxCard: null,

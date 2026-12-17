@@ -1179,4 +1179,72 @@ describe('@maaars/web tabletop UI', () => {
     fireEvent.click(confirmSelectBtn);
     expect(screen.queryByTestId('card-select-prompt-overlay')).toBeNull();
   });
+
+  it('launches Dev Sandbox from Launcher and URL query without overwriting local save, and supports presets, card injection, resources, and map painting', () => {
+    localStorage.setItem('maaars:local-save-v1', '{"sentinel":true}');
+
+    const { unmount } = render(<App />);
+
+    // 1. Launch Showcase directly from LauncherScreen
+    fireEvent.click(screen.getByTestId('launch-dev-sandbox-btn'));
+    expect(screen.getByTestId('dev-drawer-toggle-btn')).toBeTruthy();
+    expect(document.querySelector('[data-tile-visual="capital"]')).toBeTruthy();
+    expect(document.querySelector('[data-tile-visual="natural_preserve"]')).toBeTruthy();
+    expect(screen.getAllByTestId('played-events-back-pile')).toHaveLength(2);
+    expect(localStorage.getItem('maaars:local-save-v1')).toBe('{"sentinel":true}');
+
+    // 2. Open Dev Drawer, switch to Placement preset, inject a card, bump resources, and paint a Lava Flows tile
+    fireEvent.click(screen.getByTestId('dev-drawer-toggle-btn'));
+    const drawer = screen.getByTestId('dev-mode-drawer');
+    expect(drawer).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('dev-scenario-placement'));
+    expect(screen.queryByTestId('dev-mode-drawer')).toBeNull();
+
+    // Open via Shift+D shortcut and search + add card to hand
+    fireEvent.keyDown(window, { key: 'D', shiftKey: true });
+    expect(screen.getByTestId('dev-mode-drawer')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('dev-tab-cards'));
+    fireEvent.change(screen.getByTestId('dev-card-search'), { target: { value: 'Noctis City' } });
+    fireEvent.click(screen.getByTestId('dev-add-hand-noctis_city'));
+
+    // Bump resources and verify saved local game is still untouched
+    fireEvent.click(screen.getByTestId('dev-tab-resources'));
+    fireEvent.click(screen.getByTestId('dev-fill-resources-btn'));
+    expect(localStorage.getItem('maaars:local-save-v1')).toBe('{"sentinel":true}');
+
+    // Arm Lava Flows brush in Board tab and stamp hex 59 directly on MarsBoardStage
+    fireEvent.click(screen.getByTestId('dev-tab-board'));
+    fireEvent.click(screen.getByTestId('dev-brush-lava_flows'));
+    fireEvent.click(screen.getByTestId('dev-start-paint-btn'));
+    expect(screen.getByTestId('dev-paint-banner')).toBeTruthy();
+
+    const hex59 = document.querySelector('[data-hex-id="59"]')!;
+    fireEvent.click(hex59);
+    expect(document.querySelector('[data-hex-id="59"] [data-tile-visual="lava_flows"]')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('dev-paint-done-btn'));
+    expect(screen.queryByTestId('dev-paint-banner')).toBeNull();
+
+    // Injected Noctis City is present in Hand carousel
+    fireEvent.keyDown(window, { key: 'h' });
+    expect(
+      within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Noctis City'),
+    ).toBeTruthy();
+
+    unmount();
+
+    // 3. Auto-launch via ?dev=tiles URL parameter
+    const origSearch = window.location.search || '/';
+    window.history.replaceState(null, '', '/?dev=tiles');
+    try {
+      const urlRender = render(<App />);
+      expect(screen.getByTestId('dev-drawer-toggle-btn')).toBeTruthy();
+      expect(document.querySelector('[data-tile-visual="capital"]')).toBeTruthy();
+      expect(document.querySelector('[data-tile-visual="mohole_area"]')).toBeTruthy();
+      urlRender.unmount();
+    } finally {
+      window.history.replaceState(null, '', origSearch);
+    }
+  });
 });
