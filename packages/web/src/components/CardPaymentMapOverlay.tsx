@@ -1,15 +1,30 @@
 import React from 'react';
 import { PaymentSpec } from '@maaars/engine';
-import { computePaidTotal, ResolvedPaymentContext } from '../utils/paymentHelpers';
+import {
+  computePaidTotal,
+  ResolvedPaymentContext,
+  ThrownPaymentCube,
+} from '../utils/paymentHelpers';
+import { RESOURCE_CUBE_STYLES } from './BoardCubes';
 import { CardView } from './CardView';
 
 export const CardPaymentMapOverlay: React.FC<{
   context: ResolvedPaymentContext;
   payment: PaymentSpec;
+  thrownCubes?: ThrownPaymentCube[];
+  onReturnThrownCube?: (cubeId: string) => void;
   onChangeMicrobes: (next: number) => void;
   onCancel: () => void;
   onConfirm: () => void;
-}> = ({ context, payment, onChangeMicrobes, onCancel, onConfirm }) => {
+}> = ({
+  context,
+  payment,
+  thrownCubes = [],
+  onReturnThrownCube,
+  onChangeMicrobes,
+  onCancel,
+  onConfirm,
+}) => {
   const { caps, cost } = context;
   const paidTotal = computePaidTotal(payment, caps);
   const remaining = Math.max(0, cost - paidTotal);
@@ -36,6 +51,49 @@ export const CardPaymentMapOverlay: React.FC<{
     );
   }
 
+  const landingZoneClass = context.card
+    ? isLandscape
+      ? 'left-[12%] top-[20%] w-[76%] h-[60%]'
+      : 'left-[10%] top-[16%] w-[80%] h-[58%]'
+    : 'inset-[14%]';
+
+  const renderThrownLandingZone = () => (
+    <div
+      data-testid="payment-card-landing-zone"
+      className={`pointer-events-none absolute ${landingZoneClass} z-20`}
+    >
+      {thrownCubes.map((cube) => {
+        const styleCfg = RESOURCE_CUBE_STYLES[cube.tier];
+        return (
+          <button
+            key={cube.id}
+            type="button"
+            data-testid="thrown-payment-cube"
+            data-cube-well={cube.well}
+            data-cube-tier={cube.tier}
+            data-cube-units={cube.units}
+            aria-label={`Return ${cube.units} ${cube.well} cube to mat`}
+            title={`Tap to return ${cube.units} ${cube.well} to mat`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onReturnThrownCube?.(cube.id);
+            }}
+            style={{
+              left: `${cube.xPct}%`,
+              top: `${cube.yPct}%`,
+              width: `${cube.radiusPct * 2}%`,
+              aspectRatio: '1 / 1',
+              background: styleCfg.background,
+              boxShadow: `inset 0 0 0 0.75px ${styleCfg.edge}, inset 0 1px 1px rgba(255,255,255,0.75), inset -1px -1px 1px rgba(0,0,0,0.38), 0 3px 6px rgba(0,0,0,0.82)`,
+              ['--cube-rot' as string]: `${cube.rotationDeg}deg`,
+            }}
+            className="tm-cube-toss pointer-events-auto absolute cursor-pointer rounded-[3px] transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-white"
+          />
+        );
+      })}
+    </div>
+  );
+
   return (
     <div
       data-testid="card-payment-map-overlay"
@@ -49,7 +107,7 @@ export const CardPaymentMapOverlay: React.FC<{
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-full w-full max-w-xl items-center justify-center gap-2.5 sm:gap-5"
       >
-        {/* Full-Res Card Preview (or Standard Project Summary) over Map */}
+        {/* Full-Res Card Preview (or Standard Project Summary) over Map + Thrown Cubes Landing Zone */}
         {context.card ? (
           <div
             style={{
@@ -57,7 +115,7 @@ export const CardPaymentMapOverlay: React.FC<{
                 ? 'min(48%, 270px)'
                 : 'min(45%, 205px, calc(100% * 0.7))',
             }}
-            className="shrink-0"
+            className="relative shrink-0"
           >
             <CardView
               card={context.card}
@@ -66,9 +124,10 @@ export const CardPaymentMapOverlay: React.FC<{
               fluid
               effectiveCost={context.baseCost !== null ? context.cost : undefined}
             />
+            {renderThrownLandingZone()}
           </div>
         ) : context.standardProject ? (
-          <div className="tm-card-metal flex w-[45%] max-w-[205px] shrink-0 flex-col justify-between rounded-xl border-2 border-amber-400/80 p-3 text-zinc-950 shadow-2xl">
+          <div className="tm-card-metal relative flex w-[45%] max-w-[205px] shrink-0 flex-col justify-between rounded-xl border-2 border-amber-400/80 p-3 text-zinc-950 shadow-2xl">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <span className="tm-cost-octagon inline-flex h-8 w-8 items-center justify-center border border-amber-950 font-display text-sm font-black text-zinc-950">
@@ -85,6 +144,7 @@ export const CardPaymentMapOverlay: React.FC<{
                 {context.standardProject.description}
               </p>
             </div>
+            {renderThrownLandingZone()}
           </div>
         ) : null}
 

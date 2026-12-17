@@ -449,11 +449,6 @@ function executeSingleStep(state: GameState, step: QueuedStep): void {
         return true;
       });
       if (ownCandidates.length === 0) return;
-      if (ownCandidates.length === 1) {
-        const targetId = ownCandidates[0];
-        player.cardResources[targetId] = (player.cardResources[targetId] ?? 0) + effect.amount;
-        return;
-      }
       state.pendingPrompt = {
         kind: 'selectCard',
         id: `prompt-${state.promptSeq++}`,
@@ -540,13 +535,6 @@ function executeSingleStep(state: GameState, step: QueuedStep): void {
         }));
 
       if (candidates.length === 0) return;
-      if (candidates.length === 1 && !effect.steal && candidates[0].currentAmount > 0) {
-        const target = state.players.find((p) => p.id === candidates[0].playerId)!;
-        const removed = Math.min(effect.maxAmount, target.stock[effect.resource]);
-        target.stock[effect.resource] -= removed;
-        appendLog(state, `${player.name} removed ${removed} ${effect.resource} from ${target.name}.`, player.id);
-        return;
-      }
       state.pendingPrompt = {
         kind: 'selectOpponent',
         id: `prompt-${state.promptSeq++}`,
@@ -612,58 +600,38 @@ function executeSingleStep(state: GameState, step: QueuedStep): void {
     }
 
     case 'chooseOne': {
-      const legalOptions = effect.options.filter((opt) => {
-        const reqOk = checkRequirementSpec(state, player.id, opt.requires, step.sourceCardId).ok;
-        if (!reqOk) return false;
-        if (opt.cost?.removeResourceOnSelf && step.sourceCardId) {
-          if ((player.cardResources[step.sourceCardId] ?? 0) < opt.cost.removeResourceOnSelf) {
-            return false;
+      const legalOptions = effect.options
+        .map((opt, sourceOptionIndex) => ({ opt, sourceOptionIndex }))
+        .filter(({ opt }) => {
+          const reqOk = checkRequirementSpec(state, player.id, opt.requires, step.sourceCardId).ok;
+          if (!reqOk) return false;
+          if (opt.cost?.removeResourceOnSelf && step.sourceCardId) {
+            if ((player.cardResources[step.sourceCardId] ?? 0) < opt.cost.removeResourceOnSelf) {
+              return false;
+            }
           }
-        }
-        if (opt.cost?.stock) {
-          for (const [res, amt] of Object.entries(opt.cost.stock)) {
-            if (amt !== undefined && player.stock[res as Resource] < amt) return false;
+          if (opt.cost?.stock) {
+            for (const [res, amt] of Object.entries(opt.cost.stock)) {
+              if (amt !== undefined && player.stock[res as Resource] < amt) return false;
+            }
           }
-        }
-        // Check if option adds resource to own card, but player has no matching card
-        if (
-          opt.effects.length === 1 &&
-          opt.effects[0].op === 'addCardResource' &&
-          opt.effects[0].target === 'chooseOwnCard'
-        ) {
-          const eff = opt.effects[0];
-          const hasMatch = player.tableau.some((id) => {
-            const c = getCardOrThrow(id);
-            return c.resourceType === eff.resourceType;
-          });
-          if (!hasMatch) return false;
-        }
-        return true;
-      });
+          // Check if option adds resource to own card, but player has no matching card
+          if (
+            opt.effects.length === 1 &&
+            opt.effects[0].op === 'addCardResource' &&
+            opt.effects[0].target === 'chooseOwnCard'
+          ) {
+            const eff = opt.effects[0];
+            const hasMatch = player.tableau.some((id) => {
+              const c = getCardOrThrow(id);
+              return c.resourceType === eff.resourceType;
+            });
+            if (!hasMatch) return false;
+          }
+          return true;
+        });
 
       if (legalOptions.length === 0) return;
-      if (legalOptions.length === 1) {
-        const chosen = legalOptions[0];
-        if (chosen.cost?.removeResourceOnSelf && step.sourceCardId) {
-          player.cardResources[step.sourceCardId] = Math.max(
-            0,
-            (player.cardResources[step.sourceCardId] ?? 0) - chosen.cost.removeResourceOnSelf,
-          );
-        }
-        if (chosen.cost?.stock) {
-          for (const [res, amt] of Object.entries(chosen.cost.stock)) {
-            if (amt !== undefined) player.stock[res as Resource] -= amt;
-          }
-        }
-        const steps = chosen.effects.map((e) => ({
-          playerId: player.id,
-          sourceCardId: step.sourceCardId,
-          eventCardId: step.eventCardId,
-          effect: e,
-        }));
-        state.effectStack.unshift(...steps);
-        return;
-      }
 
       state.pendingPrompt = {
         kind: 'chooseOption',
@@ -672,7 +640,10 @@ function executeSingleStep(state: GameState, step: QueuedStep): void {
         title: effect.title ?? 'Choose an option',
         sourceCardId: step.sourceCardId,
         eventCardId: step.eventCardId,
-        options: legalOptions,
+        options: legalOptions.map(({ opt, sourceOptionIndex }) => ({
+          ...opt,
+          sourceOptionIndex,
+        })),
       };
       return;
     }

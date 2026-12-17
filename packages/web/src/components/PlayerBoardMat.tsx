@@ -35,9 +35,24 @@ export interface PlayerMatPaymentSession {
   onResetWell: (well: PaymentWellKey) => void;
 }
 
+export interface PlayerMatChoiceSession {
+  mode: 'stockWell' | 'productionTrack';
+  eligibleResources: Resource[];
+  onPickResource: (resource: Resource) => void;
+}
+
 const PLAYER_BOARD_W = 2062;
 const PLAYER_BOARD_H = 1500;
 const PROD_CUBE_SIZE = 46;
+
+const PROD_TRACK_RECTS: Record<Resource, { x: number; y: number; w: number; h: number }> = {
+  megacredits: { x: 318, y: 528, w: 492, h: 258 },
+  steel: { x: 890, y: 530, w: 488, h: 175 },
+  titanium: { x: 1452, y: 530, w: 488, h: 175 },
+  plants: { x: 148, y: 855, w: 490, h: 175 },
+  energy: { x: 792, y: 855, w: 490, h: 175 },
+  heat: { x: 1412, y: 855, w: 490, h: 175 },
+};
 
 const COMPARTMENT_ORDER: Array<{ key: Resource; label: string }> = [
   { key: 'megacredits', label: 'M€' },
@@ -196,6 +211,7 @@ const FallbackMetalPlayerBoard: React.FC<{
   canConvertHeat: boolean;
   compact: boolean;
   paymentSession?: PlayerMatPaymentSession | null;
+  matChoiceSession?: PlayerMatChoiceSession | null;
   onRequestConversion: (kind: 'plants' | 'heat') => void;
 }> = ({
   view,
@@ -205,6 +221,7 @@ const FallbackMetalPlayerBoard: React.FC<{
   canConvertHeat,
   compact,
   paymentSession,
+  matChoiceSession,
   onRequestConversion,
 }) => {
   const inspected = view.players.find((p) => p.id === inspectedId) ?? view.players[0];
@@ -259,7 +276,7 @@ const FallbackMetalPlayerBoard: React.FC<{
 
               <div
                 data-testid={`prod-track-${key}`}
-                className="tm-prod-box flex items-center justify-between gap-1 rounded px-1 py-0.5"
+                className="tm-prod-box relative flex items-center justify-between gap-1 rounded px-1 py-0.5"
               >
                 <div className="grid min-w-0 flex-1 grid-cols-11 items-center gap-[1px]">
                   {slots.map((n) => (
@@ -285,6 +302,21 @@ const FallbackMetalPlayerBoard: React.FC<{
                     </div>
                   ))}
                 </div>
+                {matChoiceSession?.mode === 'productionTrack' &&
+                  (matChoiceSession.eligibleResources.includes(key) ? (
+                    <button
+                      type="button"
+                      data-testid={`mat-choice-prod-${key}`}
+                      aria-label={`Increase ${label} production`}
+                      onClick={() => matChoiceSession.onPickResource(key)}
+                      className="absolute inset-0 z-20 cursor-pointer rounded bg-amber-400/15 ring-2 ring-inset ring-amber-300 transition hover:bg-amber-400/30"
+                    />
+                  ) : (
+                    <div
+                      data-testid={`mat-choice-prod-dim-${key}`}
+                      className="pointer-events-none absolute inset-0 z-10 rounded bg-black/50"
+                    />
+                  ))}
               </div>
 
               <div
@@ -309,6 +341,19 @@ const FallbackMetalPlayerBoard: React.FC<{
                           ? 'ring-2 ring-inset ring-amber-300 bg-amber-400/15'
                           : 'ring-2 ring-inset ring-amber-400/65 hover:bg-amber-400/10'
                       }`}
+                    />
+                  ) : (
+                    <div className="pointer-events-none absolute inset-0 z-10 bg-black/45" />
+                  )
+                ) : matChoiceSession ? (
+                  matChoiceSession.mode === 'stockWell' &&
+                  matChoiceSession.eligibleResources.includes(key) ? (
+                    <button
+                      type="button"
+                      data-testid={`mat-choice-well-${key}`}
+                      aria-label={`Choose ${label} well`}
+                      onClick={() => matChoiceSession.onPickResource(key)}
+                      className="absolute inset-0 z-20 h-full w-full cursor-pointer rounded-md bg-amber-400/15 ring-2 ring-inset ring-amber-300 transition hover:bg-amber-400/30"
                     />
                   ) : (
                     <div className="pointer-events-none absolute inset-0 z-10 bg-black/45" />
@@ -384,6 +429,7 @@ export const PlayerBoardMat: React.FC<{
   compact?: boolean;
   bare?: boolean;
   paymentSession?: PlayerMatPaymentSession | null;
+  matChoiceSession?: PlayerMatChoiceSession | null;
   onInspectCard?: (card: CardDef) => void;
   onCommand?: (cmd: PlayerCommand) => void;
 }> = ({
@@ -393,6 +439,7 @@ export const PlayerBoardMat: React.FC<{
   compact = false,
   bare = false,
   paymentSession = null,
+  matChoiceSession = null,
   onInspectCard,
   onCommand,
 }) => {
@@ -416,6 +463,7 @@ export const PlayerBoardMat: React.FC<{
 
   const canConvertPlants = Boolean(
     !paymentSession &&
+      !matChoiceSession &&
       isViewingSelf &&
       canAct &&
       !view.pendingPrompt &&
@@ -426,6 +474,7 @@ export const PlayerBoardMat: React.FC<{
 
   const canConvertHeat = Boolean(
     !paymentSession &&
+      !matChoiceSession &&
       isViewingSelf &&
       canAct &&
       !view.pendingPrompt &&
@@ -504,6 +553,7 @@ export const PlayerBoardMat: React.FC<{
           canConvertHeat={canConvertHeat}
           compact={compact}
           paymentSession={paymentSession}
+          matChoiceSession={matChoiceSession}
           onRequestConversion={(kind) =>
             setConfirmDialog({
               kind: kind === 'heat' ? 'convertHeat' : 'convertPlants',
@@ -580,6 +630,22 @@ export const PlayerBoardMat: React.FC<{
                       className="pointer-events-none absolute inset-0 z-10 rounded-md bg-black/45"
                     />
                   )
+                ) : matChoiceSession ? (
+                  matChoiceSession.mode === 'stockWell' &&
+                  matChoiceSession.eligibleResources.includes(key) ? (
+                    <button
+                      type="button"
+                      data-testid={`mat-choice-well-${key}`}
+                      aria-label={`Choose ${label} well`}
+                      onClick={() => matChoiceSession.onPickResource(key)}
+                      className="absolute inset-0 z-20 h-full w-full cursor-pointer rounded-md bg-amber-400/15 ring-2 ring-inset ring-amber-300 transition hover:bg-amber-400/30"
+                    />
+                  ) : (
+                    <div
+                      data-testid={`mat-choice-well-dim-${key}`}
+                      className="pointer-events-none absolute inset-0 z-10 rounded-md bg-black/45"
+                    />
+                  )
                 ) : (
                   <>
                     {key === 'plants' && (
@@ -653,7 +719,7 @@ export const PlayerBoardMat: React.FC<{
           })}
 
           {/* 6 Physical Brown Production Track Overlays */}
-          {COMPARTMENT_ORDER.map(({ key }) => {
+          {COMPARTMENT_ORDER.map(({ key, label }) => {
             const prod = inspected.production[key];
             const clampedSlot = Math.min(10, Math.max(-5, prod));
             const onesSlot = prod < 0 ? clampedSlot : prod <= 10 ? prod : prod % 10;
@@ -662,6 +728,11 @@ export const PlayerBoardMat: React.FC<{
             const markerCenter = getProdSlotCenter(key, onesSlot);
             const tenCenter = tensCount > 0 ? getProdSlotCenter(key, 10) : null;
             const stackShown = Math.min(3, tensCount);
+            const trackRect = PROD_TRACK_RECTS[key];
+            const prodEligible = Boolean(
+              matChoiceSession?.mode === 'productionTrack' &&
+                matChoiceSession.eligibleResources.includes(key),
+            );
 
             return (
               <div
@@ -669,6 +740,34 @@ export const PlayerBoardMat: React.FC<{
                 data-testid={`prod-track-${key}`}
                 className="pointer-events-none absolute inset-0"
               >
+                {matChoiceSession?.mode === 'productionTrack' && (
+                  prodEligible ? (
+                    <button
+                      type="button"
+                      data-testid={`mat-choice-prod-${key}`}
+                      aria-label={`Increase ${label} production`}
+                      onClick={() => matChoiceSession.onPickResource(key)}
+                      style={{
+                        left: `${(trackRect.x / PLAYER_BOARD_W) * 100}%`,
+                        top: `${(trackRect.y / PLAYER_BOARD_H) * 100}%`,
+                        width: `${(trackRect.w / PLAYER_BOARD_W) * 100}%`,
+                        height: `${(trackRect.h / PLAYER_BOARD_H) * 100}%`,
+                      }}
+                      className="pointer-events-auto absolute z-20 cursor-pointer rounded-md bg-amber-400/18 ring-2 ring-inset ring-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.55)] transition hover:bg-amber-400/30"
+                    />
+                  ) : (
+                    <div
+                      data-testid={`mat-choice-prod-dim-${key}`}
+                      style={{
+                        left: `${(trackRect.x / PLAYER_BOARD_W) * 100}%`,
+                        top: `${(trackRect.y / PLAYER_BOARD_H) * 100}%`,
+                        width: `${(trackRect.w / PLAYER_BOARD_W) * 100}%`,
+                        height: `${(trackRect.h / PLAYER_BOARD_H) * 100}%`,
+                      }}
+                      className="pointer-events-none absolute z-10 rounded-md bg-black/50"
+                    />
+                  )
+                )}
                 <PlayerCube
                   color={inspected.color}
                   testId={`prod-marker-${key}`}

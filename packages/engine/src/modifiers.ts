@@ -40,6 +40,10 @@ export function countPlayerTags(
   const player = state.players.find((p) => p.id === playerId);
   if (!player) return 0;
 
+  // Played Events are flipped face-down: only Event tags themselves count via Media Archives;
+  // non-event tags printed on Event cards never count once played.
+  if (tag === 'event') return player.playedEvents.length;
+
   const includeWild = options.includeWild ?? true;
   let total = 0;
 
@@ -47,7 +51,7 @@ export function countPlayerTags(
     const card = getCardOrThrow(cardId);
     for (const t of card.tags) {
       if (t === tag) total++;
-      else if (includeWild && t === 'wild' && tag !== 'wild' && tag !== 'event') total++;
+      else if (includeWild && t === 'wild' && tag !== 'wild') total++;
     }
   };
 
@@ -541,10 +545,10 @@ export function canPlayProjectCard(
           };
         }
       } else if (card.id === 'artificial_lake') {
-        if (state.globals.oceansPlaced >= 9) {
-          return { ok: false, reason: 'All 9 oceans already placed', effectiveCost };
-        }
-        if (getValidSpaces(state, playerId, 'ocean', eff.rule).length === 0) {
+        if (
+          state.globals.oceansPlaced < 9 &&
+          getValidSpaces(state, playerId, 'ocean', eff.rule).length === 0
+        ) {
           return { ok: false, reason: 'No valid land space for Artificial Lake', effectiveCost };
         }
       }

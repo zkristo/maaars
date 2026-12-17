@@ -18,7 +18,8 @@ import { PlayedCardsArea } from '../components/PlayedCardsArea';
 import { collectActiveCardIds } from '../hooks/usePreloadActiveCardScans';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { BOARD_W } from '../utils/boardGeometry';
-import { computeNextWellAllocation } from '../utils/paymentHelpers';
+import { getCardRedArrowPos } from '../utils/cardLayoutGeometry';
+import { appendThrownCubes, computeNextWellAllocation } from '../utils/paymentHelpers';
 import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
 
 describe('@maaars/web tabletop UI', () => {
@@ -746,9 +747,9 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.getByTestId('played-group-automated')).toBeTruthy();
     expect(screen.getByTestId('played-group-events')).toBeTruthy();
 
-    // Stacked cards keep low-res thumbnails and opaque stored resource cubes
+    // Stacked cards keep low-res thumbnails (Events pile renders face-down card backs without <img>) and opaque stored resource cubes
     const imgs = Array.from(container.querySelectorAll('img')) as HTMLImageElement[];
-    expect(imgs).toHaveLength(8);
+    expect(imgs).toHaveLength(7);
     expect(
       imgs.every(
         (img) =>
@@ -758,6 +759,13 @@ describe('@maaars/web tabletop UI', () => {
       ),
     ).toBe(true);
     expect(screen.getByTestId('card-resource-cubes')).toBeTruthy();
+    expect(screen.getByTestId('played-events-back-pile')).toBeTruthy();
+
+    // Clicking own face-down Events pile opens 2-up grid showing own played events face-up
+    fireEvent.click(screen.getByTestId('played-group-events'));
+    const eventsOverlay = screen.getByTestId('played-card-grid-overlay');
+    expect(within(eventsOverlay).getByAltText('Imported Hydrogen')).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
 
     // Clicking Tap group opens reusable 2-up scrollable CardGrid
     fireEvent.click(screen.getByTestId('played-group-tap'));
@@ -934,5 +942,241 @@ describe('@maaars/web tabletop UI', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
     expect(screen.getByText('MAAARS')).toBeTruthy();
+  });
+
+  it('renders opponent face-down events non-clickable, white Capital tile, distinct special tiles, and red-arrow used cubes', () => {
+    const state = createGame({
+      seed: 'visual-tiles-events',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.players[0].playedEvents = ['imported_hydrogen', 'asteroid'];
+    state.players[0].tableau = ['aquifer_pumping', 'birds'];
+    state.players[0].usedActionCardIds = ['aquifer_pumping', 'birds'];
+
+    // Opponent (p2) sees p1's events face-down as a non-clickable pile
+    const oppView = projectForPlayer(state, 'p2');
+    const { container: pileContainer } = render(
+      <PlayedCardsArea view={oppView} inspectedPlayerId="p1" />,
+    );
+    const oppEventsPile = within(pileContainer).getByTestId('played-group-events');
+    expect(oppEventsPile.tagName).toBe('DIV');
+    expect(within(oppEventsPile).getByTestId('played-events-back-pile')).toBeTruthy();
+    expect(oppEventsPile.textContent).toContain('2');
+
+    // Top card of stack uses red-arrow cube while covered-below card keeps top-peek cube
+    const tapStack = within(pileContainer).getByTestId('played-group-tap');
+    expect(tapStack.querySelector('[data-used-placement="top-peek"]')).toBeTruthy();
+    expect(tapStack.querySelector('[data-used-placement="red-arrow"]')).toBeTruthy();
+
+    // Uncovered CardView positions cube directly on calibrated red arrow coordinates
+    const unmi = CARDS_BY_ID.united_nations_mars_initiative;
+    const unmiArrow = getCardRedArrowPos(unmi);
+    const { container: cardContainer } = render(
+      <CardView card={unmi} size="md" actionUsed playerColor="yellow" />,
+    );
+    const arrowWrapper = cardContainer.querySelector('[data-used-placement="red-arrow"]') as HTMLElement;
+    expect(arrowWrapper).toBeTruthy();
+    expect(arrowWrapper.style.left).toBe(`${unmiArrow.leftPct}%`);
+    expect(arrowWrapper.style.top).toBe(`${unmiArrow.topPct}%`);
+
+    // Board renders white Capital tile + distinct special tiles (no Nuclear Zone reuse for non-nuclear)
+    state.spaces.find((s) => s.id === '12')!.tile = { kind: 'capital', ownerId: 'p1' };
+    state.spaces.find((s) => s.id === '15')!.tile = { kind: 'mining_area', ownerId: 'p1' };
+    state.spaces.find((s) => s.id === '22')!.tile = { kind: 'lava_flows', ownerId: 'p2' };
+    state.spaces.find((s) => s.id === '31')!.tile = { kind: 'natural_preserve', ownerId: 'p1' };
+    state.spaces.find((s) => s.id === '40')!.tile = { kind: 'nuclear_zone', ownerId: 'p2' };
+
+    const selfView = projectForPlayer(state, 'p1');
+    const { container: boardContainer } = render(
+      <MarsBoardStage view={selfView} canAct onCommand={vi.fn()} />,
+    );
+    expect(boardContainer.querySelectorAll('svg text')).toHaveLength(0);
+    expect(boardContainer.querySelector('[data-tile-visual="capital"]')).toBeTruthy();
+    expect(boardContainer.querySelector('[data-tile-visual="mining_area"]')).toBeTruthy();
+    expect(boardContainer.querySelector('[data-tile-visual="lava_flows"]')).toBeTruthy();
+    expect(boardContainer.querySelector('[data-tile-visual="natural_preserve"]')).toBeTruthy();
+
+    const miningImages = boardContainer.querySelectorAll('[data-hex-id="15"] image');
+    expect(miningImages).toHaveLength(0);
+    const nuclearImages = boardContainer.querySelectorAll('[data-hex-id="40"] image');
+    expect(nuclearImages.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('tosses non-overlapping Gold/Silver/Copper cubes onto the card and returns tapped cubes to wells', () => {
+    const cubes = appendThrownCubes([], 'megacredits', 18);
+    expect(cubes.filter((c) => c.tier === 'gold')).toHaveLength(1);
+    expect(cubes.filter((c) => c.tier === 'silver')).toHaveLength(1);
+    expect(cubes.filter((c) => c.tier === 'copper')).toHaveLength(3);
+    for (let i = 0; i < cubes.length; i++) {
+      expect(cubes[i].rotationDeg).toBeGreaterThanOrEqual(-28);
+      expect(cubes[i].rotationDeg).toBeLessThanOrEqual(28);
+      for (let j = i + 1; j < cubes.length; j++) {
+        const dist = Math.hypot(cubes[i].xPct - cubes[j].xPct, cubes[i].yPct - cubes[j].yPct);
+        expect(dist).toBeGreaterThanOrEqual((cubes[i].radiusPct + cubes[j].radiusPct) * 1.32 + 2.4);
+      }
+    }
+
+    const state = createGame({
+      seed: 'thrown-cubes-ui',
+      players: [{ id: 'p1', name: 'Alice', color: 'yellow' }],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.players[0].stock = {
+      megacredits: 14,
+      steel: 4,
+      titanium: 0,
+      plants: 0,
+      energy: 0,
+      heat: 0,
+    };
+    state.players[0].hand = ['deep_well_heating'];
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(state));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+    fireEvent.keyDown(window, { key: 'h' });
+    fireEvent.click(within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Deep Well Heating'));
+
+    const landingZone = screen.getByTestId('payment-card-landing-zone');
+    fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+    fireEvent.click(screen.getByTestId('pay-cube-silver'));
+    fireEvent.click(screen.getByTestId('pay-cube-copper'));
+    expect(screen.getByTestId('payment-progress').textContent).toBe('6 / 13 M€');
+
+    const landedSilver = landingZone.querySelector(
+      '[data-testid="thrown-payment-cube"][data-cube-well="megacredits"][data-cube-tier="silver"]',
+    )!;
+    expect(landedSilver).toBeTruthy();
+
+    // Tapping the landed Silver(5) cube returns it cleanly to the M€ well
+    fireEvent.click(landedSilver);
+    expect(screen.getByTestId('payment-progress').textContent).toBe('1 / 13 M€');
+    expect(
+      landingZone.querySelectorAll('[data-testid="thrown-payment-cube"]'),
+    ).toHaveLength(1);
+  });
+
+  it('supports diegetic fullscreen card choices, Player-Mat well/production choices with confirm, and 2-up selectCard grids', () => {
+    const state = createGame({
+      seed: 'diegetic-choices-ui',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.activePlayerIndex = 0;
+    state.players[0].corporationId = 'robinson_industries';
+    state.players[0].stock = {
+      megacredits: 20,
+      steel: 1,
+      titanium: 0,
+      plants: 1,
+      energy: 0,
+      heat: 0,
+    };
+    state.players[0].production = {
+      megacredits: 2,
+      steel: 0,
+      titanium: 0,
+      plants: 2,
+      energy: 1,
+      heat: 1,
+    };
+    state.players[0].tableau = ['extreme_cold_fungus', 'electro_catapult'];
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(state));
+
+    const { unmount } = render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+
+    // 1. Extreme-Cold Fungus with NO microbe card opens fullscreen card-choice-overlay with zone 1 disabled & zone 0 glowing
+    fireEvent.click(screen.getByTestId('played-group-tap'));
+    fireEvent.click(
+      within(screen.getByTestId('played-card-grid-overlay')).getByAltText('Extreme-Cold Fungus'),
+    );
+    const cardChoiceOverlay = screen.getByTestId('card-choice-overlay');
+    const zone0 = within(cardChoiceOverlay).getByTestId('card-choice-zone-0') as HTMLButtonElement;
+    const zone1 = within(cardChoiceOverlay).getByTestId('card-choice-zone-1') as HTMLButtonElement;
+    expect(zone0.getAttribute('data-zone-available')).toBe('true');
+    expect(zone1.getAttribute('data-zone-available')).toBe('false');
+    expect(zone1.disabled).toBe(true);
+
+    // Selecting Gain 1 Plant executes immediately (no text button list)
+    fireEvent.click(zone0);
+    expect(screen.queryByTestId('card-choice-overlay')).toBeNull();
+    expect(screen.queryByTestId('contextual-sheet')).toBeNull();
+
+    // 2. Electro Catapult highlights card over darkened map and glows Steel & Plants wells on Player Mat
+    fireEvent.click(screen.getByTestId('played-group-tap'));
+    fireEvent.click(
+      within(screen.getByTestId('played-card-grid-overlay')).getByAltText('Electro Catapult'),
+    );
+    expect(screen.getByTestId('card-mat-choice-overlay')).toBeTruthy();
+    expect(screen.getByTestId('mat-choice-well-steel')).toBeTruthy();
+    expect(screen.getByTestId('mat-choice-well-plants')).toBeTruthy();
+    expect(screen.queryByTestId('mat-choice-well-titanium')).toBeNull();
+
+    // Tapping Steel well opens "Are you sure?" modal and confirming runs USE_CARD_ACTION
+    fireEvent.click(screen.getByTestId('mat-choice-well-steel'));
+    const confirmModal = screen.getByTestId('mat-choice-confirm-modal');
+    expect(confirmModal.textContent).toContain('Spend 1 steel to gain 7 M€');
+    fireEvent.click(within(confirmModal).getByRole('button', { name: 'Confirm' }));
+    expect(screen.queryByTestId('card-mat-choice-overlay')).toBeNull();
+    unmount();
+
+    // 3. Test Robinson Industries lowest production track choice -> mat-choice-prod-steel + confirm -> +1 Steel prod
+    state.actionsTakenThisTurn = 0;
+    state.players[0].production = {
+      megacredits: 2,
+      steel: 0,
+      titanium: 0,
+      plants: 2,
+      energy: 1,
+      heat: 1,
+    };
+    state.players[0].tableau = ['ants', 'extreme_cold_fungus'];
+    state.players[0].usedActionCardIds = [];
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(state));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+
+    // Trigger Robinson Industries via Corp group -> pay 4 M€ -> emits chooseOption -> CardMatChoiceMapOverlay + glowing production tracks
+    fireEvent.click(screen.getByTestId('played-group-corp'));
+    fireEvent.click(
+      within(screen.getByTestId('played-card-grid-overlay')).getByAltText('Robinson Industries'),
+    );
+    fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+    fireEvent.click(screen.getByTestId('pay-cube-all'));
+    fireEvent.click(screen.getByTestId('payment-confirm-btn'));
+
+    expect(screen.getByTestId('card-mat-choice-overlay')).toBeTruthy();
+    expect(screen.queryByTestId('contextual-sheet')).toBeNull();
+    fireEvent.click(screen.getByTestId('mat-choice-prod-steel'));
+    const robConfirm = screen.getByTestId('mat-choice-confirm-modal');
+    fireEvent.click(within(robConfirm).getByRole('button', { name: 'Confirm' }));
+    expect(screen.queryByTestId('card-mat-choice-overlay')).toBeNull();
+
+    // 4. Test 2-up CardSelectPromptOverlay with single candidate (Extreme-Cold Fungus -> Add 2 microbes to Ants)
+    fireEvent.click(screen.getByTestId('played-group-tap'));
+    fireEvent.click(
+      within(screen.getByTestId('played-card-grid-overlay')).getByAltText('Extreme-Cold Fungus'),
+    );
+    fireEvent.click(screen.getByTestId('card-choice-zone-1'));
+
+    const selectOverlay = screen.getByTestId('card-select-prompt-overlay');
+    expect(selectOverlay).toBeTruthy();
+    expect(screen.queryByTestId('contextual-sheet')).toBeNull();
+    const confirmSelectBtn = within(selectOverlay).getByTestId('card-select-confirm-btn') as HTMLButtonElement;
+    expect(confirmSelectBtn.disabled).toBe(true);
+
+    fireEvent.click(within(selectOverlay).getByAltText('Ants'));
+    expect(confirmSelectBtn.disabled).toBe(false);
+    fireEvent.click(confirmSelectBtn);
+    expect(screen.queryByTestId('card-select-prompt-overlay')).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import {
   canPlayProjectCard,
   getEffectiveStandardProjectCost,
   getPaymentCapabilities,
+  getValidSpaces,
   PaymentCapabilities,
   PaymentSpec,
   PlayerCommand,
@@ -52,6 +53,109 @@ export function computePaidTotal(
     payment.heat +
     payment.microbes * caps.microbeValue
   );
+}
+
+export interface ThrownPaymentCube {
+  id: string;
+  well: PaymentWellKey;
+  tier: 'gold' | 'silver' | 'copper';
+  units: 10 | 5 | 1;
+  xPct: number;
+  yPct: number;
+  radiusPct: number;
+  rotationDeg: number;
+}
+
+let thrownCubeSeq = 0;
+
+function sampleNonOverlappingLanding(
+  radiusPct: number,
+  placed: ReadonlyArray<{ xPct: number; yPct: number; radiusPct: number }>,
+): { xPct: number; yPct: number } {
+  const minBound = radiusPct;
+  const maxBound = 100 - radiusPct;
+  const span = Math.max(1, maxBound - minBound);
+
+  const checkClear = (x: number, y: number): { ok: boolean; minMargin: number } => {
+    let minMargin = Infinity;
+    let ok = true;
+    for (const c of placed) {
+      const required = (radiusPct + c.radiusPct) * 1.32 + 2.5;
+      const margin = Math.hypot(x - c.xPct, y - c.yPct) - required;
+      if (margin < 0) ok = false;
+      if (margin < minMargin) minMargin = margin;
+    }
+    return { ok, minMargin };
+  };
+
+  for (let i = 0; i < 90; i++) {
+    const xPct = minBound + Math.random() * span;
+    const yPct = minBound + Math.random() * span;
+    if (checkClear(xPct, yPct).ok) {
+      return { xPct, yPct };
+    }
+  }
+
+  let best = { xPct: 50, yPct: 50 };
+  let bestMargin = -Infinity;
+  for (let gx = minBound; gx <= maxBound + 0.01; gx += 4) {
+    const x = Math.min(maxBound, gx);
+    for (let gy = minBound; gy <= maxBound + 0.01; gy += 4) {
+      const y = Math.min(maxBound, gy);
+      const { ok, minMargin } = checkClear(x, y);
+      if (ok) return { xPct: x, yPct: y };
+      if (minMargin > bestMargin) {
+        bestMargin = minMargin;
+        best = { xPct: x, yPct: y };
+      }
+    }
+  }
+
+  return best;
+}
+
+/**
+ * Decompose newly added resource units from a well into 10/5/1 physical cubes with random
+ * human-like tilt and non-overlapping landing coordinates inside the card landing box.
+ */
+export function appendThrownCubes(
+  existing: ThrownPaymentCube[],
+  well: PaymentWellKey,
+  addedUnits: number,
+): ThrownPaymentCube[] {
+  const safeAdded = Math.max(0, Math.floor(addedUnits));
+  if (safeAdded === 0) return existing;
+
+  const gold = Math.floor(safeAdded / 10);
+  const rem = safeAdded % 10;
+  const silver = Math.floor(rem / 5);
+  const copper = rem % 5;
+
+  const specs: Array<{ tier: 'gold' | 'silver' | 'copper'; units: 10 | 5 | 1; radiusPct: number; count: number }> = [
+    { tier: 'gold', units: 10, radiusPct: 10, count: gold },
+    { tier: 'silver', units: 5, radiusPct: 8, count: silver },
+    { tier: 'copper', units: 1, radiusPct: 6.5, count: copper },
+  ];
+
+  const next = [...existing];
+  for (const { tier, units, radiusPct, count } of specs) {
+    for (let i = 0; i < count; i++) {
+      const { xPct, yPct } = sampleNonOverlappingLanding(radiusPct, next);
+      const rotationDeg = Math.round((Math.random() * 56 - 28) * 10) / 10;
+      next.push({
+        id: `thrown-${++thrownCubeSeq}-${well}-${tier}`,
+        well,
+        tier,
+        units,
+        xPct,
+        yPct,
+        radiusPct,
+        rotationDeg,
+      });
+    }
+  }
+
+  return next;
 }
 
 /**
@@ -143,6 +247,18 @@ export function resolvePaymentContext(
     if (!sp || sp.id === 'sell_patents') return null;
     if (sp.id === 'aquifer' && view.globals.oceansPlaced >= 9) return null;
     if (sp.id === 'asteroid' && view.globals.temperature >= 8) return null;
+    if (
+      sp.id === 'city' &&
+      getValidSpaces(queryState, viewer.id, 'city', 'standard_city').length === 0
+    ) {
+      return null;
+    }
+    if (
+      sp.id === 'greenery' &&
+      getValidSpaces(queryState, viewer.id, 'greenery', 'greenery').length === 0
+    ) {
+      return null;
+    }
 
     const effCost = getEffectiveStandardProjectCost(queryState, viewer.id, sp.id);
     const caps = getPaymentCapabilities(queryState, viewer.id, { cost: effCost });

@@ -14,6 +14,8 @@ interface MaaarsHistoryState {
 export function useBackNavigationStack(isPlaying: boolean) {
   const lightboxCard = useTabletopUiStore((s) => s.lightboxCard);
   const confirmDialog = useTabletopUiStore((s) => s.confirmDialog);
+  const actionChoiceCardId = useTabletopUiStore((s) => s.actionChoiceCardId);
+  const matChoiceActionCardId = useTabletopUiStore((s) => s.matChoiceActionCardId);
   const paymentTarget = useTabletopUiStore((s) => s.paymentTarget);
   const expandedPlayedGroup = useTabletopUiStore((s) => s.expandedPlayedGroup);
   const handOpen = useTabletopUiStore((s) => s.handOpen);
@@ -26,6 +28,8 @@ export function useBackNavigationStack(isPlaying: boolean) {
   const activeLayerCount = isPlaying
     ? Number(Boolean(lightboxCard)) +
       Number(Boolean(confirmDialog)) +
+      Number(Boolean(actionChoiceCardId)) +
+      Number(Boolean(matChoiceActionCardId)) +
       Number(Boolean(paymentTarget)) +
       Number(Boolean(expandedPlayedGroup)) +
       Number(handOpen) +
@@ -71,6 +75,10 @@ export function useBackNavigationStack(isPlaying: boolean) {
         ui.setLightboxCard(null);
       } else if (ui.confirmDialog) {
         ui.setConfirmDialog(null);
+      } else if (ui.actionChoiceCardId) {
+        ui.setActionChoiceCardId(null);
+      } else if (ui.matChoiceActionCardId) {
+        ui.setMatChoiceActionCardId(null);
       } else if (ui.paymentTarget) {
         ui.setPaymentTarget(null);
       } else if (ui.expandedPlayedGroup) {

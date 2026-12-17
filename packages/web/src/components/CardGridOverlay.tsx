@@ -1,8 +1,12 @@
-import React, { useEffect, useRef } from 'react';
-import { CardDef } from '@maaars/cards';
-import { PlayerView } from '@maaars/engine';
+import React, { useEffect, useRef, useState } from 'react';
+import { CardDef, getCardOrThrow } from '@maaars/cards';
+import { PlayerCommand, PlayerView } from '@maaars/engine';
 import { X } from 'lucide-react';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
+import {
+  cardActionHasCardChoice,
+  isCardMatChoiceAction,
+} from '../utils/cardLayoutGeometry';
 import {
   canActivateCardAction,
   cardHasRepeatableAction,
@@ -121,16 +125,10 @@ interface PressState {
   timer: number | null;
 }
 
-export const PlayedCardGridOverlay: React.FC<{
-  view: PlayerView;
-  canAct: boolean;
-  onInspectCard: (card: CardDef) => void;
-}> = ({ view, canAct, onInspectCard }) => {
-  const expandedPlayedGroup = useTabletopUiStore((s) => s.expandedPlayedGroup);
-  const setExpandedPlayedGroup = useTabletopUiStore((s) => s.setExpandedPlayedGroup);
-  const setPaymentTarget = useTabletopUiStore((s) => s.setPaymentTarget);
-  const setConfirmDialog = useTabletopUiStore((s) => s.setConfirmDialog);
-
+function useCardGridPressHandlers(
+  onInspectCard: (card: CardDef) => void,
+  resetKey: unknown,
+) {
   const pressRef = useRef<PressState | null>(null);
   const longPressTriggeredRef = useRef<string | null>(null);
   const lastTouchTimeRef = useRef<number>(0);
@@ -142,7 +140,84 @@ export const PlayedCardGridOverlay: React.FC<{
     pressRef.current = null;
   };
 
-  useEffect(() => clearPress, [expandedPlayedGroup]);
+  useEffect(() => clearPress, [resetKey]);
+
+  const startLongPress = (card: CardDef, key: string, clientX: number, clientY: number) => {
+    clearPress();
+    longPressTriggeredRef.current = null;
+    const timer = window.setTimeout(() => {
+      pressRef.current = null;
+      longPressTriggeredRef.current = key;
+      onInspectCard(card);
+    }, LONG_PRESS_MS);
+    pressRef.current = { cardId: key, startX: clientX, startY: clientY, timer };
+  };
+
+  const checkMoveCancel = (clientX: number, clientY: number) => {
+    const p = pressRef.current;
+    if (!p) return;
+    if (Math.hypot(clientX - p.startX, clientY - p.startY) >= MOVE_CANCEL_PX) {
+      clearPress();
+    }
+  };
+
+  const consumeLongPress = (key: string) => {
+    if (longPressTriggeredRef.current === key) {
+      longPressTriggeredRef.current = null;
+      return true;
+    }
+    return false;
+  };
+
+  const makeItemHandlers = (card: CardDef, key: string) => ({
+    onTouchStart: (e: React.TouchEvent) => {
+      if (e.touches.length !== 1) {
+        clearPress();
+        return;
+      }
+      lastTouchTimeRef.current = Date.now();
+      startLongPress(card, key, e.touches[0].clientX, e.touches[0].clientY);
+    },
+    onTouchMove: (e: React.TouchEvent) => {
+      if (e.touches.length === 1) {
+        checkMoveCancel(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    },
+    onTouchEnd: clearPress,
+    onTouchCancel: clearPress,
+    onMouseDown: (e: React.MouseEvent) => {
+      if (e.button !== 0 || Date.now() - lastTouchTimeRef.current < 500) return;
+      startLongPress(card, key, e.clientX, e.clientY);
+    },
+    onMouseMove: (e: React.MouseEvent) => checkMoveCancel(e.clientX, e.clientY),
+    onMouseUp: clearPress,
+    onMouseLeave: clearPress,
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault();
+      clearPress();
+      onInspectCard(card);
+    },
+  });
+
+  return { consumeLongPress, makeItemHandlers };
+}
+
+export const PlayedCardGridOverlay: React.FC<{
+  view: PlayerView;
+  canAct: boolean;
+  onInspectCard: (card: CardDef) => void;
+}> = ({ view, canAct, onInspectCard }) => {
+  const expandedPlayedGroup = useTabletopUiStore((s) => s.expandedPlayedGroup);
+  const setExpandedPlayedGroup = useTabletopUiStore((s) => s.setExpandedPlayedGroup);
+  const setPaymentTarget = useTabletopUiStore((s) => s.setPaymentTarget);
+  const setActionChoiceCardId = useTabletopUiStore((s) => s.setActionChoiceCardId);
+  const setMatChoiceActionCardId = useTabletopUiStore((s) => s.setMatChoiceActionCardId);
+  const setConfirmDialog = useTabletopUiStore((s) => s.setConfirmDialog);
+
+  const { consumeLongPress, makeItemHandlers } = useCardGridPressHandlers(
+    onInspectCard,
+    expandedPlayedGroup,
+  );
 
   if (!expandedPlayedGroup) return null;
 
@@ -156,30 +231,8 @@ export const PlayedCardGridOverlay: React.FC<{
   );
   if (!group || group.cards.length === 0) return null;
 
-  const startLongPress = (card: CardDef, clientX: number, clientY: number) => {
-    clearPress();
-    longPressTriggeredRef.current = null;
-    const timer = window.setTimeout(() => {
-      pressRef.current = null;
-      longPressTriggeredRef.current = card.id;
-      onInspectCard(card);
-    }, LONG_PRESS_MS);
-    pressRef.current = { cardId: card.id, startX: clientX, startY: clientY, timer };
-  };
-
-  const checkMoveCancel = (clientX: number, clientY: number) => {
-    const p = pressRef.current;
-    if (!p) return;
-    if (Math.hypot(clientX - p.startX, clientY - p.startY) >= MOVE_CANCEL_PX) {
-      clearPress();
-    }
-  };
-
   const handleCardTap = (card: CardDef) => {
-    if (longPressTriggeredRef.current === card.id) {
-      longPressTriggeredRef.current = null;
-      return;
-    }
+    if (consumeLongPress(card.id)) return;
 
     const usable =
       isViewingSelf &&
@@ -188,6 +241,15 @@ export const PlayedCardGridOverlay: React.FC<{
 
     if (!usable) {
       onInspectCard(card);
+      return;
+    }
+
+    if (isCardMatChoiceAction(card.id)) {
+      setMatChoiceActionCardId(card.id);
+      return;
+    }
+    if (cardActionHasCardChoice(card)) {
+      setActionChoiceCardId(card.id);
       return;
     }
 
@@ -230,33 +292,7 @@ export const PlayedCardGridOverlay: React.FC<{
             <div
               key={card.id}
               data-grid-card-id={card.id}
-              onTouchStart={(e) => {
-                if (e.touches.length !== 1) {
-                  clearPress();
-                  return;
-                }
-                lastTouchTimeRef.current = Date.now();
-                startLongPress(card, e.touches[0].clientX, e.touches[0].clientY);
-              }}
-              onTouchMove={(e) => {
-                if (e.touches.length === 1) {
-                  checkMoveCancel(e.touches[0].clientX, e.touches[0].clientY);
-                }
-              }}
-              onTouchEnd={clearPress}
-              onTouchCancel={clearPress}
-              onMouseDown={(e) => {
-                if (e.button !== 0 || Date.now() - lastTouchTimeRef.current < 500) return;
-                startLongPress(card, e.clientX, e.clientY);
-              }}
-              onMouseMove={(e) => checkMoveCancel(e.clientX, e.clientY)}
-              onMouseUp={clearPress}
-              onMouseLeave={clearPress}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                clearPress();
-                onInspectCard(card);
-              }}
+              {...makeItemHandlers(card, card.id)}
             >
               <CardView
                 card={card}
@@ -268,6 +304,111 @@ export const PlayedCardGridOverlay: React.FC<{
                 playerColor={targetPlayer.color}
                 onClick={() => handleCardTap(card)}
               />
+            </div>
+          );
+        })}
+      </CardGrid>
+    </CardGridModalShell>
+  );
+};
+
+export const CardSelectPromptOverlay: React.FC<{
+  view: PlayerView;
+  prompt: Extract<NonNullable<PlayerView['pendingPrompt']>, { kind: 'selectCard' }>;
+  onInspectCard: (card: CardDef) => void;
+  onCommand: (cmd: PlayerCommand) => void;
+}> = ({ view, prompt, onInspectCard, onCommand }) => {
+  const [pickedCards, setPickedCards] = useState<string[]>([]);
+  const viewer = view.players.find((p) => p.id === view.viewerId);
+
+  useEffect(() => {
+    setPickedCards([]);
+  }, [prompt.id]);
+
+  const { consumeLongPress, makeItemHandlers } = useCardGridPressHandlers(
+    onInspectCard,
+    prompt.id,
+  );
+
+  if (!viewer) return null;
+
+  const canConfirm =
+    pickedCards.length >= prompt.minSelect && pickedCards.length <= prompt.maxSelect;
+
+  const toggleCard = (rawId: string) => {
+    if (consumeLongPress(rawId)) return;
+    setPickedCards((prev) => {
+      if (prev.includes(rawId)) return prev.filter((x) => x !== rawId);
+      if (prompt.maxSelect === 1) return [rawId];
+      if (prev.length >= prompt.maxSelect) return prev;
+      return [...prev, rawId];
+    });
+  };
+
+  return (
+    <CardGridModalShell
+      testId="card-select-prompt-overlay"
+      title={prompt.title}
+      subtitle={`Select ${
+        prompt.minSelect === prompt.maxSelect
+          ? prompt.minSelect
+          : `${prompt.minSelect}–${prompt.maxSelect}`
+      }${prompt.buyCost ? ` (${prompt.buyCost} M€ each)` : ''} · Hold card to inspect`}
+      footer={
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-zinc-400">
+            Selected: {pickedCards.length}/{prompt.maxSelect}
+          </span>
+          <button
+            type="button"
+            data-testid="card-select-confirm-btn"
+            disabled={!canConfirm}
+            onClick={() =>
+              onCommand({
+                type: 'RESPOND_PROMPT',
+                playerId: viewer.id,
+                promptId: prompt.id,
+                cardIds: pickedCards,
+              })
+            }
+            className="rounded-lg bg-gradient-to-b from-amber-400 to-amber-600 px-5 py-2 font-display text-xs font-black uppercase text-zinc-950 shadow-lg hover:from-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Confirm ({pickedCards.length})
+          </button>
+        </div>
+      }
+    >
+      <CardGrid>
+        {prompt.candidateCardIds.map((rawId) => {
+          const isOwnedComposite = rawId.includes('::');
+          const [ownerId, cardId] = isOwnedComposite ? rawId.split('::') : [null, rawId];
+          const card = getCardOrThrow(cardId);
+          const owner = ownerId
+            ? view.players.find((p) => p.id === ownerId) ?? null
+            : viewer;
+          const picked = pickedCards.includes(rawId);
+
+          return (
+            <div
+              key={rawId}
+              data-select-card-id={rawId}
+              className="relative"
+              {...makeItemHandlers(card, rawId)}
+            >
+              <CardView
+                card={card}
+                fluid
+                size="md"
+                selected={picked}
+                resourceCount={owner?.cardResources[card.id] ?? 0}
+                playerColor={owner?.color ?? 'yellow'}
+                onClick={() => toggleCard(rawId)}
+              />
+              {ownerId && owner && (
+                <span className="pointer-events-none absolute left-1.5 top-1.5 z-20 rounded bg-zinc-950/90 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 border border-amber-400/50">
+                  {owner.name}
+                </span>
+              )}
             </div>
           );
         })}

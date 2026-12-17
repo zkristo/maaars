@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CardDef, getCardOrThrow } from '@maaars/cards';
+import { CardDef, getCardOrThrow, Resource } from '@maaars/cards';
 import {
   canPlayProjectCard,
   CreateGameConfig,
@@ -11,7 +11,14 @@ import {
   LocalTransport,
   PartyTransport,
 } from '@maaars/multiplayer';
-import { PlayedCardGridOverlay } from './components/CardGridOverlay';
+import {
+  CardChoiceOverlay,
+  CardMatChoiceMapOverlay,
+} from './components/CardChoiceOverlay';
+import {
+  CardSelectPromptOverlay,
+  PlayedCardGridOverlay,
+} from './components/CardGridOverlay';
 import { CardLightbox } from './components/CardLightbox';
 import { CardPaymentMapOverlay } from './components/CardPaymentMapOverlay';
 import { ConfirmDialogModal } from './components/ConfirmDialogModal';
@@ -19,21 +26,28 @@ import { HandCarouselOverlay } from './components/HandCarouselOverlay';
 import { LauncherScreen } from './components/LauncherScreen';
 import { MarsBoardStage } from './components/MarsBoardStage';
 import { GameOverModal, ResearchModal, SetupModal } from './components/PhaseOverlays';
-import { PlayerMatPaymentSession } from './components/PlayerBoardMat';
+import { PlayerMatChoiceSession, PlayerMatPaymentSession } from './components/PlayerBoardMat';
 import { PlayerMatPager } from './components/PlayerMatPager';
 import { RightContextRail } from './components/RightContextRail';
 import { useBackNavigationStack } from './hooks/useBackNavigationStack';
 import { usePreloadActiveCardScans } from './hooks/usePreloadActiveCardScans';
 import { useTabletopUiStore } from './store/useTabletopUiStore';
 import {
+  appendThrownCubes,
   computeNextWellAllocation,
   computePaidTotal,
   PaymentWellKey,
   resolvePaymentContext,
+  ThrownPaymentCube,
   ZERO_PAYMENT,
 } from './utils/paymentHelpers';
 import {
+  getCardChoiceHotzones,
+  getPreCommitActionOptions,
+} from './utils/cardLayoutGeometry';
+import {
   buildCardActionCommand,
+  canActivateCardAction,
   getCardActionCostInfo,
   viewToQueryState,
 } from './utils/viewHelpers';
@@ -58,11 +72,14 @@ export function App() {
   const [dragProgress, setDragProgress] = useState<number | null>(null);
   const [paymentDraft, setPaymentDraft] = useState<PaymentSpec>(ZERO_PAYMENT);
   const [activePaymentWell, setActivePaymentWell] = useState<PaymentWellKey | null>(null);
+  const [thrownCubes, setThrownCubes] = useState<ThrownPaymentCube[]>([]);
 
   const {
     handOpen,
     inspectedPlayerId,
     expandedPlayedGroup,
+    actionChoiceCardId,
+    matChoiceActionCardId,
     paymentTarget,
     confirmDialog,
     lightboxCard,
@@ -70,6 +87,8 @@ export function App() {
     toggleHand,
     setInspectedPlayerId,
     setExpandedPlayedGroup,
+    setActionChoiceCardId,
+    setMatChoiceActionCardId,
     setPaymentTarget,
     setConfirmDialog,
     setLightboxCard,
@@ -186,6 +205,7 @@ export function App() {
   useEffect(() => {
     setPaymentDraft(ZERO_PAYMENT);
     setActivePaymentWell(null);
+    setThrownCubes([]);
   }, [paymentTargetKey, view?.generation, view?.actionsTakenThisTurn, view?.activePlayerIndex]);
 
   const resolvedPayment =
@@ -222,9 +242,77 @@ export function App() {
     ? view.players.find((p) => p.id === inspectedId) ?? viewer
     : undefined;
 
+  const activePromptForViewer = isPromptForViewer ? view?.pendingPrompt ?? null : null;
+  const promptMatChoice =
+    activePromptForViewer?.kind === 'chooseOption' &&
+    (activePromptForViewer.sourceCardId === 'robinson_industries' ||
+      activePromptForViewer.sourceCardId === 'electro_catapult')
+      ? activePromptForViewer
+      : null;
+  const promptCardChoice =
+    activePromptForViewer?.kind === 'chooseOption' &&
+    !promptMatChoice &&
+    Boolean(
+      activePromptForViewer.sourceCardId &&
+        getCardChoiceHotzones(activePromptForViewer.sourceCardId),
+    )
+      ? activePromptForViewer
+      : null;
+  const promptSelectCard =
+    activePromptForViewer?.kind === 'selectCard' ? activePromptForViewer : null;
+
+  const rawActionChoiceCard = actionChoiceCardId ? getCardOrThrow(actionChoiceCardId) : null;
+  const actionChoiceCard =
+    view && rawActionChoiceCard && canActivateCardAction(view, rawActionChoiceCard, canAct)
+      ? rawActionChoiceCard
+      : null;
+
+  const rawPreCommitMatCard = matChoiceActionCardId
+    ? getCardOrThrow(matChoiceActionCardId)
+    : null;
+  const preCommitMatChoiceCard =
+    view && rawPreCommitMatCard && canActivateCardAction(view, rawPreCommitMatCard, canAct)
+      ? rawPreCommitMatCard
+      : null;
+
+  useEffect(() => {
+    if (actionChoiceCardId && !actionChoiceCard) {
+      setActionChoiceCardId(null);
+    }
+  }, [actionChoiceCardId, actionChoiceCard, setActionChoiceCardId]);
+
+  useEffect(() => {
+    if (matChoiceActionCardId && !preCommitMatChoiceCard) {
+      setMatChoiceActionCardId(null);
+    }
+  }, [matChoiceActionCardId, preCommitMatChoiceCard, setMatChoiceActionCardId]);
+
+  const matChoiceActiveKey = promptMatChoice
+    ? `prompt:${promptMatChoice.id}`
+    : preCommitMatChoiceCard
+      ? `action:${preCommitMatChoiceCard.id}`
+      : '';
+
+  useEffect(() => {
+    if (!matChoiceActiveKey) return;
+    setHandOpen(false);
+    if (view?.viewerId) {
+      setInspectedPlayerId(view.viewerId);
+    }
+    const stage = stageScrollRef.current;
+    if (stage?.scrollTo) {
+      stage.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (stage) {
+      stage.scrollTop = 0;
+    }
+  }, [matChoiceActiveKey, view?.viewerId, setHandOpen, setInspectedPlayerId]);
+
   const showContextualSheet = Boolean(
     view &&
       viewer &&
+      !promptMatChoice &&
+      !promptCardChoice &&
+      !promptSelectCard &&
       ((isPromptForViewer && view.pendingPrompt?.kind !== 'selectSpace') ||
         (!isPromptForViewer &&
           canAct &&
@@ -237,6 +325,11 @@ export function App() {
     !isPlaying ||
       lightboxCard ||
       confirmDialog ||
+      actionChoiceCard ||
+      preCommitMatChoiceCard ||
+      promptMatChoice ||
+      promptCardChoice ||
+      promptSelectCard ||
       paymentTarget ||
       expandedPlayedGroup ||
       view?.phase === 'SETUP_CHOICE' ||
@@ -481,21 +574,23 @@ export function App() {
         activeWell: activePaymentWell,
         onSelectWell: (well) => setActivePaymentWell(well),
         onAddCubes: (well, delta) => {
-          setPaymentDraft((prev) => {
-            const paid = computePaidTotal(prev, resolvedPayment.caps);
-            const remainingNeed = Math.max(0, resolvedPayment.cost - paid);
-            const nextVal = computeNextWellAllocation(
-              prev[well],
-              resolvedPayment.maxAmounts[well],
-              resolvedPayment.unitValues[well],
-              remainingNeed,
-              delta,
-            );
-            return nextVal === prev[well] ? prev : { ...prev, [well]: nextVal };
-          });
+          const paid = computePaidTotal(paymentDraft, resolvedPayment.caps);
+          const remainingNeed = Math.max(0, resolvedPayment.cost - paid);
+          const nextVal = computeNextWellAllocation(
+            paymentDraft[well],
+            resolvedPayment.maxAmounts[well],
+            resolvedPayment.unitValues[well],
+            remainingNeed,
+            delta,
+          );
+          const added = nextVal - paymentDraft[well];
+          if (added <= 0) return;
+          setPaymentDraft((prev) => ({ ...prev, [well]: nextVal }));
+          setThrownCubes((prev) => appendThrownCubes(prev, well, added));
         },
         onResetWell: (well) => {
           setPaymentDraft((prev) => (prev[well] === 0 ? prev : { ...prev, [well]: 0 }));
+          setThrownCubes((prev) => prev.filter((c) => c.well !== well));
         },
       }
     : null;
@@ -505,6 +600,158 @@ export function App() {
   const confirmActionCostInfo = confirmActionCard
     ? getCardActionCostInfo(confirmActionCard)
     : null;
+
+  let matChoiceSession: PlayerMatChoiceSession | null = null;
+  let matChoiceOverlay: {
+    card: CardDef;
+    title: string;
+    subtitle: string;
+    onCancel?: () => void;
+  } | null = null;
+
+  if (viewer && promptMatChoice && promptMatChoice.sourceCardId) {
+    const matCard = getCardOrThrow(promptMatChoice.sourceCardId);
+    if (matCard.id === 'robinson_industries') {
+      const idxByRes = new Map<Resource, number>();
+      promptMatChoice.options.forEach((opt, idx) => {
+        if (opt.robinsonResource) idxByRes.set(opt.robinsonResource, idx);
+      });
+      const eligibleResources = Array.from(idxByRes.keys());
+      matChoiceOverlay = {
+        card: matCard,
+        title: matCard.name,
+        subtitle: 'Tap a glowing brown production track below to increase it 1 step.',
+      };
+      matChoiceSession = {
+        mode: 'productionTrack',
+        eligibleResources,
+        onPickResource: (res) => {
+          const idx = idxByRes.get(res);
+          if (idx === undefined) return;
+          setConfirmDialog({
+            kind: 'promptOption',
+            promptId: promptMatChoice.id,
+            playerId: viewer.id,
+            cardId: matCard.id,
+            optionIndex: idx,
+            title: 'Increase Production?',
+            label: `Are you sure you want to ${promptMatChoice.options[idx].label.toLowerCase()}?`,
+          });
+        },
+      };
+    } else if (matCard.id === 'electro_catapult') {
+      const idxByRes = new Map<Resource, number>();
+      promptMatChoice.options.forEach((opt, idx) => {
+        const res = Object.keys(opt.cost?.stock ?? {})[0] as Resource | undefined;
+        if (res) idxByRes.set(res, idx);
+      });
+      const eligibleResources = Array.from(idxByRes.keys());
+      matChoiceOverlay = {
+        card: matCard,
+        title: matCard.name,
+        subtitle: 'Tap Plants or Steel well below to spend 1 cube for 7 M€.',
+      };
+      matChoiceSession = {
+        mode: 'stockWell',
+        eligibleResources,
+        onPickResource: (res) => {
+          const idx = idxByRes.get(res);
+          if (idx === undefined) return;
+          setConfirmDialog({
+            kind: 'promptOption',
+            promptId: promptMatChoice.id,
+            playerId: viewer.id,
+            cardId: matCard.id,
+            optionIndex: idx,
+            title: 'Activate Electro Catapult?',
+            label: `Are you sure you want to ${promptMatChoice.options[idx].label.replace(/\.$/, '')}?`,
+          });
+        },
+      };
+    }
+  } else if (viewer && preCommitMatChoiceCard) {
+    const preOpts = getPreCommitActionOptions(view, preCommitMatChoiceCard);
+    const optByRes = new Map<Resource, (typeof preOpts)[number]>();
+    for (const o of preOpts) {
+      if (o.available && o.costResource) optByRes.set(o.costResource, o);
+    }
+    matChoiceOverlay = {
+      card: preCommitMatChoiceCard,
+      title: preCommitMatChoiceCard.name,
+      subtitle: 'Tap an eligible resource well below to spend 1 cube for 7 M€.',
+      onCancel: () => setMatChoiceActionCardId(null),
+    };
+    matChoiceSession = {
+      mode: 'stockWell',
+      eligibleResources: Array.from(optByRes.keys()),
+      onPickResource: (res) => {
+        const chosen = optByRes.get(res);
+        if (!chosen) return;
+        setConfirmDialog({
+          kind: 'cardActionOption',
+          cardId: preCommitMatChoiceCard.id,
+          optionIndex: chosen.sourceOptionIndex,
+          label: `Are you sure you want to ${chosen.label.replace(/\.$/, '')}?`,
+        });
+      },
+    };
+  }
+
+  let cardChoiceOverlayProps: {
+    card: CardDef;
+    title: string;
+    subtitle: string;
+    options: Array<{
+      sourceOptionIndex: number;
+      label: string;
+      available: boolean;
+      onSelect: () => void;
+    }>;
+    onCancel?: () => void;
+  } | null = null;
+
+  if (viewer && promptCardChoice && promptCardChoice.sourceCardId) {
+    const choiceCard = getCardOrThrow(promptCardChoice.sourceCardId);
+    cardChoiceOverlayProps = {
+      card: choiceCard,
+      title: choiceCard.name,
+      subtitle: promptCardChoice.title,
+      options: promptCardChoice.options.map((opt, idx) => ({
+        sourceOptionIndex: opt.sourceOptionIndex ?? idx,
+        label: opt.label,
+        available: true,
+        onSelect: () =>
+          handleCommand({
+            type: 'RESPOND_PROMPT',
+            playerId: viewer.id,
+            promptId: promptCardChoice.id,
+            optionIndex: idx,
+          }),
+      })),
+    };
+  } else if (viewer && actionChoiceCard) {
+    const preOpts = getPreCommitActionOptions(view, actionChoiceCard);
+    cardChoiceOverlayProps = {
+      card: actionChoiceCard,
+      title: actionChoiceCard.name,
+      subtitle: 'Tap the printed action option directly on the card',
+      options: preOpts.map((opt) => ({
+        sourceOptionIndex: opt.sourceOptionIndex,
+        label: opt.label,
+        available: opt.available,
+        onSelect: () => {
+          setActionChoiceCardId(null);
+          handleCommand({
+            type: 'USE_CARD_ACTION',
+            playerId: viewer.id,
+            cardId: actionChoiceCard.id,
+            optionIndex: opt.sourceOptionIndex,
+          });
+        },
+      })),
+      onCancel: () => setActionChoiceCardId(null),
+    };
+  }
 
   const lightboxEffectiveCost =
     lightboxCard && viewer && view.viewerPrivate?.hand.includes(lightboxCard.id)
@@ -529,6 +776,16 @@ export function App() {
             <CardPaymentMapOverlay
               context={resolvedPayment}
               payment={paymentDraft}
+              thrownCubes={thrownCubes}
+              onReturnThrownCube={(cubeId) => {
+                const target = thrownCubes.find((c) => c.id === cubeId);
+                if (!target) return;
+                setThrownCubes((prev) => prev.filter((c) => c.id !== cubeId));
+                setPaymentDraft((prev) => ({
+                  ...prev,
+                  [target.well]: Math.max(0, prev[target.well] - target.units),
+                }));
+              }}
               onChangeMicrobes={(next) =>
                 setPaymentDraft((p) => ({ ...p, microbes: next }))
               }
@@ -540,6 +797,17 @@ export function App() {
               }}
             />
           )}
+          {matChoiceOverlay && viewer && (
+            <CardMatChoiceMapOverlay
+              card={matChoiceOverlay.card}
+              title={matChoiceOverlay.title}
+              subtitle={matChoiceOverlay.subtitle}
+              resourceCount={viewer.cardResources[matChoiceOverlay.card.id] ?? 0}
+              actionUsed={viewer.usedActionCardIds.includes(matChoiceOverlay.card.id)}
+              playerColor={viewer.color}
+              onCancel={matChoiceOverlay.onCancel}
+            />
+          )}
         </div>
 
         <PlayerMatPager
@@ -548,7 +816,14 @@ export function App() {
           canAct={canAct}
           handOpen={handOpen}
           paymentSession={playerMatPaymentSession}
-          disableSwipe={Boolean(expandedPlayedGroup || confirmDialog)}
+          matChoiceSession={matChoiceSession}
+          disableSwipe={Boolean(
+            expandedPlayedGroup ||
+              confirmDialog ||
+              actionChoiceCard ||
+              promptCardChoice ||
+              promptSelectCard,
+          )}
           onChangeInspectedPlayerId={setInspectedPlayerId}
           onInspectCard={setLightboxCard}
           onCommand={handleCommand}
@@ -556,7 +831,16 @@ export function App() {
       </div>
 
       {/* Single Floating Next / Pass Button */}
-      {!handOpen && !resolvedPayment && !expandedPlayedGroup && (canEndTurn || canPassGen) && viewer && (
+      {!handOpen &&
+        !resolvedPayment &&
+        !expandedPlayedGroup &&
+        !actionChoiceCard &&
+        !preCommitMatChoiceCard &&
+        !promptMatChoice &&
+        !promptCardChoice &&
+        !promptSelectCard &&
+        (canEndTurn || canPassGen) &&
+        viewer && (
         <button
           type="button"
           data-testid="turn-action-btn"
@@ -590,6 +874,30 @@ export function App() {
 
       {/* Reusable 2-Up Scrollable Grid for Played Card Groups */}
       <PlayedCardGridOverlay view={view} canAct={canAct} onInspectCard={setLightboxCard} />
+
+      {/* Diegetic 2-Up Scrollable Grid for `selectCard` Prompts */}
+      {promptSelectCard && (
+        <CardSelectPromptOverlay
+          view={view}
+          prompt={promptSelectCard}
+          onInspectCard={setLightboxCard}
+          onCommand={handleCommand}
+        />
+      )}
+
+      {/* Diegetic Fullscreen Card-Choice Overlay (`chooseOne` Hotzones) */}
+      {cardChoiceOverlayProps && viewer && (
+        <CardChoiceOverlay
+          card={cardChoiceOverlayProps.card}
+          title={cardChoiceOverlayProps.title}
+          subtitle={cardChoiceOverlayProps.subtitle}
+          options={cardChoiceOverlayProps.options}
+          resourceCount={viewer.cardResources[cardChoiceOverlayProps.card.id] ?? 0}
+          actionUsed={viewer.usedActionCardIds.includes(cardChoiceOverlayProps.card.id)}
+          playerColor={viewer.color}
+          onCancel={cardChoiceOverlayProps.onCancel}
+        />
+      )}
 
       {/* Floating Error Toast */}
       {snapshot?.error && (
@@ -650,6 +958,48 @@ export function App() {
             setConfirmDialog(null);
             setExpandedPlayedGroup(null);
             if (cmd) handleCommand(cmd);
+          }}
+        />
+      )}
+
+      {/* Mat / Pre-Commit Option Action Confirmation Modal */}
+      {confirmDialog?.kind === 'cardActionOption' && viewer && (
+        <ConfirmDialogModal
+          testId="mat-choice-confirm-modal"
+          title={`Use ${getCardOrThrow(confirmDialog.cardId).name}?`}
+          confirmTone="amber"
+          message={confirmDialog.label}
+          onCancel={() => setConfirmDialog(null)}
+          onConfirm={() => {
+            const { cardId, optionIndex } = confirmDialog;
+            setConfirmDialog(null);
+            setMatChoiceActionCardId(null);
+            handleCommand({
+              type: 'USE_CARD_ACTION',
+              playerId: viewer.id,
+              cardId,
+              optionIndex,
+            });
+          }}
+        />
+      )}
+
+      {confirmDialog?.kind === 'promptOption' && (
+        <ConfirmDialogModal
+          testId="mat-choice-confirm-modal"
+          title={confirmDialog.title}
+          confirmTone="amber"
+          message={confirmDialog.label}
+          onCancel={() => setConfirmDialog(null)}
+          onConfirm={() => {
+            const { promptId, playerId, optionIndex } = confirmDialog;
+            setConfirmDialog(null);
+            handleCommand({
+              type: 'RESPOND_PROMPT',
+              playerId,
+              promptId,
+              optionIndex,
+            });
           }}
         />
       )}

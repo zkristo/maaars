@@ -180,6 +180,7 @@ export interface PlayedCardGroup {
   label: string;
   landscape: boolean;
   cards: CardDef[];
+  faceDownCount?: number;
 }
 
 /**
@@ -196,6 +197,7 @@ export function getPlayedCardGroups(
   const projectCards = tableauCards.filter((c) => c.type !== 'prelude');
   const eventIds = isViewingSelf ? view.viewerPrivate?.playedEvents ?? [] : [];
   const eventCards = eventIds.map(getCardOrThrow);
+  const eventsCount = isViewingSelf ? eventCards.length : player.playedEventsCount;
 
   const corpAndPreludes: CardDef[] = [
     ...preludeCards,
@@ -225,10 +227,16 @@ export function getPlayedCardGroups(
     { id: 'trigger', label: 'Triggers', landscape: false, cards: triggerCards },
     { id: 'continuous', label: 'Continuous', landscape: false, cards: continuousCards },
     { id: 'automated', label: 'Automated', landscape: false, cards: automatedCards },
-    { id: 'events', label: 'Events', landscape: false, cards: eventCards },
+    {
+      id: 'events',
+      label: 'Events',
+      landscape: false,
+      cards: eventCards,
+      faceDownCount: eventsCount,
+    },
   ];
 
-  return allGroups.filter((g) => g.cards.length > 0);
+  return allGroups.filter((g) => g.cards.length > 0 || (g.faceDownCount ?? 0) > 0);
 }
 
 export interface CardActionCostInfo {

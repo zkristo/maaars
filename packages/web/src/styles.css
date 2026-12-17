@@ -109,3 +109,25 @@ body {
 .thin-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(245, 158, 11, 0.6);
 }
+
+/* Physical payment cube tossed from Player Mat onto card landing zone */
+@keyframes cube-toss-land {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 96px)) rotate(calc(var(--cube-rot, 0deg) * 0.4))
+      scale(0.84);
+  }
+  65% {
+    opacity: 1;
+    transform: translate(-50%, calc(-50% - 8px)) rotate(calc(var(--cube-rot, 0deg) * 1.12))
+      scale(1.09);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--cube-rot, 0deg)) scale(1);
+  }
+}
+
+.tm-cube-toss {
+  animation: cube-toss-land 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}

@@ -8,6 +8,7 @@ import {
   getNeighbors,
   getNextAwardCost,
   getPaymentCapabilities,
+  getValidSpaces,
   HexState,
   isCityTileKind,
   PlayerColor,
@@ -56,6 +57,7 @@ import {
   renderWhiteGlobalCubeSvg,
 } from './BoardCubes';
 import { ConfirmDialogModal } from './ConfirmDialogModal';
+import { renderCapitalTileSvg, renderSpecialTileSvg } from './SpecialBoardTiles';
 
 export const MarsBoardStage: React.FC<{
   view: PlayerView;
@@ -230,22 +232,26 @@ export const MarsBoardStage: React.FC<{
         )}
 
         {hex.tile && isCityTileKind(hex.tile.kind) && (
-          <g style={{ pointerEvents: 'none' }}>
+          <g style={{ pointerEvents: 'none' }} data-tile-kind={hex.tile.kind}>
             <g clipPath={`url(#${clipId})`}>
-              <polygon
-                points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)}
-                fill={hex.tile.kind === 'capital' ? '#ca8a04' : '#475569'}
-              />
-              {bgStage !== 'vector' && renderTileImage('city', cx, cy, rx, ry)}
+              {hex.tile.kind === 'capital' ? (
+                renderCapitalTileSvg({
+                  cx,
+                  cy,
+                  rx,
+                  ry,
+                  points: hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8),
+                })
+              ) : (
+                <>
+                  <polygon
+                    points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)}
+                    fill="#475569"
+                  />
+                  {bgStage !== 'vector' && renderTileImage('city', cx, cy, rx, ry)}
+                </>
+              )}
             </g>
-            {hex.tile.kind === 'capital' && (
-              <polygon
-                points={hexPolygonPoints(cx, cy, rx - 2.5, ry - 2.5)}
-                fill="none"
-                stroke="#facc15"
-                strokeWidth={4}
-              />
-            )}
             {renderPlayerCubeSvg(
               cx,
               cy,
@@ -263,10 +269,18 @@ export const MarsBoardStage: React.FC<{
           hex.tile.kind !== 'ocean' &&
           hex.tile.kind !== 'greenery' &&
           !isCityTileKind(hex.tile.kind) && (
-            <g style={{ pointerEvents: 'none' }}>
+            <g style={{ pointerEvents: 'none' }} data-tile-kind={hex.tile.kind}>
               <g clipPath={`url(#${clipId})`}>
-                <polygon points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)} fill="#92400e" />
-                {bgStage !== 'vector' && renderTileImage('special', cx, cy, rx, ry)}
+                {renderSpecialTileSvg(hex.tile.kind, {
+                  cx,
+                  cy,
+                  rx,
+                  ry,
+                  points: hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8),
+                })}
+                {hex.tile.kind === 'nuclear_zone' &&
+                  bgStage !== 'vector' &&
+                  renderTileImage('special', cx, cy, rx, ry)}
               </g>
               {renderPlayerCubeSvg(
                 cx,
@@ -557,7 +571,15 @@ export const MarsBoardStage: React.FC<{
                   ? (view.viewerPrivate?.hand.length ?? 0) > 0
                   : (caps?.maxSpendable ?? 0) >= effCost) &&
                 !(sp.id === 'aquifer' && view.globals.oceansPlaced >= 9) &&
-                !(sp.id === 'asteroid' && view.globals.temperature >= 8),
+                !(sp.id === 'asteroid' && view.globals.temperature >= 8) &&
+                !(
+                  sp.id === 'city' &&
+                  getValidSpaces(queryState, viewer!.id, 'city', 'standard_city').length === 0
+                ) &&
+                !(
+                  sp.id === 'greenery' &&
+                  getValidSpaces(queryState, viewer!.id, 'greenery', 'greenery').length === 0
+                ),
             );
 
             return (

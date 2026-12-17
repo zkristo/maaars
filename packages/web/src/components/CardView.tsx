@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CardDef, Resource } from '@maaars/cards';
 import { PlayerColor } from '@maaars/engine';
 import { Maximize2 } from 'lucide-react';
+import { getCardRedArrowPos } from '../utils/cardLayoutGeometry';
 import { PlayerCube, ResourceCubeCluster } from './BoardCubes';
 import { ResourceBadge, TagBadge } from './ResourceIcons';
 
@@ -284,14 +285,11 @@ export const CardView: React.FC<CardViewProps> = ({
     effectiveCost !== undefined && card.cost !== undefined && effectiveCost !== card.cost;
   const hasLeftActionOverlay = Boolean(actionUsed);
 
-  const actionUsedPos = stacked
-    ? 'left-[5px] top-[5px]'
-    : size === 'lg'
-      ? 'left-3 top-[26%]'
-      : 'left-2 top-2';
+  const isTopPeekOnly = Boolean(stacked && coveredBelow);
+  const redArrowPos = getCardRedArrowPos(card);
 
   const resourcePos =
-    stacked && coveredBelow
+    isTopPeekOnly
       ? `top-[5px] ${hasLeftActionOverlay ? 'left-[22px]' : 'left-[5px]'}`
       : size === 'lg'
         ? 'bottom-3 left-3'
@@ -364,7 +362,19 @@ export const CardView: React.FC<CardViewProps> = ({
       {/* Player Ownership Cube on Tapped 1/Gen Action Card */}
       {actionUsed && (
         <div
-          className={`pointer-events-none absolute ${actionUsedPos} z-10`}
+          data-used-placement={isTopPeekOnly ? 'top-peek' : 'red-arrow'}
+          style={
+            isTopPeekOnly
+              ? undefined
+              : {
+                  left: `${redArrowPos.leftPct}%`,
+                  top: `${redArrowPos.topPct}%`,
+                  transform: 'translate(-50%, -50%)',
+                }
+          }
+          className={`pointer-events-none absolute z-10 ${
+            isTopPeekOnly ? 'left-[5px] top-[5px]' : ''
+          }`}
           title="Action used this generation"
         >
           <PlayerCube

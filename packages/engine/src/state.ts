@@ -162,6 +162,7 @@ export type PendingPrompt =
           canUseTitanium?: boolean;
         };
         robinsonResource?: Resource;
+        sourceOptionIndex?: number;
       }>;
     }
   | {
@@ -306,7 +307,13 @@ export type PlayerCommand =
     }
   | { type: 'PLAY_PRELUDE'; playerId: string; cardId: string }
   | { type: 'PLAY_CARD'; playerId: string; cardId: string; payment?: PaymentSpec }
-  | { type: 'USE_CARD_ACTION'; playerId: string; cardId: string; payment?: PaymentSpec }
+  | {
+      type: 'USE_CARD_ACTION';
+      playerId: string;
+      cardId: string;
+      payment?: PaymentSpec;
+      optionIndex?: number;
+    }
   | { type: 'STANDARD_PROJECT'; playerId: string; projectId: string; payment?: PaymentSpec }
   | { type: 'CONVERT_PLANTS'; playerId: string }
   | { type: 'CONVERT_HEAT'; playerId: string }

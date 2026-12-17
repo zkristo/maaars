@@ -106,9 +106,11 @@ export function getValidSpaces(
   }
 
   if (rule === 'volcanic_or_any_city') {
-    // Lava Tube Settlement: volcanic space ignoring city-adjacency; if all 4 volcanic occupied, standard city rule
-    const openVolcanic = openLand.filter((s) => s.volcanic);
-    if (openVolcanic.length > 0) return openVolcanic;
+    // Lava Tube Settlement: on maps with volcanic spaces (Tharsis), must use one of the volcanic spaces;
+    // fallback to standard city placement only on maps that have no volcanic spaces.
+    if (state.spaces.some((s) => s.volcanic)) {
+      return openLand.filter((s) => s.volcanic);
+    }
     return openLand.filter(
       (s) => !getNeighbors(state, s).some((n) => n.tile && isCityTileKind(n.tile.kind)),
     );

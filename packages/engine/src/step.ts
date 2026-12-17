@@ -869,15 +869,67 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
         }
       }
 
-      player.usedActionCardIds.push(card.id);
-      state.effectStack.unshift(
-        ...card.action.effects.map((effect) => ({
-          playerId: player.id,
-          sourceCardId: card.id,
-          effect,
-        })),
-      );
-      appendLog(state, `${player.name} activated ${card.name}.`, player.id);
+      const firstEffect = card.action.effects[0];
+      if (
+        command.optionIndex !== undefined &&
+        card.action.effects.length === 1 &&
+        firstEffect?.op === 'chooseOne'
+      ) {
+        const chosen = firstEffect.options[command.optionIndex];
+        if (!chosen) throw new Error('Invalid action option.');
+        const optReq = checkRequirementSpec(state, player.id, chosen.requires, card.id);
+        if (!optReq.ok) throw new Error(optReq.reason);
+        if (chosen.cost?.removeResourceOnSelf) {
+          if ((player.cardResources[card.id] ?? 0) < chosen.cost.removeResourceOnSelf) {
+            throw new Error('Not enough resources on card.');
+          }
+        }
+        if (chosen.cost?.stock) {
+          for (const [k, v] of Object.entries(chosen.cost.stock)) {
+            if (v !== undefined && player.stock[k as keyof typeof player.stock] < v) {
+              throw new Error(`Requires ${v} ${k}.`);
+            }
+          }
+        }
+        if (
+          chosen.effects.length === 1 &&
+          chosen.effects[0].op === 'addCardResource' &&
+          chosen.effects[0].target === 'chooseOwnCard'
+        ) {
+          const eff = chosen.effects[0];
+          const hasMatch = player.tableau.some((id) => getCardOrThrow(id).resourceType === eff.resourceType);
+          if (!hasMatch) throw new Error('No valid target card for resource.');
+        }
+
+        if (chosen.cost?.removeResourceOnSelf) {
+          player.cardResources[card.id] -= chosen.cost.removeResourceOnSelf;
+        }
+        if (chosen.cost?.stock) {
+          for (const [k, v] of Object.entries(chosen.cost.stock)) {
+            if (v !== undefined) player.stock[k as keyof typeof player.stock] -= v;
+          }
+        }
+
+        player.usedActionCardIds.push(card.id);
+        state.effectStack.unshift(
+          ...chosen.effects.map((effect) => ({
+            playerId: player.id,
+            sourceCardId: card.id,
+            effect,
+          })),
+        );
+        appendLog(state, `${player.name} activated ${card.name}.`, player.id);
+      } else {
+        player.usedActionCardIds.push(card.id);
+        state.effectStack.unshift(
+          ...card.action.effects.map((effect) => ({
+            playerId: player.id,
+            sourceCardId: card.id,
+            effect,
+          })),
+        );
+        appendLog(state, `${player.name} activated ${card.name}.`, player.id);
+      }
     }
   } else if (command.type === 'STANDARD_PROJECT') {
     const spCost = getEffectiveStandardProjectCost(state, player.id, command.projectId);

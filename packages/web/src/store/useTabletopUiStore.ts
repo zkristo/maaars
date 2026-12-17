@@ -20,6 +20,16 @@ export type ConfirmDialogState =
   | { kind: 'genAction'; action: 'pass' | 'end'; playerId: string }
   | { kind: 'sellPatents'; playerId: string }
   | { kind: 'cardAction'; cardId: string }
+  | { kind: 'cardActionOption'; cardId: string; optionIndex: number; label: string }
+  | {
+      kind: 'promptOption';
+      promptId: string;
+      playerId: string;
+      cardId: string;
+      optionIndex: number;
+      title: string;
+      label: string;
+    }
   | { kind: 'leaveGame' };
 
 interface TabletopUiState {
@@ -30,6 +40,8 @@ interface TabletopUiState {
   boardLoupeActive: boolean;
   inspectedPlayerId: string;
   expandedPlayedGroup: { playerId: string; groupId: PlayedCardGroupId } | null;
+  actionChoiceCardId: string | null;
+  matChoiceActionCardId: string | null;
   paymentTarget: PaymentTarget | null;
   confirmDialog: ConfirmDialogState | null;
   lightboxCard: CardDef | null;
@@ -43,6 +55,8 @@ interface TabletopUiState {
   setExpandedPlayedGroup: (
     group: { playerId: string; groupId: PlayedCardGroupId } | null,
   ) => void;
+  setActionChoiceCardId: (cardId: string | null) => void;
+  setMatChoiceActionCardId: (cardId: string | null) => void;
   setPaymentTarget: (target: PaymentTarget | null) => void;
   setConfirmDialog: (dialog: ConfirmDialogState | null) => void;
   setLightboxCard: (card: CardDef | null) => void;
@@ -57,6 +71,8 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
   boardLoupeActive: false,
   inspectedPlayerId: '',
   expandedPlayedGroup: null,
+  actionChoiceCardId: null,
+  matChoiceActionCardId: null,
   paymentTarget: null,
   confirmDialog: null,
   lightboxCard: null,
@@ -69,9 +85,22 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
   setBoardLoupeActive: (boardLoupeActive) => set({ boardLoupeActive }),
   setInspectedPlayerId: (inspectedPlayerId) => set({ inspectedPlayerId }),
   setExpandedPlayedGroup: (expandedPlayedGroup) => set({ expandedPlayedGroup }),
+  setActionChoiceCardId: (actionChoiceCardId) =>
+    set((s) => ({
+      actionChoiceCardId,
+      expandedPlayedGroup: actionChoiceCardId ? null : s.expandedPlayedGroup,
+    })),
+  setMatChoiceActionCardId: (matChoiceActionCardId) =>
+    set((s) => ({
+      matChoiceActionCardId,
+      handOpen: matChoiceActionCardId ? false : s.handOpen,
+      expandedPlayedGroup: matChoiceActionCardId ? null : s.expandedPlayedGroup,
+    })),
   setPaymentTarget: (paymentTarget) =>
     set((s) => ({
       paymentTarget,
+      actionChoiceCardId: paymentTarget ? null : s.actionChoiceCardId,
+      matChoiceActionCardId: paymentTarget ? null : s.matChoiceActionCardId,
       handOpen: paymentTarget ? false : s.handOpen,
       expandedPlayedGroup: paymentTarget ? null : s.expandedPlayedGroup,
     })),
@@ -86,6 +115,8 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
       boardLoupeActive: false,
       inspectedPlayerId: '',
       expandedPlayedGroup: null,
+      actionChoiceCardId: null,
+      matChoiceActionCardId: null,
       paymentTarget: null,
       confirmDialog: null,
       lightboxCard: null,
