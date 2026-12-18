@@ -126,6 +126,7 @@ export const ModifierSpecSchema = z.discriminatedUnion('kind', [
     kind: z.literal('cardDiscount'),
     amount: z.number(),
     tag: TagSchema.optional(),
+    perTag: z.boolean().optional(),
   }),
   z.object({
     kind: z.literal('standardProjectDiscount'),
@@ -363,6 +364,7 @@ export const ObserverSpecSchema = z.object({
       minBaseCost: z.number().optional(),
       hasNonNegativeVp: z.boolean().optional(),
       tile: z.enum(['city', 'greenery', 'ocean']).optional(),
+      onMarsOnly: z.boolean().optional(),
       bonusResources: z.array(ResourceSchema).optional(),
       excludeProject: z.string().optional(),
     })

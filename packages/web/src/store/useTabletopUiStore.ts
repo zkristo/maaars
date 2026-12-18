@@ -23,7 +23,10 @@ export type ReturnTarget =
 export type PaymentTarget =
   | { kind: 'projectCard'; cardId: string }
   | { kind: 'standardProject'; projectId: string }
-  | { kind: 'cardAction'; cardId: string };
+  | { kind: 'cardAction'; cardId: string }
+  | { kind: 'milestone'; milestoneId: string }
+  | { kind: 'award'; awardId: string }
+  | { kind: 'promptCardPlay'; promptId: string; cardId: string };
 
 export type ConfirmDialogState =
   | { kind: 'convertPlants'; playerId: string }

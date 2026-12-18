@@ -4,7 +4,10 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { CARDS_BY_ID } from '@maaars/cards';
 import { createGame, PLAYER_COLORS, projectForPlayer } from '@maaars/engine';
 import { App } from '../App';
-import { PlayedCardGridOverlay } from '../components/CardGridOverlay';
+import {
+  CardSelectPromptOverlay,
+  PlayedCardGridOverlay,
+} from '../components/CardGridOverlay';
 import { CardLightbox } from '../components/CardLightbox';
 import {
   buildWsrvCardUrl,
@@ -14,7 +17,9 @@ import {
 } from '../components/CardView';
 import { getCqwTierSizes, ResourceCubeCluster } from '../components/BoardCubes';
 import { MarsBoardStage } from '../components/MarsBoardStage';
+import { SetupModal } from '../components/PhaseOverlays';
 import { decomposeResourceCubes, PlayerBoardMat } from '../components/PlayerBoardMat';
+import { PlayerMatPager } from '../components/PlayerMatPager';
 import { PlayedCardsArea } from '../components/PlayedCardsArea';
 import { collectActiveCardIds } from '../hooks/usePreloadActiveCardScans';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
@@ -181,14 +186,23 @@ describe('@maaars/web tabletop UI', () => {
 
     expect(screen.getByText(/Corporation & Initial Research/i)).toBeTruthy();
 
-    // Small setup cards render low-res thumbnails (no full 1000/1200px scans)
+    // Small multi-column setup project cards render low-res thumbnails, while single-column Corps/Preludes render crisp 1200px scans
     const setupCards = document.querySelectorAll('[data-card-id]');
     expect(setupCards.length).toBeGreaterThanOrEqual(5);
-    const setupCardImgs = Array.from(setupCards)
-      .map((el) => el.querySelector('img'))
-      .filter(Boolean) as HTMLImageElement[];
-    expect(setupCardImgs.length).toBeGreaterThanOrEqual(5);
-    expect(setupCardImgs.every((img) => !img.src.includes('&w=1000&') && !img.src.includes('&w=1200&'))).toBe(true);
+    const multiGridImgs = Array.from(
+      document.querySelectorAll('[data-grid-columns="multi"] [data-card-id] img'),
+    ) as HTMLImageElement[];
+    expect(multiGridImgs.length).toBeGreaterThanOrEqual(5);
+    expect(
+      multiGridImgs.every(
+        (img) => !img.src.includes('&w=1000&') && !img.src.includes('&w=1200&'),
+      ),
+    ).toBe(true);
+    const singleGridImgs = Array.from(
+      document.querySelectorAll('[data-grid-columns="single"] [data-card-id] img'),
+    ) as HTMLImageElement[];
+    expect(singleGridImgs.length).toBeGreaterThanOrEqual(2);
+    expect(singleGridImgs.every((img) => img.src.includes('&w=1200&'))).toBe(true);
 
     // Keep 5 initial project cards so the Wheel-of-Fortune carousel wraps across multiple cards
     for (let i = 1; i <= 5; i++) {
@@ -1577,5 +1591,266 @@ describe('@maaars/web tabletop UI', () => {
       copper: `${CARD_LANDSCAPE_CUBE_CQW.copper}cqw`,
       gap: `${CARD_LANDSCAPE_CUBE_CQW.gap}cqw`,
     });
+  });
+
+  it('supports Helion Heat research buys, auto-trimmed multi-M€ overpay, and discarding unplayable Preludes in Web UI', () => {
+    // 1. Unplayable Prelude in PRELUDE_PHASE renders Discard (+15 M€) button and resolves +15 M€
+    const preludeState = createGame({
+      seed: 'ui-prelude-discard',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+      options: { prelude: true },
+    });
+    preludeState.phase = 'PRELUDE_PHASE';
+    preludeState.activePlayerIndex = 0;
+    preludeState.players[0].corporationId = 'credicor';
+    preludeState.players[0].stock.megacredits = 2;
+    preludeState.players[0].preludeHand = ['galilean_mining'];
+    preludeState.players[1].preludeHand = ['donation'];
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(preludeState));
+
+    const { unmount } = render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+    const discardBtn = screen.getByRole('button', { name: /Discard \(\+15 M€\)/i });
+    expect((discardBtn as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(discardBtn);
+    const savedAfterDiscard = JSON.parse(localStorage.getItem('maaars:local-save-v1')!);
+    expect(savedAfterDiscard.players[0].stock.megacredits).toBe(17);
+    unmount();
+
+    // 2. Helion Research Buy at 0 M€ using Heat
+    const researchState = createGame({
+      seed: 'ui-helion-research',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+      options: { draftVariant: false },
+    });
+    researchState.phase = 'RESEARCH_PHASE';
+    researchState.players[0].corporationId = 'helion';
+    researchState.players[0].stock.megacredits = 0;
+    researchState.players[0].stock.heat = 6;
+    researchState.players[0].researchOffer = ['trees', 'lichen'];
+    researchState.players[0].researchSubmitted = false;
+    researchState.players[1].researchSubmitted = true;
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(researchState));
+
+    const view2 = render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+    fireEvent.click(screen.getByAltText('Trees'));
+    const buyBtn = screen.getByRole('button', { name: /Buy 1 Card\(s\) \(3 M€\)/i });
+    expect((buyBtn as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(buyBtn);
+    const savedAfterResearch = JSON.parse(localStorage.getItem('maaars:local-save-v1')!);
+    expect(savedAfterResearch.players[0].hand).toContain('trees');
+    expect(savedAfterResearch.players[0].stock.heat).toBe(3);
+    view2.unmount();
+
+    // 3. Auto-trim excess M€ when adding a Steel cube overshoots card cost
+    const payState = createGame({
+      seed: 'ui-autotrim',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+    });
+    payState.phase = 'ACTION_PHASE';
+    payState.activePlayerIndex = 0;
+    payState.players[0].corporationId = 'credicor';
+    payState.players[0].hand = ['solar_power']; // cost 11 M€, power+building -> accepts steel
+    payState.players[0].stock.megacredits = 10;
+    payState.players[0].stock.steel = 2;
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(payState));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+    fireEvent.keyDown(window, { key: 'h' });
+    const handOverlay = screen.getByTestId('hand-carousel-overlay');
+    fireEvent.click(within(handOverlay).getByAltText('Solar Power'));
+    fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+    fireEvent.click(screen.getByTestId('pay-cube-gold')); // 10 M€ paid, 1 left
+    fireEvent.click(screen.getByTestId('payment-well-steel'));
+    fireEvent.click(screen.getByTestId('pay-cube-copper')); // +2 Steel -> auto-trims 1 M€ so total = 9 M€ + 1 Steel = 11 M€ exact!
+    expect(screen.getByTestId('payment-progress').textContent).toBe('11 / 11 M€');
+    fireEvent.click(screen.getByTestId('payment-confirm-btn'));
+    const savedAfterTrim = JSON.parse(localStorage.getItem('maaars:local-save-v1')!);
+    expect(savedAfterTrim.players[0].tableau).toContain('solar_power');
+    expect(savedAfterTrim.players[0].stock.megacredits).toBe(1);
+    expect(savedAfterTrim.players[0].stock.steel).toBe(1);
+  });
+
+  it('lets Helion adjust Heat vs M€ with a stepper on M€-costing Preludes', () => {
+    const state = createGame({
+      seed: 'ui-helion-prelude-stepper',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+      options: { prelude: true },
+    });
+    state.phase = 'PRELUDE_PHASE';
+    state.activePlayerIndex = 0;
+    state.players[0].corporationId = 'helion';
+    state.players[0].stock.megacredits = 6;
+    state.players[0].stock.heat = 5;
+    state.players[0].preludeHand = ['business_empire'];
+    state.players[1].preludeHand = ['donation'];
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(state));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+
+    // Stepper defaults to 0 Heat + 6 M€; clicking '+' twice selects 2 Heat + 4 M€
+    const incBtn = screen.getByRole('button', { name: 'Increase heat for Business Empire' });
+    fireEvent.click(incBtn);
+    fireEvent.click(incBtn);
+    expect(screen.getByText('Pay: 4 M€ + 2 Heat')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Play Business Empire/i }));
+    const saved = JSON.parse(localStorage.getItem('maaars:local-save-v1')!);
+    expect(saved.players[0].stock.megacredits).toBe(2);
+    expect(saved.players[0].stock.heat).toBe(3);
+    expect(saved.players[0].production.megacredits).toBe(6);
+  });
+
+  it('renders Corporation and Prelude selection/viewing in single-column CardGrids and excludes Beginner Corp', () => {
+    const state = createGame({
+      seed: 'ui-single-col-setup',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+      options: { prelude: true },
+    });
+    const setupView = projectForPlayer(state, 'p1');
+    expect(setupView.viewerPrivate?.setupOffer?.corporationIds).toHaveLength(2);
+    expect(setupView.viewerPrivate?.setupOffer?.corporationIds).not.toContain(
+      'beginner_corporation',
+    );
+
+    const { unmount } = render(
+      <SetupModal
+        view={setupView}
+        onInspectCard={vi.fn()}
+        onCommand={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByText(/Beginner Corp/i)).toBeNull();
+    const grids = screen.getAllByTestId('card-grid');
+    expect(grids).toHaveLength(3);
+
+    // Corporations & Preludes are single-column with full landscape scans; Project cards stay multi-column
+    for (const grid of [grids[0], grids[1]]) {
+      expect(grid.getAttribute('data-grid-columns')).toBe('single');
+      expect(grid.className).toContain('grid-cols-1');
+      expect(grid.className).not.toContain('grid-cols-2');
+      const imgs = Array.from(grid.querySelectorAll('img')) as HTMLImageElement[];
+      expect(imgs.length).toBeGreaterThan(0);
+      expect(imgs.every((img) => img.src.includes('&w=1200&'))).toBe(true);
+    }
+    expect(grids[2].getAttribute('data-grid-columns')).toBe('multi');
+    expect(grids[2].className).toContain('grid-cols-2');
+    unmount();
+
+    // Viewing played Corp & Preludes and playing a Prelude prompt also render single-column
+    state.phase = 'ACTION_PHASE';
+    state.players[0].corporationId = 'valley_trust';
+    state.players[0].tableau = ['allied_bank', 'birds'];
+    const actionView = projectForPlayer(state, 'p1');
+    act(() => {
+      useTabletopUiStore
+        .getState()
+        .setExpandedPlayedGroup({ playerId: 'p1', groupId: 'corp' });
+    });
+
+    const { unmount: unmountPlayed } = render(
+      <PlayedCardGridOverlay view={actionView} canAct onInspectCard={vi.fn()} />,
+    );
+    const corpGrid = within(screen.getByTestId('played-card-grid-overlay')).getByTestId(
+      'card-grid',
+    );
+    expect(corpGrid.getAttribute('data-grid-columns')).toBe('single');
+    expect(corpGrid.className).toContain('grid-cols-1');
+    expect(corpGrid.className).not.toContain('grid-cols-2');
+    const corpImgs = Array.from(corpGrid.querySelectorAll('img')) as HTMLImageElement[];
+    expect(corpImgs).toHaveLength(2);
+    expect(corpImgs.every((img) => img.src.includes('&w=1200&'))).toBe(true);
+    unmountPlayed();
+
+    const preludePromptView: ReturnType<typeof projectForPlayer> = {
+      ...actionView,
+      pendingPrompt: {
+        id: 'prompt-prelude-1',
+        kind: 'selectCard',
+        playerId: 'p1',
+        title: 'Valley Trust: Play 1 of 3 Preludes',
+        candidateCardIds: ['donation', 'loan', 'business_empire'],
+        minSelect: 1,
+        maxSelect: 1,
+        mode: 'playPrelude',
+      },
+    };
+    render(
+      <CardSelectPromptOverlay
+        view={preludePromptView}
+        prompt={
+          preludePromptView.pendingPrompt as Extract<
+            NonNullable<typeof preludePromptView.pendingPrompt>,
+            { kind: 'selectCard' }
+          >
+        }
+        onInspectCard={vi.fn()}
+        onCommand={vi.fn()}
+      />,
+    );
+    const preludePromptGrid = within(
+      screen.getByTestId('card-select-prompt-overlay'),
+    ).getByTestId('card-grid');
+    expect(preludePromptGrid.getAttribute('data-grid-columns')).toBe('single');
+    expect(preludePromptGrid.className).toContain('grid-cols-1');
+    expect(preludePromptGrid.className).not.toContain('grid-cols-2');
+  });
+
+  it('places Corp & Preludes stack to the left of the shrunk Player Mat in PlayerMatPager', () => {
+    const state = createGame({
+      seed: 'ui-mat-row-layout',
+      players: [{ id: 'p1', name: 'Alice', color: 'blue' }],
+      options: { prelude: true },
+    });
+    state.phase = 'ACTION_PHASE';
+    state.players[0].corporationId = 'credicor';
+    state.players[0].tableau = ['donation', 'birds'];
+
+    const view = projectForPlayer(state, 'p1');
+    render(
+      <PlayerMatPager
+        view={view}
+        inspectedPlayerId="p1"
+        canAct
+        handOpen={false}
+        onChangeInspectedPlayerId={vi.fn()}
+        onInspectCard={vi.fn()}
+        onCommand={vi.fn()}
+      />,
+    );
+
+    const row = screen.getByTestId('player-mat-row');
+    const dock = within(row).getByTestId('player-corp-prelude-dock');
+    const matSlot = within(row).getByTestId('player-mat-right-slot');
+    expect(
+      dock.compareDocumentPosition(matSlot) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    expect(within(dock).getByTestId('played-group-corp')).toBeTruthy();
+    expect(within(dock).getByAltText('CrediCor')).toBeTruthy();
+    expect(within(dock).getByAltText('Donation')).toBeTruthy();
+
+    const playedArea = screen.getByTestId('played-cards-area');
+    expect(within(playedArea).queryByTestId('played-group-corp')).toBeNull();
+    expect(within(playedArea).getByTestId('played-group-tap')).toBeTruthy();
   });
 });

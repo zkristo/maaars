@@ -17,16 +17,16 @@
     },
     "onPlay": [
       {
-        "op": "targetOpponentProduction",
-        "resource": "titanium",
-        "amount": 1,
-        "mandatory": false
-      },
-      {
         "op": "production",
         "delta": {
           "titanium": 1
         }
+      },
+      {
+        "op": "targetOpponentProduction",
+        "resource": "titanium",
+        "amount": 1,
+        "mandatory": true
       }
     ],
     "vp": 1,
@@ -428,16 +428,16 @@
     },
     "onPlay": [
       {
-        "op": "targetOpponentProduction",
-        "resource": "steel",
-        "amount": 1,
-        "mandatory": false
-      },
-      {
         "op": "production",
         "delta": {
           "steel": 1
         }
+      },
+      {
+        "op": "targetOpponentProduction",
+        "resource": "steel",
+        "amount": 1,
+        "mandatory": true
       }
     ],
     "description": "Requires that you have steel production. Decrease any steel production 1 step and increase your own 1 step.",
@@ -1165,7 +1165,8 @@
       {
         "kind": "cardDiscount",
         "amount": 3,
-        "tag": "earth"
+        "tag": "earth",
+        "perTag": true
       }
     ],
     "description": "Effect: When you play an Earth tag, you pay 3 M€ less for it.",
@@ -1502,7 +1503,7 @@
         "op": "targetOpponentProduction",
         "resource": "megacredits",
         "amount": 2,
-        "mandatory": false
+        "mandatory": true
       }
     ],
     "vp": -1,
@@ -1581,7 +1582,7 @@
         "amount": 1
       }
     ],
-    "description": "Add 1 resource to a card with at least 1 resource on it. 1 VP.",
+    "description": "Add 1 resource to a card with at least 1 resource on it.",
     "image": {
       "thumbUrl": "https://cards.hadronikle.com/thumbs/projects/Corporate Era - 149 - CEO's Favorite Project.png",
       "fullUrl": "https://cards.hadronikle.com/projects/Corporate Era - 149 - CEO's Favorite Project.png"
@@ -1730,16 +1731,16 @@
     },
     "onPlay": [
       {
-        "op": "targetOpponentProduction",
-        "resource": "energy",
-        "amount": 1,
-        "mandatory": false
-      },
-      {
         "op": "production",
         "delta": {
           "energy": 1
         }
+      },
+      {
+        "op": "targetOpponentProduction",
+        "resource": "energy",
+        "amount": 1,
+        "mandatory": true
       }
     ],
     "description": "Requires 2 power tags. Decrease any energy production 1 step and increase your own 1 step.",
@@ -2139,16 +2140,16 @@
     ],
     "onPlay": [
       {
-        "op": "targetOpponentProduction",
-        "resource": "energy",
-        "amount": 1,
-        "mandatory": false
-      },
-      {
         "op": "production",
         "delta": {
           "energy": 1
         }
+      },
+      {
+        "op": "targetOpponentProduction",
+        "resource": "energy",
+        "amount": 1,
+        "mandatory": true
       }
     ],
     "vp": -1,

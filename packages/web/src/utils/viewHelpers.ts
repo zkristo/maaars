@@ -1,9 +1,8 @@
 import { CardDef, getCardOrThrow } from '@maaars/cards';
 import {
   buildDefaultPayment,
-  checkRequirementSpec,
+  canUseCardAction,
   GameState,
-  getPaymentCapabilities,
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
@@ -94,58 +93,10 @@ export function canActivateCardAction(
   if (!viewer || !canAct || view.pendingPrompt || view.phase !== 'ACTION_PHASE') {
     return false;
   }
-  if (!cardHasRepeatableAction(card) || viewer.usedActionCardIds.includes(card.id)) {
+  if (!cardHasRepeatableAction(card)) {
     return false;
   }
-  const ownsCard =
-    viewer.corporationId === card.id || viewer.tableau.includes(card.id);
-  if (!ownsCard) return false;
-
-  const queryState = viewToQueryState(view);
-
-  if (card.bespoke === 'unmi') {
-    return viewer.trRaisedThisGeneration && viewer.stock.megacredits >= 3;
-  }
-  if (card.bespoke === 'robinson_industries') {
-    return viewer.stock.megacredits >= 4;
-  }
-  if (card.bespoke === 'power_infrastructure') {
-    return viewer.stock.energy >= 1;
-  }
-  if (card.bespoke === 'search_for_life') {
-    return (
-      checkRequirementSpec(queryState, viewer.id, card.requirements, card.id).ok &&
-      viewer.stock.megacredits >= 1
-    );
-  }
-  if (!card.action) return false;
-
-  const reqOk = checkRequirementSpec(
-    queryState,
-    viewer.id,
-    card.action.requires,
-    card.id,
-  ).ok;
-  const selfResOk =
-    !card.action.cost?.removeResourceOnSelf ||
-    (viewer.cardResources[card.id] ?? 0) >= card.action.cost.removeResourceOnSelf;
-  const stockCost = card.action.cost?.stock ?? {};
-  const mcNeed = stockCost.megacredits ?? 0;
-  const otherResOk = Object.entries(stockCost).every(
-    ([k, v]) =>
-      k === 'megacredits' ||
-      v === undefined ||
-      viewer.stock[k as keyof typeof viewer.stock] >= v,
-  );
-  const mcOk =
-    mcNeed === 0 ||
-    getPaymentCapabilities(queryState, viewer.id, {
-      cost: mcNeed,
-      allowSteel: card.action.cost?.canUseSteel,
-      allowTitanium: card.action.cost?.canUseTitanium,
-    }).maxSpendable >= mcNeed;
-
-  return reqOk && selfResOk && otherResOk && mcOk;
+  return canUseCardAction(viewToQueryState(view), viewer.id, card.id).ok;
 }
 
 /**
@@ -158,7 +109,8 @@ export function buildCardActionCommand(
   const viewer = view.players.find((p) => p.id === view.viewerId);
   if (!viewer) return null;
   const queryState = viewToQueryState(view);
-  const mcNeed = card.action?.cost?.stock?.megacredits ?? 0;
+  const costInfo = getCardActionCostInfo(card);
+  const mcNeed = costInfo.mcCost;
 
   return {
     type: 'USE_CARD_ACTION',
@@ -168,8 +120,8 @@ export function buildCardActionCommand(
       mcNeed > 0
         ? buildDefaultPayment(queryState, viewer.id, {
             cost: mcNeed,
-            allowSteel: card.action?.cost?.canUseSteel,
-            allowTitanium: card.action?.cost?.canUseTitanium,
+            allowSteel: costInfo.allowSteel,
+            allowTitanium: costInfo.allowTitanium,
           })
         : undefined,
   };

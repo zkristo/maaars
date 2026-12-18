@@ -58,7 +58,7 @@ describe('@maaars/engine', () => {
       type: 'PLAY_CARD',
       playerId: 'p1',
       cardId: 'cartel',
-      payment: zeroPayment(8),
+      payment: zeroPayment(getEffectiveCardCost(state, 'p1', getCardOrThrow('cartel'))),
     }).state;
     expect(state.players[0].production.megacredits).toBeGreaterThanOrEqual(prevMcProd + 2);
 
@@ -215,6 +215,7 @@ describe('@maaars/engine', () => {
     expect(state.players[0].stock.plants).toBe(1);
 
     // Playing Birds triggers Viral Enhancers with an Animal card -> pauses on PendingPrompt chooseOption
+    state.players[1].production.plants = 2;
     state = step(state, {
       type: 'PLAY_CARD',
       playerId: 'p1',

@@ -1,7 +1,15 @@
-import { CardDef, getCardOrThrow, STANDARD_PROJECTS_BY_ID, StandardProjectDef } from '@maaars/cards';
+import {
+  CardDef,
+  getCardOrThrow,
+  STANDARD_PROJECTS_BY_ID,
+  StandardProjectDef,
+  THARSIS_BOARD,
+} from '@maaars/cards';
 import {
   canPlayProjectCard,
+  evaluateMilestoneValue,
   getEffectiveStandardProjectCost,
+  getNextAwardCost,
   getPaymentCapabilities,
   getValidSpaces,
   PaymentCapabilities,
@@ -26,6 +34,7 @@ export interface ResolvedPaymentContext {
   target: PaymentTarget;
   title: string;
   subtitle: string;
+  summaryDescription?: string;
   actionLabel: string;
   card: CardDef | null;
   standardProject: StandardProjectDef | null;
@@ -53,6 +62,31 @@ export function computePaidTotal(
     payment.heat +
     payment.microbes * caps.microbeValue
   );
+}
+
+/**
+ * After adding an indivisible multi-M€ resource (steel/titanium/microbes), trim any
+ * excess 1-value currency (heat first, then megacredits) so payment stays legal.
+ */
+export function trimPaymentExcess(
+  payment: PaymentSpec,
+  cost: number,
+  caps: PaymentCapabilities,
+): PaymentSpec {
+  const paid = computePaidTotal(payment, caps);
+  let excess = Math.max(0, paid - cost);
+  if (excess <= 0) return payment;
+  const next: PaymentSpec = { ...payment };
+  if (next.heat > 0) {
+    const trim = Math.min(next.heat, excess);
+    next.heat -= trim;
+    excess -= trim;
+  }
+  if (excess > 0 && next.megacredits > 0) {
+    const trim = Math.min(next.megacredits, excess);
+    next.megacredits -= trim;
+  }
+  return next;
 }
 
 export interface ThrownPaymentCube {
@@ -188,13 +222,73 @@ export function resolvePaymentContext(
   const viewer = view.players.find((p) => p.id === view.viewerId);
   if (!viewer) return null;
 
+  const queryState = viewToQueryState(view);
+
+  if (target.kind === 'promptCardPlay') {
+    const prompt = view.pendingPrompt;
+    if (
+      !prompt ||
+      prompt.kind !== 'selectCard' ||
+      prompt.id !== target.promptId ||
+      prompt.playerId !== viewer.id ||
+      (prompt.mode !== 'eccentricSponsor' && prompt.mode !== 'ecologyExperts') ||
+      !prompt.candidateCardIds.includes(target.cardId)
+    ) {
+      return null;
+    }
+    const card = getCardOrThrow(target.cardId);
+    const check = canPlayProjectCard(queryState, viewer.id, card);
+    if (!check.ok) return null;
+
+    const reserveHeat = card.id === 'local_heat_trapping' ? 5 : 0;
+    const caps = getPaymentCapabilities(queryState, viewer.id, {
+      cost: check.effectiveCost,
+      tags: card.tags,
+      reserveHeat,
+    });
+
+    return {
+      target,
+      title: card.name,
+      subtitle:
+        prompt.mode === 'eccentricSponsor'
+          ? 'Eccentric Sponsor (-25 M€)'
+          : 'Ecology Experts (Play Card)',
+      actionLabel: 'Play Card',
+      card,
+      standardProject: null,
+      cost: check.effectiveCost,
+      baseCost: card.cost ?? null,
+      caps,
+      reserveHeat,
+      isBespokeMc: false,
+      unitValues: {
+        megacredits: 1,
+        steel: caps.steelValue,
+        titanium: caps.titaniumValue,
+        heat: 1,
+      },
+      maxAmounts: {
+        megacredits: Math.max(0, viewer.stock.megacredits),
+        steel: caps.canUseSteel ? Math.max(0, viewer.stock.steel) : 0,
+        titanium: caps.canUseTitanium ? Math.max(0, viewer.stock.titanium) : 0,
+        heat: caps.canUseHeat ? Math.max(0, viewer.stock.heat - reserveHeat) : 0,
+      },
+      buildCommand: (payment) => ({
+        type: 'RESPOND_PROMPT',
+        playerId: viewer.id,
+        promptId: target.promptId,
+        cardIds: [card.id],
+        payment,
+      }),
+    };
+  }
+
   const activePlayer = view.players[view.activePlayerIndex];
   const isViewerTurn = activePlayer?.id === viewer.id;
   if (!isViewerTurn || view.pendingPrompt || view.phase !== 'ACTION_PHASE') {
     return null;
   }
-
-  const queryState = viewToQueryState(view);
 
   if (target.kind === 'projectCard') {
     if (!view.viewerPrivate?.hand.includes(target.cardId)) return null;
@@ -297,6 +391,96 @@ export function resolvePaymentContext(
     };
   }
 
+  if (target.kind === 'milestone') {
+    if (view.options.soloMode) return null;
+    if (view.milestones.filter((m) => m.claimedBy !== null).length >= 3) return null;
+    const msState = view.milestones.find((m) => m.id === target.milestoneId);
+    const msDef = THARSIS_BOARD.milestones.find((m) => m.id === target.milestoneId);
+    if (!msState || !msDef || msState.claimedBy) return null;
+    if (!evaluateMilestoneValue(queryState, viewer.id, msDef.id).eligible) return null;
+
+    const caps = getPaymentCapabilities(queryState, viewer.id, { cost: 8 });
+    if (caps.maxSpendable < 8) return null;
+
+    return {
+      target,
+      title: msDef.name,
+      subtitle: 'Claim Milestone',
+      summaryDescription: msDef.description,
+      actionLabel: 'Claim Milestone',
+      card: null,
+      standardProject: null,
+      cost: 8,
+      baseCost: 8,
+      caps,
+      reserveHeat: 0,
+      isBespokeMc: false,
+      unitValues: {
+        megacredits: 1,
+        steel: caps.steelValue,
+        titanium: caps.titaniumValue,
+        heat: 1,
+      },
+      maxAmounts: {
+        megacredits: Math.max(0, viewer.stock.megacredits),
+        steel: 0,
+        titanium: 0,
+        heat: caps.canUseHeat ? Math.max(0, viewer.stock.heat) : 0,
+      },
+      buildCommand: (payment) => ({
+        type: 'CLAIM_MILESTONE',
+        playerId: viewer.id,
+        milestoneId: msDef.id,
+        payment,
+      }),
+    };
+  }
+
+  if (target.kind === 'award') {
+    if (view.options.soloMode) return null;
+    const awCost = getNextAwardCost(queryState);
+    if (awCost === null) return null;
+    const awState = view.awards.find((a) => a.id === target.awardId);
+    const awDef = THARSIS_BOARD.awards.find((a) => a.id === target.awardId);
+    if (!awState || !awDef || awState.fundedBy) return null;
+
+    const caps = getPaymentCapabilities(queryState, viewer.id, { cost: awCost });
+    if (caps.maxSpendable < awCost) return null;
+
+    return {
+      target,
+      title: awDef.name,
+      subtitle: 'Fund Award',
+      summaryDescription: awDef.description,
+      actionLabel: 'Fund Award',
+      card: null,
+      standardProject: null,
+      cost: awCost,
+      baseCost: awCost,
+      caps,
+      reserveHeat: 0,
+      isBespokeMc: false,
+      unitValues: {
+        megacredits: 1,
+        steel: caps.steelValue,
+        titanium: caps.titaniumValue,
+        heat: 1,
+      },
+      maxAmounts: {
+        megacredits: Math.max(0, viewer.stock.megacredits),
+        steel: 0,
+        titanium: 0,
+        heat: caps.canUseHeat ? Math.max(0, viewer.stock.heat) : 0,
+      },
+      buildCommand: (payment) => ({
+        type: 'FUND_AWARD',
+        playerId: viewer.id,
+        awardId: awDef.id,
+        payment,
+      }),
+    };
+  }
+
   const card = getCardOrThrow(target.cardId);
   if (!canActivateCardAction(view, card, true)) return null;
   const costInfo = getCardActionCostInfo(card);
@@ -306,7 +490,6 @@ export function resolvePaymentContext(
     cost: costInfo.mcCost,
     allowSteel: costInfo.allowSteel,
     allowTitanium: costInfo.allowTitanium,
-    allowHeat: !costInfo.isBespokeMc,
   });
 
   if (caps.maxSpendable < costInfo.mcCost) return null;
@@ -339,7 +522,7 @@ export function resolvePaymentContext(
       type: 'USE_CARD_ACTION',
       playerId: viewer.id,
       cardId: card.id,
-      payment: costInfo.isBespokeMc ? undefined : payment,
+      payment,
     }),
   };
 }

@@ -16,7 +16,14 @@ import {
   isCityTileKind,
 } from './board';
 import { executeBespokeStep } from './bespoke';
-import { checkRequirementSpec, countPlayerTags, isProtectedFromAttack } from './modifiers';
+import {
+  canPlayPreludeCard,
+  checkRequirementSpec,
+  countPlayerTags,
+  getPaymentCapabilities,
+  getRemovableCardResourceTargets,
+  isProtectedFromAttack,
+} from './modifiers';
 import { emitGameEvent } from './observers';
 import { shuffleWithRng } from './rng';
 import { appendLog, GameState, QueuedStep } from './state';
@@ -27,6 +34,7 @@ export function drawCards(
   tagFilter?: Tag,
 ): string[] {
   const drawn: string[] = [];
+  const discardedNames: string[] = [];
   let safety = state.deck.length + state.discardPile.length + 5;
 
   while (drawn.length < count && safety-- > 0) {
@@ -45,8 +53,16 @@ export function drawCards(
         drawn.push(id);
       } else {
         state.discardPile.push(id);
+        discardedNames.push(card.name);
       }
     }
+  }
+  if (tagFilter) {
+    const keptNames = drawn.map((id) => getCardOrThrow(id).name);
+    appendLog(
+      state,
+      `Revealed for ${tagFilter} tag: kept ${keptNames.join(', ') || 'none'}${discardedNames.length > 0 ? `; discarded ${discardedNames.join(', ')}` : ''}.`,
+    );
   }
   return drawn;
 }
@@ -184,8 +200,10 @@ export function placeTileOnSpace(
   if (options.grantHexBonusProduction) {
     if (space.bonuses.includes('titanium')) {
       player.production.titanium += 1;
+      space.tile.miningResource = 'titanium';
     } else if (space.bonuses.includes('steel')) {
       player.production.steel += 1;
+      space.tile.miningResource = 'steel';
     }
   }
 
@@ -207,11 +225,14 @@ export function placeTileOnSpace(
     raiseGlobalParam(state, playerId, 'oxygen', 1);
   }
 
+  const prevReactionLen = state.reactionQueue.length;
+
   // Emit tilePlaced and placementBonusGained events to derived observers
   emitGameEvent(state, {
     kind: 'tilePlaced',
     actorId: playerId,
     tileKind: isCityTileKind(tileKind) ? 'city' : tileKind,
+    spaceType: space.spaceType,
   });
 
   if (gainedBonusResources.length > 0) {
@@ -222,7 +243,7 @@ export function placeTileOnSpace(
     });
   }
 
-  // Flooding card post-ocean trigger
+  // Flooding card post-ocean trigger (unshift before immediateSteps so tile reactions run first)
   if (options.sourceCardId === 'flooding' && tileKind === 'ocean') {
     state.effectStack.unshift({
       playerId,
@@ -230,6 +251,21 @@ export function placeTileOnSpace(
       bespokeStep: 'flooding_after_ocean',
       placedSpaceId: spaceId,
     });
+  }
+
+  // Drain tile-triggered reactions immediately before remaining steps of the active card
+  // (e.g., Arctic Algae gains +2 plants on Comet/GIA/0°C ocean before plant removal).
+  const tileReactions = state.reactionQueue.splice(prevReactionLen);
+  if (tileReactions.length > 0) {
+    const immediateSteps: QueuedStep[] = tileReactions.flatMap((rx) =>
+      rx.effects.map((effect) => ({
+        playerId: rx.ownerId,
+        sourceCardId: rx.sourceCardId,
+        eventCardId: rx.eventCardId,
+        effect,
+      })),
+    );
+    state.effectStack.unshift(...immediateSteps);
   }
 }
 
@@ -334,7 +370,10 @@ function executeSingleStep(state: GameState, step: QueuedStep): void {
       const revealed = drawCards(state, effect.draw);
       if (revealed.length === 0) return;
       const buyCost = effect.buyCost ?? 0;
-      if (buyCost > 0 && player.stock.megacredits < buyCost) {
+      if (
+        buyCost > 0 &&
+        getPaymentCapabilities(state, player.id, { cost: buyCost }).maxSpendable < buyCost
+      ) {
         state.discardPile.push(...revealed);
         appendLog(state, `${player.name} could not afford to keep revealed card (${buyCost} M€).`, player.id);
         return;
@@ -408,6 +447,18 @@ function executeSingleStep(state: GameState, step: QueuedStep): void {
     case 'playPreludeFromDraw': {
       const drawn = state.preludeDeck.splice(0, effect.draw);
       if (drawn.length === 0) return;
+      const playable = drawn.filter((id) =>
+        canPlayPreludeCard(state, player.id, getCardOrThrow(id)).ok,
+      );
+      if (playable.length === 0) {
+        player.stock.megacredits += 15;
+        appendLog(
+          state,
+          `${player.name} drew no playable Preludes for Valley Trust and gained 15 M€.`,
+          player.id,
+        );
+        return;
+      }
       state.pendingPrompt = {
         kind: 'selectCard',
         id: `prompt-${state.promptSeq++}`,
@@ -415,7 +466,7 @@ function executeSingleStep(state: GameState, step: QueuedStep): void {
         title: 'Valley Trust: Select 1 Prelude card to play',
         sourceCardId: step.sourceCardId,
         mode: 'playPrelude',
-        candidateCardIds: drawn,
+        candidateCardIds: playable,
         minSelect: 1,
         maxSelect: 1,
       };
@@ -475,33 +526,27 @@ function executeSingleStep(state: GameState, step: QueuedStep): void {
       }
       // anyCard across all players (Ants / Predators / Virus)
       if (state.options.soloMode) return;
-      const candidateCardIds: string[] = [];
-      for (const p of state.players) {
-        if (p.id === player.id) continue;
-        if (effect.resourceType && isProtectedFromAttack(state, p.id, effect.resourceType)) {
-          continue;
+      const candidateCardIds = effect.resourceType
+        ? getRemovableCardResourceTargets(state, player.id, effect.resourceType, step.sourceCardId)
+        : [];
+      if (candidateCardIds.length === 0) {
+        if (step.sourceCardId && step.sourceCardId !== 'virus') {
+          state.effectStack = state.effectStack.filter(
+            (s) =>
+              !(
+                s.sourceCardId === step.sourceCardId &&
+                s.effect?.op === 'addCardResource' &&
+                s.effect.target === 'self'
+              ),
+          );
         }
-        for (const cid of p.tableau) {
-          const c = getCardOrThrow(cid);
-          if (effect.resourceType && c.resourceType !== effect.resourceType) continue;
-          if (cid === 'pets' && effect.resourceType === 'animal') continue;
-          if ((p.cardResources[cid] ?? 0) > 0) {
-            candidateCardIds.push(`${p.id}::${cid}`);
-          }
-        }
-      }
-      if (candidateCardIds.length === 0) return;
-      if (candidateCardIds.length === 1 && step.sourceCardId !== 'virus') {
-        const [ownerId, cid] = candidateCardIds[0].split('::');
-        const owner = state.players.find((p) => p.id === ownerId)!;
-        owner.cardResources[cid] = Math.max(0, (owner.cardResources[cid] ?? 0) - effect.amount);
         return;
       }
       state.pendingPrompt = {
         kind: 'selectCard',
         id: `prompt-${state.promptSeq++}`,
         playerId: player.id,
-        title: `Remove ${effect.amount} ${effect.resourceType ?? 'resource'}(s) from an opponent's card`,
+        title: `Remove ${effect.amount} ${effect.resourceType ?? 'resource'}(s) from any card`,
         sourceCardId: step.sourceCardId,
         mode: 'removeAnyCardResource',
         candidateCardIds,
@@ -555,18 +600,16 @@ function executeSingleStep(state: GameState, step: QueuedStep): void {
       if (state.options.soloMode) return;
       const minAllowed = effect.resource === 'megacredits' ? -5 : 0;
       const candidates = state.players
-        .filter((p) => {
-          if (p.id === player.id) return false;
-          return p.production[effect.resource] - effect.amount >= minAllowed;
-        })
+        .filter((p) => p.production[effect.resource] - effect.amount >= minAllowed)
         .map((p) => ({
           playerId: p.id,
-          name: p.name,
+          name: p.id === player.id ? `${p.name} (You)` : p.name,
           currentAmount: p.production[effect.resource],
         }));
 
       if (candidates.length === 0) return;
-      if (candidates.length === 1 && effect.mandatory !== false) {
+      const isMandatory = effect.mandatory !== false;
+      if (candidates.length === 1 && isMandatory) {
         const target = state.players.find((p) => p.id === candidates[0].playerId)!;
         target.production[effect.resource] = Math.max(
           minAllowed,
@@ -583,12 +626,12 @@ function executeSingleStep(state: GameState, step: QueuedStep): void {
         kind: 'selectOpponent',
         id: `prompt-${state.promptSeq++}`,
         playerId: player.id,
-        title: `Decrease an opponent's ${effect.resource} production by ${effect.amount}`,
+        title: `Decrease any player's ${effect.resource} production by ${effect.amount}`,
         sourceCardId: step.sourceCardId,
         resource: effect.resource,
         maxAmount: effect.amount,
         mode: 'production',
-        optional: effect.mandatory === false,
+        optional: !isMandatory,
         candidates,
       };
       return;

@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CardDef, getCardOrThrow } from '@maaars/cards';
-import { PlayerCommand, PlayerView } from '@maaars/engine';
+import {
+  canPlayProjectCard,
+  getPaymentCapabilities,
+  PlayerCommand,
+  PlayerView,
+} from '@maaars/engine';
 import { X } from 'lucide-react';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import {
@@ -12,6 +17,7 @@ import {
   cardHasRepeatableAction,
   getCardActionCostInfo,
   getPlayedCardGroups,
+  viewToQueryState,
 } from '../utils/viewHelpers';
 import { CardView } from './CardView';
 
@@ -20,11 +26,17 @@ const MOVE_CANCEL_PX = 10;
 
 export const CardGrid: React.FC<{
   children: React.ReactNode;
+  columns?: 'multi' | 'single';
   className?: string;
-}> = ({ children, className = '' }) => (
+}> = ({ children, columns = 'multi', className = '' }) => (
   <div
     data-testid="card-grid"
-    className={`grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 ${className}`}
+    data-grid-columns={columns}
+    className={
+      columns === 'single'
+        ? `mx-auto grid w-full max-w-lg grid-cols-1 gap-2.5 ${className}`
+        : `grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 ${className}`
+    }
   >
     {children}
   </div>
@@ -270,6 +282,7 @@ export const PlayedCardGridOverlay: React.FC<{
   return (
     <CardGridModalShell
       testId="played-card-grid-overlay"
+      maxWidthClass={group.landscape ? 'max-w-xl' : 'max-w-4xl'}
       title={`${targetPlayer.name} · ${group.label} (${group.cards.length})`}
       subtitle={
         hasUsableActions
@@ -278,7 +291,7 @@ export const PlayedCardGridOverlay: React.FC<{
       }
       onClose={() => setExpandedPlayedGroup(null)}
     >
-      <CardGrid>
+      <CardGrid columns={group.landscape ? 'single' : 'multi'}>
         {group.cards.map((card) => {
           const usable =
             isViewingSelf &&
@@ -298,6 +311,7 @@ export const PlayedCardGridOverlay: React.FC<{
                 card={card}
                 fluid
                 size="md"
+                showFullImage={group.landscape}
                 resourceCount={targetPlayer.cardResources[card.id] ?? 0}
                 actionUsed={used}
                 highlightAction={usable}
@@ -319,10 +333,13 @@ export const CardSelectPromptOverlay: React.FC<{
   onCommand: (cmd: PlayerCommand) => void;
 }> = ({ view, prompt, onInspectCard, onCommand }) => {
   const [pickedCards, setPickedCards] = useState<string[]>([]);
+  const [heatToSpend, setHeatToSpend] = useState<number>(0);
+  const setPaymentTarget = useTabletopUiStore((s) => s.setPaymentTarget);
   const viewer = view.players.find((p) => p.id === view.viewerId);
 
   useEffect(() => {
     setPickedCards([]);
+    setHeatToSpend(0);
   }, [prompt.id]);
 
   const { consumeLongPress, makeItemHandlers } = useCardGridPressHandlers(
@@ -332,8 +349,34 @@ export const CardSelectPromptOverlay: React.FC<{
 
   if (!viewer) return null;
 
+  const allLandscape =
+    prompt.mode === 'playPrelude' ||
+    (prompt.candidateCardIds.length > 0 &&
+      prompt.candidateCardIds.every((rawId) => {
+        const cardId = rawId.includes('::') ? rawId.split('::')[1] : rawId;
+        const card = getCardOrThrow(cardId);
+        return card.type === 'corporation' || card.type === 'prelude';
+      }));
+
+  const queryState = viewToQueryState(view);
+  const buyCostEach = prompt.buyCost ?? 0;
+  const totalBuyCost = pickedCards.length * buyCostEach;
+  const buyCaps =
+    totalBuyCost > 0
+      ? getPaymentCapabilities(queryState, viewer.id, { cost: totalBuyCost })
+      : null;
+  const minHeat = buyCaps ? Math.max(0, totalBuyCost - viewer.stock.megacredits) : 0;
+  const maxHeat = buyCaps && buyCaps.canUseHeat ? Math.min(totalBuyCost, viewer.stock.heat) : 0;
+  const effectiveHeat =
+    buyCaps && buyCaps.canUseHeat
+      ? Math.max(minHeat, Math.min(heatToSpend, maxHeat))
+      : 0;
+  const canAffordBuy = !buyCaps || totalBuyCost <= buyCaps.maxSpendable;
+
   const canConfirm =
-    pickedCards.length >= prompt.minSelect && pickedCards.length <= prompt.maxSelect;
+    pickedCards.length >= prompt.minSelect &&
+    pickedCards.length <= prompt.maxSelect &&
+    canAffordBuy;
 
   const toggleCard = (rawId: string) => {
     if (consumeLongPress(rawId)) return;
@@ -345,9 +388,59 @@ export const CardSelectPromptOverlay: React.FC<{
     });
   };
 
+  const handleConfirm = () => {
+    if (
+      (prompt.mode === 'eccentricSponsor' || prompt.mode === 'ecologyExperts') &&
+      pickedCards.length === 1
+    ) {
+      const chosen = getCardOrThrow(pickedCards[0]);
+      const check = canPlayProjectCard(queryState, viewer.id, chosen);
+      if (check.effectiveCost > 0) {
+        const reserveHeat = chosen.id === 'local_heat_trapping' ? 5 : 0;
+        const caps = getPaymentCapabilities(queryState, viewer.id, {
+          cost: check.effectiveCost,
+          tags: chosen.tags,
+          reserveHeat,
+        });
+        const hasAltResource =
+          (caps.canUseSteel && viewer.stock.steel > 0) ||
+          (caps.canUseTitanium && viewer.stock.titanium > 0) ||
+          (caps.canUseHeat && Math.max(0, viewer.stock.heat - reserveHeat) > 0) ||
+          (caps.microbeValue > 0 && caps.availableMicrobes > 0);
+        if (hasAltResource) {
+          setPaymentTarget({
+            kind: 'promptCardPlay',
+            promptId: prompt.id,
+            cardId: chosen.id,
+          });
+          return;
+        }
+      }
+    }
+
+    onCommand({
+      type: 'RESPOND_PROMPT',
+      playerId: viewer.id,
+      promptId: prompt.id,
+      cardIds: pickedCards,
+      ...(totalBuyCost > 0
+        ? {
+            payment: {
+              megacredits: totalBuyCost - effectiveHeat,
+              heat: effectiveHeat,
+              steel: 0,
+              titanium: 0,
+              microbes: 0,
+            },
+          }
+        : {}),
+    });
+  };
+
   return (
     <CardGridModalShell
       testId="card-select-prompt-overlay"
+      maxWidthClass={allLandscape ? 'max-w-xl' : 'max-w-4xl'}
       title={prompt.title}
       subtitle={`Select ${
         prompt.minSelect === prompt.maxSelect
@@ -355,22 +448,36 @@ export const CardSelectPromptOverlay: React.FC<{
           : `${prompt.minSelect}–${prompt.maxSelect}`
       }${prompt.buyCost ? ` (${prompt.buyCost} M€ each)` : ''} · Hold card to inspect`}
       footer={
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold text-zinc-400">
             Selected: {pickedCards.length}/{prompt.maxSelect}
           </span>
+          {buyCaps && buyCaps.canUseHeat && viewer.stock.heat > 0 && totalBuyCost > 0 && (
+            <div className="flex items-center gap-1.5 rounded border border-orange-500/40 bg-orange-950/40 px-2 py-1 text-xs font-bold text-orange-200">
+              <span>Heat: {effectiveHeat}/{totalBuyCost} M€</span>
+              <button
+                type="button"
+                disabled={effectiveHeat <= minHeat}
+                onClick={() => setHeatToSpend(Math.max(minHeat, effectiveHeat - 1))}
+                className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 disabled:opacity-40"
+              >
+                -
+              </button>
+              <button
+                type="button"
+                disabled={effectiveHeat >= maxHeat}
+                onClick={() => setHeatToSpend(Math.min(maxHeat, effectiveHeat + 1))}
+                className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 disabled:opacity-40"
+              >
+                +
+              </button>
+            </div>
+          )}
           <button
             type="button"
             data-testid="card-select-confirm-btn"
             disabled={!canConfirm}
-            onClick={() =>
-              onCommand({
-                type: 'RESPOND_PROMPT',
-                playerId: viewer.id,
-                promptId: prompt.id,
-                cardIds: pickedCards,
-              })
-            }
+            onClick={handleConfirm}
             className="rounded-lg bg-gradient-to-b from-amber-400 to-amber-600 px-5 py-2 font-display text-xs font-black uppercase text-zinc-950 shadow-lg hover:from-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Confirm ({pickedCards.length})
@@ -378,7 +485,7 @@ export const CardSelectPromptOverlay: React.FC<{
         </div>
       }
     >
-      <CardGrid>
+      <CardGrid columns={allLandscape ? 'single' : 'multi'}>
         {prompt.candidateCardIds.map((rawId) => {
           const isOwnedComposite = rawId.includes('::');
           const [ownerId, cardId] = isOwnedComposite ? rawId.split('::') : [null, rawId];
@@ -399,6 +506,7 @@ export const CardSelectPromptOverlay: React.FC<{
                 card={card}
                 fluid
                 size="md"
+                showFullImage={allLandscape}
                 selected={picked}
                 resourceCount={owner?.cardResources[card.id] ?? 0}
                 playerColor={owner?.color ?? 'yellow'}

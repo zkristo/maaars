@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CardDef, getCardOrThrow, Resource } from '@maaars/cards';
 import {
   getGreeneryPlantCost,
+  getValidSpaces,
   PaymentCapabilities,
   PaymentSpec,
   PlayerColor,
@@ -144,7 +145,7 @@ const PaymentCubePickerBar: React.FC<{
     <div
       data-testid="payment-cube-picker"
       onClick={(e) => e.stopPropagation()}
-      className={`flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-amber-400/75 bg-zinc-950/95 px-2.5 py-1.5 shadow-2xl backdrop-blur-md ${anchorClass}`}
+      className={`flex flex-wrap items-center justify-between gap-1 rounded-xl border border-amber-400/75 bg-zinc-950/95 px-1.5 py-1 shadow-2xl backdrop-blur-md sm:gap-1.5 sm:px-2.5 sm:py-1.5 ${anchorClass}`}
     >
       <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-amber-200">
         <span>
@@ -471,6 +472,7 @@ export const PlayerBoardMat: React.FC<{
       !view.pendingPrompt &&
       view.phase === 'ACTION_PHASE' &&
       inspected.stock.plants >= plantCost &&
+      getValidSpaces(queryState, inspected.id, 'greenery', 'greenery').length > 0 &&
       onCommand,
   );
 

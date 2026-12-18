@@ -772,6 +772,11 @@ export const MarsBoardStage: React.FC<{
                 interactive
                   ? () => {
                       if (!claimable || !viewer || ignoreNextClickRef.current) return;
+                      const caps = getPaymentCapabilities(queryState, viewer.id, { cost: 8 });
+                      if (caps.canUseHeat && viewer.stock.heat > 0) {
+                        setPaymentTarget({ kind: 'milestone', milestoneId: def.id });
+                        return;
+                      }
                       onCommand({
                         type: 'CLAIM_MILESTONE',
                         playerId: viewer.id,
@@ -869,6 +874,11 @@ export const MarsBoardStage: React.FC<{
                 interactive
                   ? () => {
                       if (!canFund || !viewer || awardCost === null || ignoreNextClickRef.current) {
+                        return;
+                      }
+                      const caps = getPaymentCapabilities(queryState, viewer.id, { cost: awardCost });
+                      if (caps.canUseHeat && viewer.stock.heat > 0) {
+                        setPaymentTarget({ kind: 'award', awardId: def.id });
                         return;
                       }
                       onCommand({

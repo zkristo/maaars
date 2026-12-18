@@ -4,7 +4,7 @@ import { GameState } from './state';
 
 export type ObservableDomainEvent =
   | { kind: 'cardPlayed'; actorId: string; card: CardDef }
-  | { kind: 'tilePlaced'; actorId: string; tileKind: string }
+  | { kind: 'tilePlaced'; actorId: string; tileKind: string; spaceType?: 'land' | 'ocean' | 'colony' }
   | { kind: 'placementBonusGained'; actorId: string; bonusResources: Resource[] }
   | { kind: 'standardProjectUsed'; actorId: string; projectId: string; baseCost: number };
 
@@ -85,6 +85,7 @@ export function emitGameEvent(state: GameState, event: ObservableDomainEvent): v
         } else if (event.kind === 'tilePlaced' && obs.on === 'tilePlaced') {
           const normalizedTile = event.tileKind === 'capital' ? 'city' : event.tileKind;
           if (obs.where?.tile && normalizedTile !== obs.where.tile) continue;
+          if (obs.where?.onMarsOnly && event.spaceType === 'colony') continue;
           state.reactionQueue.push({
             sourceCardId,
             ownerId: player.id,

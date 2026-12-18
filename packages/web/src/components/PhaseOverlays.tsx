@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { CardDef, getCardOrThrow } from '@maaars/cards';
-import { PlayerCommand, PlayerView } from '@maaars/engine';
+import { getPaymentCapabilities, PlayerCommand, PlayerView } from '@maaars/engine';
 import { Trophy } from 'lucide-react';
+import { viewToQueryState } from '../utils/viewHelpers';
 import { CardGrid, CardGridModalShell } from './CardGridOverlay';
 import { CardView } from './CardView';
 
@@ -51,7 +52,7 @@ export const SetupModal: React.FC<{
       title={`Corporation & Initial Research · ${viewer.name}`}
       subtitle={`Choose 1 Corporation${
         view.options.prelude ? ', 2 Preludes,' : ''
-      } and Project cards to keep (3 M€ each, free for Beginner Corp).`}
+      } and Project cards to keep (3 M€ each).`}
       maxWidthClass="max-w-5xl"
       rightSlot={
         <div className="rounded-lg border border-amber-500/40 bg-zinc-950 px-3 py-1 text-right">
@@ -97,17 +98,18 @@ export const SetupModal: React.FC<{
       }
     >
       {/* 1. Corporations */}
-      <div>
+      <div className="mx-auto w-full max-w-lg">
         <div className="mb-2 text-xs font-bold uppercase tracking-wider text-zinc-300">
           1. Select Corporation
         </div>
-        <CardGrid>
+        <CardGrid columns="single">
           {offer.corporationIds.map((id) => (
             <CardView
               key={id}
               card={getCardOrThrow(id)}
               fluid
               size="md"
+              showFullImage
               selected={corpId === id}
               onClick={() => setCorpId(id)}
               onInspect={onInspectCard}
@@ -118,11 +120,11 @@ export const SetupModal: React.FC<{
 
       {/* 2. Preludes */}
       {view.options.prelude && offer.preludeIds.length > 0 && (
-        <div className="mt-5">
+        <div className="mx-auto mt-5 w-full max-w-lg">
           <div className="mb-2 text-xs font-bold uppercase tracking-wider text-fuchsia-300">
             2. Select 2 Preludes ({preludeIds.length} / 2)
           </div>
-          <CardGrid>
+          <CardGrid columns="single">
             {offer.preludeIds.map((id) => {
               const selected = preludeIds.includes(id);
               return (
@@ -131,6 +133,7 @@ export const SetupModal: React.FC<{
                   card={getCardOrThrow(id)}
                   fluid
                   size="sm"
+                  showFullImage
                   selected={selected}
                   onInspect={onInspectCard}
                   onClick={() =>
@@ -190,9 +193,11 @@ export const ResearchModal: React.FC<{
   const draftHand = view.viewerPrivate?.draftHand ?? [];
   const offer = view.viewerPrivate?.researchOffer ?? [];
   const [buyIds, setBuyIds] = useState<string[]>([]);
+  const [heatToSpend, setHeatToSpend] = useState<number>(0);
 
   useEffect(() => {
     setBuyIds([]);
+    setHeatToSpend(0);
   }, [view.generation, offer.join(',')]);
 
   if (!viewer) return null;
@@ -244,19 +249,52 @@ export const ResearchModal: React.FC<{
   }
 
   const totalCost = buyIds.length * 3;
-  const canAfford = totalCost <= viewer.stock.megacredits;
+  const queryState = viewToQueryState(view);
+  const caps = getPaymentCapabilities(queryState, viewer.id, { cost: totalCost });
+  const canAfford = totalCost <= caps.maxSpendable;
+  const minHeat = Math.max(0, totalCost - viewer.stock.megacredits);
+  const maxHeat = caps.canUseHeat ? Math.min(totalCost, viewer.stock.heat) : 0;
+  const effectiveHeat = caps.canUseHeat
+    ? Math.max(minHeat, Math.min(heatToSpend, maxHeat))
+    : 0;
 
   return (
     <CardGridModalShell
       title={`Generation ${view.generation} · Buy Research Cards (${viewer.name})`}
-      subtitle={`Select cards to buy into your hand for 3 M€ each (You have ${viewer.stock.megacredits} M€).`}
+      subtitle={`Select cards to buy into your hand for 3 M€ each (You have ${viewer.stock.megacredits} M€${caps.canUseHeat ? `, ${viewer.stock.heat} Heat` : ''}).`}
       rightSlot={
         <div className="font-display text-sm font-black text-emerald-300">
           Selected: {buyIds.length} ({totalCost} M€)
         </div>
       }
       footer={
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {caps.canUseHeat && viewer.stock.heat > 0 && totalCost > 0 ? (
+            <div className="flex items-center gap-2 rounded-lg border border-orange-500/40 bg-orange-950/40 px-2.5 py-1 text-xs font-bold text-orange-200">
+              <span>Pay with Heat: {effectiveHeat}</span>
+              <button
+                type="button"
+                disabled={effectiveHeat <= minHeat}
+                onClick={() => setHeatToSpend(Math.max(minHeat, effectiveHeat - 1))}
+                className="rounded border border-zinc-700 bg-zinc-800 px-2 py-0.5 disabled:opacity-40"
+              >
+                -
+              </button>
+              <button
+                type="button"
+                disabled={effectiveHeat >= maxHeat}
+                onClick={() => setHeatToSpend(Math.min(maxHeat, effectiveHeat + 1))}
+                className="rounded border border-zinc-700 bg-zinc-800 px-2 py-0.5 disabled:opacity-40"
+              >
+                +
+              </button>
+              <span className="text-[11px] font-normal text-zinc-300">
+                ({totalCost - effectiveHeat} M€ + {effectiveHeat} Heat)
+              </span>
+            </div>
+          ) : (
+            <div />
+          )}
           <button
             type="button"
             disabled={!canAfford}
@@ -265,6 +303,17 @@ export const ResearchModal: React.FC<{
                 type: 'SUBMIT_RESEARCH_BUY',
                 playerId: viewer.id,
                 cardIds: buyIds,
+                ...(totalCost > 0
+                  ? {
+                      payment: {
+                        megacredits: totalCost - effectiveHeat,
+                        heat: effectiveHeat,
+                        steel: 0,
+                        titanium: 0,
+                        microbes: 0,
+                      },
+                    }
+                  : {}),
               })
             }
             className="rounded-lg bg-amber-500 px-6 py-2 font-display text-sm font-black uppercase text-zinc-950 hover:bg-amber-400 disabled:opacity-40"

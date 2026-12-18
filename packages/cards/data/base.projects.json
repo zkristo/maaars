@@ -342,6 +342,11 @@
       "building"
     ],
     "action": {
+      "requires": {
+        "productionMin": {
+          "energy": 1
+        }
+      },
       "effects": [
         {
           "op": "production",
@@ -2583,10 +2588,7 @@
       "plant"
     ],
     "requirements": {
-      "oceansMin": 3,
-      "minStock": {
-        "plants": 1
-      }
+      "oceansMin": 3
     },
     "onPlay": [
       {
@@ -3230,10 +3232,7 @@
       "plant"
     ],
     "requirements": {
-      "oceansMin": 3,
-      "minStock": {
-        "plants": 2
-      }
+      "oceansMin": 3
     },
     "onPlay": [
       {
@@ -3887,14 +3886,6 @@
         "amount": 1
       }
     ],
-    "modifiers": [
-      {
-        "kind": "protectResources",
-        "resources": [
-          "animal"
-        ]
-      }
-    ],
     "observers": [
       {
         "on": "tilePlaced",
@@ -4010,9 +4001,6 @@
         "stock": {
           "energy": 3
         }
-      },
-      "requires": {
-        "oceansMin": 2
       },
       "effects": [
         {

@@ -1,7 +1,12 @@
 import { getCardOrThrow, Resource } from '@maaars/cards';
-import { getNeighbors, getSpaceById, getValidSpaces } from './board';
-import { canPlayProjectCard, checkRequirementSpec } from './modifiers';
-import { appendLog, GameState, QueuedStep } from './state';
+import { getNeighbors, getSpaceById } from './board';
+import {
+  canPlayProjectCard,
+  getRoboticWorkforceProductionEffects,
+  validateAndDeductPayment,
+} from './modifiers';
+import { shuffleWithRng } from './rng';
+import { appendLog, GameState, PaymentSpec, QueuedStep } from './state';
 
 export function startBespokeCard(
   state: GameState,
@@ -40,6 +45,7 @@ export function startBespokeAction(
   state: GameState,
   playerId: string,
   cardId: string,
+  payment?: PaymentSpec,
 ): { ok: boolean; reason?: string; steps?: QueuedStep[] } {
   const card = getCardOrThrow(cardId);
   const player = state.players.find((p) => p.id === playerId);
@@ -47,18 +53,14 @@ export function startBespokeAction(
 
   switch (card.bespoke) {
     case 'search_for_life': {
-      const req = checkRequirementSpec(state, playerId, card.requirements, card.id);
-      if (!req.ok) return { ok: false, reason: req.reason };
-      if (player.stock.megacredits < 1) {
-        return { ok: false, reason: 'Requires 1 M€' };
+      const payRes = validateAndDeductPayment(state, playerId, payment, { cost: 1 });
+      if (!payRes.ok) {
+        return { ok: false, reason: payRes.reason ?? 'Requires 1 M€' };
       }
-      player.stock.megacredits -= 1;
 
       if (state.deck.length === 0 && state.discardPile.length > 0) {
-        // Reshuffle discard if needed
-        const combined = [...state.discardPile];
+        state.deck = shuffleWithRng(state.discardPile, state);
         state.discardPile = [];
-        state.deck = combined;
       }
       const topId = state.deck.shift();
       if (!topId) {
@@ -95,10 +97,10 @@ export function startBespokeAction(
     }
 
     case 'robinson_industries': {
-      if (player.stock.megacredits < 4) {
-        return { ok: false, reason: 'Requires 4 M€' };
+      const payRes = validateAndDeductPayment(state, playerId, payment, { cost: 4 });
+      if (!payRes.ok) {
+        return { ok: false, reason: payRes.reason ?? 'Requires 4 M€' };
       }
-      player.stock.megacredits -= 4;
       return {
         ok: true,
         steps: [{ playerId, sourceCardId: cardId, bespokeStep: 'robinson_industries' }],
@@ -109,10 +111,10 @@ export function startBespokeAction(
       if (!player.trRaisedThisGeneration) {
         return { ok: false, reason: 'TR was not raised this generation' };
       }
-      if (player.stock.megacredits < 3) {
-        return { ok: false, reason: 'Requires 3 M€' };
+      const payRes = validateAndDeductPayment(state, playerId, payment, { cost: 3 });
+      if (!payRes.ok) {
+        return { ok: false, reason: payRes.reason ?? 'Requires 3 M€' };
       }
-      player.stock.megacredits -= 3;
       player.tr += 1;
       appendLog(state, `${player.name} used UNMI to gain +1 TR.`, playerId);
       return { ok: true, steps: [] };
@@ -129,20 +131,10 @@ export function executeBespokeStep(state: GameState, step: QueuedStep): void {
 
   switch (step.bespokeStep) {
     case 'robotic_workforce': {
-      const candidates = player.tableau.filter((id) => {
-        const c = getCardOrThrow(id);
-        if (!c.tags.includes('building') && !c.tags.includes('wild')) return false;
-        const prodOps = (c.onPlay ?? []).filter((e) => e.op === 'production');
-        if (prodOps.length === 0) return false;
-        return prodOps.every((op) => {
-          if (op.op !== 'production') return true;
-          return Object.entries(op.delta).every(([r, d]) => {
-            if (!d || d >= 0) return true;
-            const min = r === 'megacredits' ? -5 : 0;
-            return player.production[r as Resource] + d >= min;
-          });
-        });
-      });
+      const pool = [...(player.corporationId ? [player.corporationId] : []), ...player.tableau];
+      const candidates = pool.filter(
+        (id) => getRoboticWorkforceProductionEffects(state, player.id, id) !== null,
+      );
 
       if (candidates.length === 0) {
         appendLog(state, `${player.name} had no eligible Building production box to copy.`, player.id);
@@ -294,7 +286,7 @@ export function executeBespokeStep(state: GameState, step: QueuedStep): void {
         sourceCardId: step.sourceCardId,
         mode: 'eccentricSponsor',
         candidateCardIds: playable,
-        minSelect: 0,
+        minSelect: 1,
         maxSelect: 1,
       };
       return;
@@ -316,7 +308,7 @@ export function executeBespokeStep(state: GameState, step: QueuedStep): void {
         sourceCardId: step.sourceCardId,
         mode: 'ecologyExperts',
         candidateCardIds: playable,
-        minSelect: 0,
+        minSelect: 1,
         maxSelect: 1,
       };
       return;

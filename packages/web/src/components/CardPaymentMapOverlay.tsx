@@ -127,7 +127,7 @@ export const CardPaymentMapOverlay: React.FC<{
             />
             {renderThrownLandingZone()}
           </div>
-        ) : context.standardProject ? (
+        ) : (
           <div className="tm-card-metal relative flex w-[45%] max-w-[205px] shrink-0 flex-col justify-between rounded-xl border-2 border-amber-400/80 p-3 text-zinc-950 shadow-2xl">
             <div>
               <div className="flex items-center justify-between gap-2">
@@ -135,19 +135,21 @@ export const CardPaymentMapOverlay: React.FC<{
                   {context.cost}
                 </span>
                 <span className="rounded bg-amber-900/15 px-1.5 py-0.5 font-display text-[9px] font-black uppercase text-amber-950">
-                  Standard Project
+                  {context.standardProject ? 'Standard Project' : context.subtitle}
                 </span>
               </div>
               <h3 className="mt-2 font-display text-sm font-black uppercase tracking-wide text-zinc-950">
-                {context.standardProject.name}
+                {context.standardProject ? context.standardProject.name : context.title}
               </h3>
               <p className="mt-1.5 text-[11px] leading-snug text-zinc-800">
-                {context.standardProject.description}
+                {context.standardProject
+                  ? context.standardProject.description
+                  : context.summaryDescription ?? ''}
               </p>
             </div>
             {renderThrownLandingZone()}
           </div>
-        ) : null}
+        )}
 
         {/* Resource Allocation & Confirm Controls */}
         <div className="flex min-w-[140px] max-w-[210px] flex-1 flex-col gap-2 rounded-xl border border-amber-400/60 bg-zinc-950/92 p-2.5 shadow-2xl sm:p-3">

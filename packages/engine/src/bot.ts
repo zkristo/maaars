@@ -2,14 +2,16 @@ import { getCardOrThrow } from '@maaars/cards';
 import { getNeighbors, getValidSpaces } from './board';
 import {
   buildDefaultPayment,
+  canPlayPreludeCard,
   canPlayProjectCard,
-  checkRequirementSpec,
+  canUseCardAction,
   getEffectiveStandardProjectCost,
   getGreeneryPlantCost,
   getPaymentCapabilities,
+  getRemovableCardResourceTargets,
 } from './modifiers';
 import { evaluateMilestoneValue, getNextAwardCost } from './scoring';
-import { GameState, PlayerCommand, PlayerState } from './state';
+import { GameState, PlayerCommand } from './state';
 
 function pickBestSpace(state: GameState, validIds: string[]): string {
   let bestId = validIds[0];
@@ -47,25 +49,45 @@ export function chooseBotCommand(state: GameState, botPlayerId: string): PlayerC
           promptId: prompt.id,
           optionIndex: 0,
         };
-      case 'selectOpponent':
+      case 'selectOpponent': {
+        const opp =
+          prompt.candidates.find((c) => c.playerId !== botPlayerId) ??
+          prompt.candidates[0];
         return {
           type: 'RESPOND_PROMPT',
           playerId: botPlayerId,
           promptId: prompt.id,
-          targetPlayerId: prompt.candidates[0]?.playerId,
+          targetPlayerId: opp?.playerId,
         };
-      case 'selectCard':
-        return {
-          type: 'RESPOND_PROMPT',
-          playerId: botPlayerId,
-          promptId: prompt.id,
-          cardIds:
+      }
+      case 'selectCard': {
+        let pickedIds: string[];
+        if (prompt.mode === 'removeAnyCardResource') {
+          const oppTarget = prompt.candidateCardIds.find(
+            (id) => !id.startsWith(`${botPlayerId}::`),
+          );
+          pickedIds = oppTarget
+            ? [oppTarget]
+            : prompt.minSelect > 0
+              ? prompt.candidateCardIds.slice(0, prompt.minSelect)
+              : [];
+        } else {
+          pickedIds =
             prompt.minSelect > 0
               ? prompt.candidateCardIds.slice(0, prompt.minSelect)
-              : prompt.mode === 'lookAndKeep' && prompt.buyCost === 3
+              : prompt.mode === 'lookAndKeep' &&
+                  prompt.buyCost === 3 &&
+                  getPaymentCapabilities(state, botPlayerId, { cost: 3 }).maxSpendable >= 3
                 ? prompt.candidateCardIds.slice(0, 1)
-                : [],
+                : [];
+        }
+        return {
+          type: 'RESPOND_PROMPT',
+          playerId: botPlayerId,
+          promptId: prompt.id,
+          cardIds: pickedIds,
         };
+      }
       case 'selectAmount':
         return {
           type: 'RESPOND_PROMPT',
@@ -115,7 +137,8 @@ export function chooseBotCommand(state: GameState, botPlayerId: string): PlayerC
       };
     }
     if (!bot.researchSubmitted && bot.draftHand.length === 0) {
-      const affordable = Math.min(2, Math.floor(bot.stock.megacredits / 3), bot.researchOffer.length);
+      const spendable = getPaymentCapabilities(state, botPlayerId, { cost: 0 }).maxSpendable;
+      const affordable = Math.min(2, Math.floor(spendable / 3), bot.researchOffer.length);
       return {
         type: 'SUBMIT_RESEARCH_BUY',
         playerId: botPlayerId,
@@ -130,7 +153,7 @@ export function chooseBotCommand(state: GameState, botPlayerId: string): PlayerC
 
   if (state.phase === 'PRELUDE_PHASE') {
     const playablePrelude =
-      bot.preludeHand.find((pid) => checkRequirementSpec(state, botPlayerId, getCardOrThrow(pid).requirements, pid).ok) ??
+      bot.preludeHand.find((pid) => canPlayPreludeCard(state, botPlayerId, getCardOrThrow(pid)).ok) ??
       bot.preludeHand[0];
     if (!playablePrelude) return null;
     return {
@@ -195,62 +218,63 @@ export function chooseBotCommand(state: GameState, botPlayerId: string): PlayerC
     ...bot.tableau,
   ];
   for (const cid of actionSources) {
-    if (bot.usedActionCardIds.includes(cid)) continue;
+    if (!canUseCardAction(state, botPlayerId, cid).ok) continue;
     const card = getCardOrThrow(cid);
-    if (card.bespoke === 'unmi' && bot.trRaisedThisGeneration && bot.stock.megacredits >= 3) {
-      return { type: 'USE_CARD_ACTION', playerId: botPlayerId, cardId: cid };
+    if (card.bespoke === 'unmi') {
+      return {
+        type: 'USE_CARD_ACTION',
+        playerId: botPlayerId,
+        cardId: cid,
+        payment: buildDefaultPayment(state, botPlayerId, { cost: 3 }),
+      };
     }
-    if (card.bespoke === 'robinson_industries' && bot.stock.megacredits >= 4) {
-      return { type: 'USE_CARD_ACTION', playerId: botPlayerId, cardId: cid };
+    if (card.bespoke === 'robinson_industries') {
+      return {
+        type: 'USE_CARD_ACTION',
+        playerId: botPlayerId,
+        cardId: cid,
+        payment: buildDefaultPayment(state, botPlayerId, { cost: 4 }),
+      };
     }
     if (card.bespoke === 'search_for_life') {
-      const reqOk = checkRequirementSpec(state, botPlayerId, card.requirements, cid).ok;
-      if (reqOk && bot.stock.megacredits >= 1) {
-        return { type: 'USE_CARD_ACTION', playerId: botPlayerId, cardId: cid };
-      }
+      return {
+        type: 'USE_CARD_ACTION',
+        playerId: botPlayerId,
+        cardId: cid,
+        payment: buildDefaultPayment(state, botPlayerId, { cost: 1 }),
+      };
     }
     if (card.action) {
-      const reqOk = checkRequirementSpec(state, botPlayerId, card.action.requires, cid).ok;
-      if (!reqOk) continue;
+      const firstEff = card.action.effects[0];
       if (
-        card.action.cost?.removeResourceOnSelf &&
-        (bot.cardResources[cid] ?? 0) < card.action.cost.removeResourceOnSelf
+        !state.options.soloMode &&
+        firstEff?.op === 'removeCardResource' &&
+        firstEff.target === 'anyCard' &&
+        firstEff.resourceType
       ) {
-        continue;
+        const oppTargets = getRemovableCardResourceTargets(
+          state,
+          botPlayerId,
+          firstEff.resourceType,
+          cid,
+        ).filter((t) => !t.startsWith(`${botPlayerId}::`));
+        if (oppTargets.length === 0) continue;
       }
-      const stockCost = card.action.cost?.stock ?? {};
-      const mcNeeded = stockCost.megacredits ?? 0;
-      const nonMcOk = Object.entries(stockCost).every(
-        ([k, v]) => k === 'megacredits' || v === undefined || bot.stock[k as keyof PlayerState['stock']] >= v,
-      );
-      if (!nonMcOk) continue;
-      const caps = getPaymentCapabilities(state, botPlayerId, {
-        cost: mcNeeded,
-        allowSteel: card.action.cost?.canUseSteel,
-        allowTitanium: card.action.cost?.canUseTitanium,
-      });
-      if (caps.maxSpendable >= mcNeeded) {
-        // Avoid pointless ocean actions once 9 oceans placed
-        if (
-          card.action.effects.some((e) => e.op === 'placeTile' && e.tile === 'ocean') &&
-          state.globals.oceansPlaced >= 9
-        ) {
-          continue;
-        }
-        return {
-          type: 'USE_CARD_ACTION',
-          playerId: botPlayerId,
-          cardId: cid,
-          payment:
-            mcNeeded > 0
-              ? buildDefaultPayment(state, botPlayerId, {
-                  cost: mcNeeded,
-                  allowSteel: card.action.cost?.canUseSteel,
-                  allowTitanium: card.action.cost?.canUseTitanium,
-                })
-              : undefined,
-        };
-      }
+
+      const mcNeeded = card.action.cost?.stock?.megacredits ?? 0;
+      return {
+        type: 'USE_CARD_ACTION',
+        playerId: botPlayerId,
+        cardId: cid,
+        payment:
+          mcNeeded > 0
+            ? buildDefaultPayment(state, botPlayerId, {
+                cost: mcNeeded,
+                allowSteel: card.action.cost?.canUseSteel,
+                allowTitanium: card.action.cost?.canUseTitanium,
+              })
+            : undefined,
+      };
     }
   }
 

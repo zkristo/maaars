@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { CardDef, getCardOrThrow, THARSIS_BOARD } from '@maaars/cards';
 import {
-  checkRequirementSpec,
+  canPlayPreludeCard,
+  getPaymentCapabilities,
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
@@ -41,14 +42,21 @@ export const RightContextRail: React.FC<{
 
   const [pickedCards, setPickedCards] = useState<string[]>([]);
   const [sliderAmount, setSliderAmount] = useState<number>(1);
+  const [heatToSpend, setHeatToSpend] = useState<number>(0);
+  const [preludeHeatMap, setPreludeHeatMap] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (prompt?.kind === 'selectCard') {
       setPickedCards([]);
+      setHeatToSpend(0);
     } else if (prompt?.kind === 'selectAmount') {
       setSliderAmount(prompt.max);
     }
   }, [prompt?.id]);
+
+  useEffect(() => {
+    setPreludeHeatMap({});
+  }, [view.phase, view.generation, viewer?.id]);
 
   // Actionable cards in inspected player's tableau/corp
   const actionCards: CardDef[] = [];
@@ -146,76 +154,133 @@ export const RightContextRail: React.FC<{
             </div>
           )}
 
-          {prompt.kind === 'selectCard' && (
-            <div className="mt-2 flex flex-col gap-1.5">
-              <div className="text-[10px] text-zinc-300">
-                Select{' '}
-                {prompt.minSelect === prompt.maxSelect
-                  ? prompt.minSelect
-                  : `${prompt.minSelect}–${prompt.maxSelect}`}
-                {prompt.buyCost ? ` (${prompt.buyCost} M€ each)` : ''}
-              </div>
-              <div className="thin-scroll flex max-h-48 flex-col gap-1 overflow-y-auto">
-                {prompt.candidateCardIds.map((rawId) => {
-                  const isOwnedComposite = rawId.includes('::');
-                  const [ownerId, cardId] = isOwnedComposite ? rawId.split('::') : [null, rawId];
-                  const card = getCardOrThrow(cardId);
-                  const ownerName = ownerId
-                    ? view.players.find((p) => p.id === ownerId)?.name
-                    : null;
-                  const active = pickedCards.includes(rawId);
+          {prompt.kind === 'selectCard' &&
+            (() => {
+              const buyCostEach = prompt.buyCost ?? 0;
+              const totalBuyCost = pickedCards.length * buyCostEach;
+              const buyCaps =
+                totalBuyCost > 0
+                  ? getPaymentCapabilities(queryState, viewer.id, { cost: totalBuyCost })
+                  : null;
+              const minHeat = buyCaps
+                ? Math.max(0, totalBuyCost - viewer.stock.megacredits)
+                : 0;
+              const maxHeat =
+                buyCaps && buyCaps.canUseHeat ? Math.min(totalBuyCost, viewer.stock.heat) : 0;
+              const effectiveHeat =
+                buyCaps && buyCaps.canUseHeat
+                  ? Math.max(minHeat, Math.min(heatToSpend, maxHeat))
+                  : 0;
+              const canAffordBuy = !buyCaps || totalBuyCost <= buyCaps.maxSpendable;
+              const buyValid =
+                pickedCards.length >= prompt.minSelect &&
+                pickedCards.length <= prompt.maxSelect &&
+                canAffordBuy;
 
-                  return (
-                    <button
-                      key={rawId}
-                      type="button"
-                      onClick={() => {
-                        setPickedCards((prev) => {
-                          if (prev.includes(rawId)) return prev.filter((x) => x !== rawId);
-                          if (prompt.maxSelect === 1) return [rawId];
-                          if (prev.length >= prompt.maxSelect) return prev;
-                          return [...prev, rawId];
-                        });
-                      }}
-                      className={`flex items-center justify-between rounded border px-2 py-1 text-left text-xs transition ${
-                        active
-                          ? 'border-emerald-400 bg-emerald-950/60 text-emerald-100'
-                          : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-500'
-                      }`}
-                    >
-                      <span className="truncate font-semibold">
-                        {card.name}
-                        {ownerName ? ` (${ownerName})` : ''}
-                      </span>
-                      {card.cost !== undefined && (
-                        <span className="ml-1 font-mono text-[10px] text-amber-300">
-                          {card.cost}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-              <button
-                type="button"
-                disabled={
-                  pickedCards.length < prompt.minSelect ||
-                  pickedCards.length > prompt.maxSelect
-                }
-                onClick={() =>
-                  onCommand({
-                    type: 'RESPOND_PROMPT',
-                    playerId: viewer.id,
-                    promptId: prompt.id,
-                    cardIds: pickedCards,
-                  })
-                }
-                className="rounded-md bg-amber-500 px-3 py-1.5 text-xs font-extrabold text-zinc-950 hover:bg-amber-400 disabled:opacity-40"
-              >
-                Confirm ({pickedCards.length})
-              </button>
-            </div>
-          )}
+              return (
+                <div className="mt-2 flex flex-col gap-1.5">
+                  <div className="text-[10px] text-zinc-300">
+                    Select{' '}
+                    {prompt.minSelect === prompt.maxSelect
+                      ? prompt.minSelect
+                      : `${prompt.minSelect}–${prompt.maxSelect}`}
+                    {prompt.buyCost ? ` (${prompt.buyCost} M€ each)` : ''}
+                  </div>
+                  <div className="thin-scroll flex max-h-48 flex-col gap-1 overflow-y-auto">
+                    {prompt.candidateCardIds.map((rawId) => {
+                      const isOwnedComposite = rawId.includes('::');
+                      const [ownerId, cardId] = isOwnedComposite
+                        ? rawId.split('::')
+                        : [null, rawId];
+                      const card = getCardOrThrow(cardId);
+                      const ownerName = ownerId
+                        ? view.players.find((p) => p.id === ownerId)?.name
+                        : null;
+                      const active = pickedCards.includes(rawId);
+
+                      return (
+                        <button
+                          key={rawId}
+                          type="button"
+                          onClick={() => {
+                            setPickedCards((prev) => {
+                              if (prev.includes(rawId)) return prev.filter((x) => x !== rawId);
+                              if (prompt.maxSelect === 1) return [rawId];
+                              if (prev.length >= prompt.maxSelect) return prev;
+                              return [...prev, rawId];
+                            });
+                          }}
+                          className={`flex items-center justify-between rounded border px-2 py-1 text-left text-xs transition ${
+                            active
+                              ? 'border-emerald-400 bg-emerald-950/60 text-emerald-100'
+                              : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-500'
+                          }`}
+                        >
+                          <span className="truncate font-semibold">
+                            {card.name}
+                            {ownerName ? ` (${ownerName})` : ''}
+                          </span>
+                          {card.cost !== undefined && (
+                            <span className="ml-1 font-mono text-[10px] text-amber-300">
+                              {card.cost}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {buyCaps && buyCaps.canUseHeat && viewer.stock.heat > 0 && totalBuyCost > 0 && (
+                    <div className="flex items-center justify-between rounded border border-orange-500/40 bg-orange-950/40 px-2 py-1 text-[10px] font-bold text-orange-200">
+                      <span>Helion Heat ({effectiveHeat}/{totalBuyCost} M€)</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={effectiveHeat <= minHeat}
+                          onClick={() => setHeatToSpend(Math.max(minHeat, effectiveHeat - 1))}
+                          className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 disabled:opacity-40"
+                        >
+                          -
+                        </button>
+                        <button
+                          type="button"
+                          disabled={effectiveHeat >= maxHeat}
+                          onClick={() => setHeatToSpend(Math.min(maxHeat, effectiveHeat + 1))}
+                          className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 disabled:opacity-40"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    disabled={!buyValid}
+                    onClick={() =>
+                      onCommand({
+                        type: 'RESPOND_PROMPT',
+                        playerId: viewer.id,
+                        promptId: prompt.id,
+                        cardIds: pickedCards,
+                        ...(totalBuyCost > 0
+                          ? {
+                              payment: {
+                                megacredits: totalBuyCost - effectiveHeat,
+                                heat: effectiveHeat,
+                                steel: 0,
+                                titanium: 0,
+                                microbes: 0,
+                              },
+                            }
+                          : {}),
+                      })
+                    }
+                    className="rounded-md bg-amber-500 px-3 py-1.5 text-xs font-extrabold text-zinc-950 hover:bg-amber-400 disabled:opacity-40"
+                  >
+                    Confirm ({pickedCards.length})
+                  </button>
+                </div>
+              );
+            })()}
 
           {prompt.kind === 'selectAmount' && (
             <div className="mt-2 space-y-2">
@@ -289,20 +354,102 @@ export const RightContextRail: React.FC<{
             <div className="mt-2 flex flex-col gap-1.5">
               {view.viewerPrivate!.preludeHand.map((pid) => {
                 const card = getCardOrThrow(pid);
-                const reqOk = checkRequirementSpec(queryState, viewer.id, card.requirements, pid).ok;
+                const check = canPlayPreludeCard(queryState, viewer.id, card);
+                const caps =
+                  check.ok && check.mcCost > 0
+                    ? getPaymentCapabilities(queryState, viewer.id, { cost: check.mcCost })
+                    : null;
+                const minHeat = caps
+                  ? Math.max(0, check.mcCost - viewer.stock.megacredits)
+                  : 0;
+                const maxHeat =
+                  caps && caps.canUseHeat ? Math.min(check.mcCost, viewer.stock.heat) : 0;
+                const effectiveHeat =
+                  caps && caps.canUseHeat
+                    ? Math.max(minHeat, Math.min(preludeHeatMap[pid] ?? 0, maxHeat))
+                    : 0;
+                const showHeatStepper = Boolean(
+                  check.ok && caps && caps.canUseHeat && viewer.stock.heat > 0 && check.mcCost > 0,
+                );
+
                 return (
-                  <button
+                  <div
                     key={pid}
-                    type="button"
-                    disabled={!reqOk}
-                    onClick={() =>
-                      onCommand({ type: 'PLAY_PRELUDE', playerId: viewer.id, cardId: pid })
-                    }
-                    className="rounded-md border border-fuchsia-500/40 bg-zinc-900 px-2.5 py-1.5 text-left text-xs font-semibold text-zinc-100 hover:border-fuchsia-300 disabled:opacity-40"
+                    className={`flex flex-col gap-1 rounded-md border p-2 text-left text-xs font-semibold text-zinc-100 ${
+                      check.ok
+                        ? 'border-fuchsia-500/40 bg-zinc-900'
+                        : 'border-amber-500/60 bg-amber-950/40'
+                    }`}
                   >
-                    <div>Play {card.name}</div>
-                    <div className="text-[10px] font-normal text-zinc-400">{card.description}</div>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onCommand({
+                          type: 'PLAY_PRELUDE',
+                          playerId: viewer.id,
+                          cardId: pid,
+                          ...(check.ok && check.mcCost > 0
+                            ? {
+                                payment: {
+                                  megacredits: check.mcCost - effectiveHeat,
+                                  heat: effectiveHeat,
+                                  steel: 0,
+                                  titanium: 0,
+                                  microbes: 0,
+                                },
+                              }
+                            : {}),
+                        })
+                      }
+                      className="w-full text-left hover:text-fuchsia-200"
+                    >
+                      <div>
+                        {check.ok
+                          ? `Play ${card.name}`
+                          : `Cannot play ${card.name} — Discard (+15 M€)`}
+                      </div>
+                      <div className="text-[10px] font-normal text-zinc-400">
+                        {check.ok ? card.description : check.reason ?? card.description}
+                      </div>
+                    </button>
+                    {showHeatStepper && (
+                      <div className="flex items-center justify-between rounded border border-orange-500/40 bg-orange-950/40 px-2 py-1 text-[10px] font-bold text-orange-200">
+                        <span>
+                          Pay: {check.mcCost - effectiveHeat} M€ + {effectiveHeat} Heat
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            aria-label={`Decrease heat for ${card.name}`}
+                            disabled={effectiveHeat <= minHeat}
+                            onClick={() =>
+                              setPreludeHeatMap((prev) => ({
+                                ...prev,
+                                [pid]: Math.max(minHeat, effectiveHeat - 1),
+                              }))
+                            }
+                            className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 disabled:opacity-40"
+                          >
+                            -
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Increase heat for ${card.name}`}
+                            disabled={effectiveHeat >= maxHeat}
+                            onClick={() =>
+                              setPreludeHeatMap((prev) => ({
+                                ...prev,
+                                [pid]: Math.min(maxHeat, effectiveHeat + 1),
+                              }))
+                            }
+                            className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 disabled:opacity-40"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>

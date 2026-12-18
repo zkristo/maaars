@@ -1,18 +1,19 @@
 import { getCardOrThrow, STANDARD_PROJECTS_BY_ID } from '@maaars/cards';
-import { getValidSpaces } from './board';
+import { countMarsCities, getValidSpaces } from './board';
 import { startBespokeAction, startBespokeCard } from './bespoke';
 import {
-  buildDefaultPayment,
+  canPlayPreludeCard,
   canPlayProjectCard,
+  canUseCardAction,
   checkRequirementSpec,
   getEffectiveStandardProjectCost,
   getGreeneryPlantCost,
   getPaymentCapabilities,
+  getRoboticWorkforceProductionEffects,
   validateAndDeductPayment,
 } from './modifiers';
 import { emitGameEvent } from './observers';
 import { drawCards, drainResolution, placeTileOnSpace, raiseGlobalParam } from './effects';
-import { shuffleWithRng } from './rng';
 import {
   computeFinalScores,
   evaluateMilestoneValue,
@@ -24,6 +25,7 @@ import {
   GameState,
   PlayerCommand,
   PlayerState,
+  QueuedStep,
 } from './state';
 
 export interface StepResult {
@@ -57,6 +59,7 @@ function playCardIntoPlay(
   state: GameState,
   player: PlayerState,
   cardId: string,
+  options?: { skipPreludeMcStockCost?: boolean },
 ): void {
   const card = getCardOrThrow(cardId);
   if (card.type === 'event') {
@@ -65,18 +68,49 @@ function playCardIntoPlay(
     player.tableau.push(cardId);
   }
 
+  const rawOnPlay = options?.skipPreludeMcStockCost
+    ? (card.onPlay ?? []).filter(
+        (eff) => !(eff.op === 'stock' && (eff.delta.megacredits ?? 0) < 0),
+      )
+    : (card.onPlay ?? []);
+
   // Enqueue direct onPlay or bespoke steps BEFORE emitting cardPlayed so card finishes before later triggers,
   // while derived observer reactions fire cleanly on `cardPlayed`!
-  const onPlaySteps = card.bespoke
+  const onPlaySteps: QueuedStep[] = card.bespoke
     ? startBespokeCard(state, player.id, cardId)
-    : (card.onPlay ?? []).map((effect) => ({
+    : rawOnPlay.map((effect) => ({
         playerId: player.id,
         sourceCardId: cardId,
         effect,
       }));
 
-  state.effectStack.unshift(...onPlaySteps);
+  const prevReactionLen = state.reactionQueue.length;
   emitGameEvent(state, { kind: 'cardPlayed', actorId: player.id, card });
+
+  // For Moss / Nitrophilic Moss, resolve Viral Enhancers (+1 plant) before onPlay deducts plants
+  // so a player at 0/1 plants finishes at 0 plants rather than clamping negative to 0 and adding +1.
+  const immediateSteps: QueuedStep[] = [];
+  if (cardId === 'moss' || cardId === 'nitrophilic_moss') {
+    const keptReactions = [];
+    for (let i = 0; i < state.reactionQueue.length; i++) {
+      const rx = state.reactionQueue[i];
+      if (i >= prevReactionLen && rx.sourceCardId === 'viral_enhancers' && rx.ownerId === player.id) {
+        immediateSteps.push(
+          ...rx.effects.map((effect) => ({
+            playerId: rx.ownerId,
+            sourceCardId: rx.sourceCardId,
+            eventCardId: rx.eventCardId,
+            effect,
+          })),
+        );
+      } else {
+        keptReactions.push(rx);
+      }
+    }
+    state.reactionQueue = keptReactions;
+  }
+
+  state.effectStack.unshift(...immediateSteps, ...onPlaySteps);
   appendLog(state, `${player.name} played ${card.name}.`, player.id);
 }
 
@@ -88,6 +122,21 @@ function maybeTriggerFirstAction(state: GameState): void {
   active.pendingFirstAction = false;
   const corp = getCardOrThrow(active.corporationId);
   if (!corp.firstAction || corp.firstAction.length === 0) return;
+
+  if (
+    corp.firstAction.length === 1 &&
+    corp.firstAction[0].op === 'fundFreeAward' &&
+    (state.options.soloMode ||
+      state.awards.filter((a) => a.fundedBy !== null).length >= 3 ||
+      state.awards.every((a) => a.fundedBy !== null))
+  ) {
+    appendLog(
+      state,
+      `${active.name} skipped ${corp.name} first action (no award slots available).`,
+      active.id,
+    );
+    return;
+  }
 
   appendLog(state, `${active.name} resolves ${corp.name} first action.`, active.id);
   const steps = corp.firstAction.map((effect) => ({
@@ -249,13 +298,20 @@ function runProductionAndSolarPhase(state: GameState): void {
   );
 }
 
+function hasValidGreenerySpace(state: GameState, playerId: string): boolean {
+  return getValidSpaces(state, playerId, 'greenery', 'greenery').length > 0;
+}
+
 function enterFinalGreeneryPhase(state: GameState): void {
   state.phase = 'FINAL_GREENERY_PHASE';
   state.finalGreeneryPlayerIndex = state.firstPlayerIndex;
   const startEligible = findNextIndexWith(
     state.players,
     (state.firstPlayerIndex - 1 + state.players.length) % state.players.length,
-    (p) => !p.passedThisGen && p.stock.plants >= getGreeneryPlantCost(state, p.id),
+    (p) =>
+      !p.passedThisGen &&
+      p.stock.plants >= getGreeneryPlantCost(state, p.id) &&
+      hasValidGreenerySpace(state, p.id),
   );
   if (startEligible === -1) {
     finishGame(state);
@@ -271,14 +327,22 @@ function advanceFinalGreeneryIfNeeded(state: GameState): void {
     return;
   }
   const cur = state.players[state.finalGreeneryPlayerIndex];
-  if (cur && !cur.passedThisGen && cur.stock.plants >= getGreeneryPlantCost(state, cur.id)) {
+  if (
+    cur &&
+    !cur.passedThisGen &&
+    cur.stock.plants >= getGreeneryPlantCost(state, cur.id) &&
+    hasValidGreenerySpace(state, cur.id)
+  ) {
     return;
   }
   if (cur) cur.passedThisGen = true;
   const next = findNextIndexWith(
     state.players,
     state.finalGreeneryPlayerIndex,
-    (p) => !p.passedThisGen && p.stock.plants >= getGreeneryPlantCost(state, p.id),
+    (p) =>
+      !p.passedThisGen &&
+      p.stock.plants >= getGreeneryPlantCost(state, p.id) &&
+      hasValidGreenerySpace(state, p.id),
   );
   if (next === -1) {
     finishGame(state);
@@ -334,6 +398,12 @@ function finalizeSetupIfAllReady(state: GameState): void {
 
     // Corp card enters play -> trigger derived observers (e.g. Saturn Systems, Point Luna, Vitor)
     emitGameEvent(state, { kind: 'cardPlayed', actorId: p.id, card: corp });
+    if (state.options.soloMode && corp.id === 'tharsis_republic') {
+      const initialMarsCities = countMarsCities(state);
+      if (initialMarsCities > 0) {
+        p.production.megacredits += initialMarsCities;
+      }
+    }
     appendLog(state, `${p.name} chose ${corp.name} (kept ${keepIds.length} cards).`, p.id);
   }
 
@@ -498,10 +568,15 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
           }
         } else if (prompt.mode === 'lookAndKeep') {
           const buyCost = prompt.buyCost ?? 0;
-          if (picked.length * buyCost > player.stock.megacredits) {
-            throw new Error('Not enough M€ to buy kept card(s).');
+          const totalCost = picked.length * buyCost;
+          if (totalCost > 0) {
+            const payRes = validateAndDeductPayment(state, player.id, command.payment, {
+              cost: totalCost,
+            });
+            if (!payRes.ok) {
+              throw new Error(payRes.reason ?? 'Not enough M€ to buy kept card(s).');
+            }
           }
-          player.stock.megacredits -= picked.length * buyCost;
           player.hand.push(...picked);
           const rejected = prompt.candidateCardIds.filter((id) => !picked.includes(id));
           state.discardPile.push(...rejected);
@@ -520,8 +595,10 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
           player.stock.megacredits += picked.length;
           appendLog(state, `${player.name} sold ${picked.length} patent(s) for ${picked.length} M€.`, player.id);
         } else if (prompt.mode === 'roboticWorkforce') {
-          const targetCard = getCardOrThrow(picked[0]);
-          const prodOps = (targetCard.onPlay ?? []).filter((e) => e.op === 'production');
+          const prodOps = getRoboticWorkforceProductionEffects(state, player.id, picked[0]);
+          if (!prodOps) {
+            throw new Error('Selected Building card production cannot be copied.');
+          }
           state.effectStack.unshift(
             ...prodOps.map((effect) => ({
               playerId: player.id,
@@ -538,7 +615,7 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
               player.transientModifiers = [];
               throw new Error(check.reason ?? 'Cannot play selected card.');
             }
-            const payRes = validateAndDeductPayment(state, player.id, undefined, {
+            const payRes = validateAndDeductPayment(state, player.id, command.payment, {
               cost: check.effectiveCost,
               tags: card.tags,
               reserveHeat: card.id === 'local_heat_trapping' ? 5 : 0,
@@ -555,9 +632,20 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
           }
         } else if (prompt.mode === 'playPrelude') {
           const chosenId = picked[0];
-          const unused = prompt.candidateCardIds.filter((id) => id !== chosenId);
-          state.discardPile.push(...unused);
-          playCardIntoPlay(state, player, chosenId);
+          const chosenCard = getCardOrThrow(chosenId);
+          const check = canPlayPreludeCard(state, player.id, chosenCard);
+          if (!check.ok) {
+            throw new Error(check.reason ?? 'Cannot play selected Prelude card.');
+          }
+          if (check.mcCost > 0) {
+            const payRes = validateAndDeductPayment(state, player.id, command.payment, {
+              cost: check.mcCost,
+            });
+            if (!payRes.ok) throw new Error(payRes.reason);
+          }
+          playCardIntoPlay(state, player, chosenId, {
+            skipPreludeMcStockCost: check.mcCost > 0,
+          });
         }
         break;
       }
@@ -648,11 +736,33 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
       throw new Error('Prelude card not in hand.');
     }
     const card = getCardOrThrow(command.cardId);
-    const reqCheck = checkRequirementSpec(state, player.id, card.requirements, card.id);
-    if (!reqCheck.ok) throw new Error(reqCheck.reason);
+    const check = canPlayPreludeCard(state, player.id, card);
 
     player.preludeHand = player.preludeHand.filter((id) => id !== command.cardId);
-    playCardIntoPlay(state, player, command.cardId);
+    if (!check.ok) {
+      player.stock.megacredits += 15;
+      appendLog(
+        state,
+        `${player.name} could not play ${card.name}; discarded it for 15 M€.`,
+        player.id,
+      );
+      advanceAfterAction(state);
+      return {
+        state,
+        events: state.log.slice(prevLogLen).map((l) => ({ type: 'log', message: l.message })),
+      };
+    }
+
+    if (check.mcCost > 0) {
+      const payRes = validateAndDeductPayment(state, player.id, command.payment, {
+        cost: check.mcCost,
+      });
+      if (!payRes.ok) throw new Error(payRes.reason);
+    }
+
+    playCardIntoPlay(state, player, command.cardId, {
+      skipPreludeMcStockCost: check.mcCost > 0,
+    });
     drainResolution(state);
     advanceAfterAction(state);
     return {
@@ -714,10 +824,12 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
       if (!player.researchOffer.includes(cid)) throw new Error('Invalid card in research offer.');
     }
     const cost = command.cardIds.length * 3;
-    if (cost > player.stock.megacredits) {
-      throw new Error(`Cannot afford ${command.cardIds.length} cards (${cost} M€).`);
+    if (cost > 0) {
+      const payRes = validateAndDeductPayment(state, player.id, command.payment, { cost });
+      if (!payRes.ok) {
+        throw new Error(payRes.reason ?? `Cannot afford ${command.cardIds.length} cards (${cost} M€).`);
+      }
     }
-    player.stock.megacredits -= cost;
     player.hand.push(...command.cardIds);
     const rejected = player.researchOffer.filter((id) => !command.cardIds.includes(id));
     state.discardPile.push(...rejected);
@@ -741,7 +853,7 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
     if (state.phase !== 'FINAL_GREENERY_PHASE') throw new Error('Not in final greenery phase.');
     const player = assertActivePlayer(state, command.playerId);
     const cost = getGreeneryPlantCost(state, player.id);
-    if (!command.convert || player.stock.plants < cost) {
+    if (!command.convert || player.stock.plants < cost || !hasValidGreenerySpace(state, player.id)) {
       player.passedThisGen = true;
       advanceFinalGreeneryIfNeeded(state);
       return {
@@ -818,12 +930,9 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
     player.hand = player.hand.filter((id) => id !== command.cardId);
     playCardIntoPlay(state, player, command.cardId);
   } else if (command.type === 'USE_CARD_ACTION') {
-    const isCorp = player.corporationId === command.cardId;
-    if (!isCorp && !player.tableau.includes(command.cardId)) {
-      throw new Error('Card is not in play.');
-    }
-    if (player.usedActionCardIds.includes(command.cardId)) {
-      throw new Error('Action already used this generation.');
+    const actionCheck = canUseCardAction(state, player.id, command.cardId);
+    if (!actionCheck.ok) {
+      throw new Error(actionCheck.reason ?? 'Cannot use action.');
     }
     const card = getCardOrThrow(command.cardId);
 
@@ -833,14 +942,12 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
       card.bespoke === 'robinson_industries' ||
       card.bespoke === 'unmi'
     ) {
-      const res = startBespokeAction(state, player.id, card.id);
+      const res = startBespokeAction(state, player.id, card.id, command.payment);
       if (!res.ok) throw new Error(res.reason ?? 'Cannot use action.');
       player.usedActionCardIds.push(card.id);
       if (res.steps && res.steps.length > 0) state.effectStack.unshift(...res.steps);
     } else {
       if (!card.action) throw new Error('Card has no repeatable action.');
-      const reqCheck = checkRequirementSpec(state, player.id, card.action.requires, card.id);
-      if (!reqCheck.ok) throw new Error(reqCheck.reason);
 
       const cost = card.action.cost;
       if (cost?.removeResourceOnSelf) {
@@ -981,6 +1088,9 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
   } else if (command.type === 'CONVERT_PLANTS') {
     const needed = getGreeneryPlantCost(state, player.id);
     if (player.stock.plants < needed) throw new Error(`Requires ${needed} Plants.`);
+    if (!hasValidGreenerySpace(state, player.id)) {
+      throw new Error('No valid spaces for a Greenery tile.');
+    }
     player.stock.plants -= needed;
     state.effectStack.unshift({
       playerId: player.id,

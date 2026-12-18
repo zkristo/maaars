@@ -39,6 +39,7 @@ import {
   computePaidTotal,
   resolvePaymentContext,
   ThrownPaymentCube,
+  trimPaymentExcess,
   ZERO_PAYMENT,
 } from './utils/paymentHelpers';
 import {
@@ -269,7 +270,13 @@ export function App() {
   const paymentTargetKey = paymentTarget
     ? paymentTarget.kind === 'standardProject'
       ? `sp:${paymentTarget.projectId}`
-      : `${paymentTarget.kind}:${paymentTarget.cardId}`
+      : paymentTarget.kind === 'milestone'
+        ? `ms:${paymentTarget.milestoneId}`
+        : paymentTarget.kind === 'award'
+          ? `aw:${paymentTarget.awardId}`
+          : paymentTarget.kind === 'promptCardPlay'
+            ? `pcp:${paymentTarget.promptId}:${paymentTarget.cardId}`
+            : `${paymentTarget.kind}:${paymentTarget.cardId}`
     : '';
 
   useEffect(() => {
@@ -379,6 +386,11 @@ export function App() {
     }
   }, [matChoiceActiveKey, view?.viewerId, setHandOpen, setInspectedPlayerId]);
 
+  const promptSelectCardOverlay =
+    promptSelectCard && resolvedPayment?.target.kind !== 'promptCardPlay'
+      ? promptSelectCard
+      : null;
+
   const showContextualSheet = Boolean(
     view &&
       viewer &&
@@ -402,7 +414,7 @@ export function App() {
       preCommitMatChoiceCard ||
       promptMatChoice ||
       promptCardChoice ||
-      promptSelectCard ||
+      promptSelectCardOverlay ||
       paymentTarget ||
       expandedPlayedGroup ||
       view?.phase === 'SETUP_CHOICE' ||
@@ -669,8 +681,32 @@ export function App() {
           );
           const added = nextVal - paymentDraft[well];
           if (added <= 0) return;
-          setPaymentDraft((prev) => ({ ...prev, [well]: nextVal }));
-          setThrownCubes((prev) => appendThrownCubes(prev, well, added));
+
+          const updated = { ...paymentDraft, [well]: nextVal };
+          const trimmed =
+            well === 'steel' || well === 'titanium'
+              ? trimPaymentExcess(updated, resolvedPayment.cost, resolvedPayment.caps)
+              : updated;
+
+          setPaymentDraft(trimmed);
+          setThrownCubes((prev) => {
+            let nextCubes = appendThrownCubes(prev, well, added);
+            if (trimmed.heat !== paymentDraft.heat) {
+              nextCubes = appendThrownCubes(
+                nextCubes.filter((c) => c.well !== 'heat'),
+                'heat',
+                trimmed.heat,
+              );
+            }
+            if (trimmed.megacredits !== paymentDraft.megacredits) {
+              nextCubes = appendThrownCubes(
+                nextCubes.filter((c) => c.well !== 'megacredits'),
+                'megacredits',
+                trimmed.megacredits,
+              );
+            }
+            return nextCubes;
+          });
         },
         onResetWell: (well) => {
           setPaymentDraft((prev) => (prev[well] === 0 ? prev : { ...prev, [well]: 0 }));
@@ -918,9 +954,38 @@ export function App() {
                   [target.well]: Math.max(0, prev[target.well] - target.units),
                 }));
               }}
-              onChangeMicrobes={(next) =>
-                setPaymentDraft((p) => ({ ...p, microbes: next }))
-              }
+              onChangeMicrobes={(next) => {
+                const updated = { ...paymentDraft, microbes: next };
+                const trimmed = trimPaymentExcess(
+                  updated,
+                  resolvedPayment.cost,
+                  resolvedPayment.caps,
+                );
+                setPaymentDraft(trimmed);
+                if (
+                  trimmed.heat !== paymentDraft.heat ||
+                  trimmed.megacredits !== paymentDraft.megacredits
+                ) {
+                  setThrownCubes((prev) => {
+                    let nextCubes = prev;
+                    if (trimmed.heat !== paymentDraft.heat) {
+                      nextCubes = appendThrownCubes(
+                        nextCubes.filter((c) => c.well !== 'heat'),
+                        'heat',
+                        trimmed.heat,
+                      );
+                    }
+                    if (trimmed.megacredits !== paymentDraft.megacredits) {
+                      nextCubes = appendThrownCubes(
+                        nextCubes.filter((c) => c.well !== 'megacredits'),
+                        'megacredits',
+                        trimmed.megacredits,
+                      );
+                    }
+                    return nextCubes;
+                  });
+                }
+              }}
               onCancel={() => setPaymentTarget(null, { restoreReturn: true })}
               onConfirm={() => {
                 const cmd = resolvedPayment.buildCommand(paymentDraft);
@@ -1043,10 +1108,10 @@ export function App() {
       <PlayedCardGridOverlay view={view} canAct={canAct} onInspectCard={setLightboxCard} />
 
       {/* Diegetic 2-Up Scrollable Grid for `selectCard` Prompts */}
-      {promptSelectCard && (
+      {promptSelectCardOverlay && (
         <CardSelectPromptOverlay
           view={view}
-          prompt={promptSelectCard}
+          prompt={promptSelectCardOverlay}
           onInspectCard={setLightboxCard}
           onCommand={handleCommand}
         />

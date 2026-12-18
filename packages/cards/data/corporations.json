@@ -236,7 +236,8 @@
       {
         "kind": "cardDiscount",
         "amount": 2,
-        "tag": "building"
+        "tag": "building",
+        "perTag": true
       }
     ],
     "description": "You start with 3 M€ production and 44 M€.",
@@ -437,7 +438,8 @@
       {
         "kind": "cardDiscount",
         "amount": 3,
-        "tag": "earth"
+        "tag": "earth",
+        "perTag": true
       }
     ],
     "description": "You start with 60 M€.",
@@ -484,7 +486,8 @@
         "on": "tilePlaced",
         "actor": "any",
         "where": {
-          "tile": "city"
+          "tile": "city",
+          "onMarsOnly": true
         },
         "effects": [
           {
@@ -496,7 +499,7 @@
         ]
       }
     ],
-    "description": "You start with 40 M€. As your first action, place a city tile. Effect: When any city tile is placed, increase your M€ production 1 step. When you place a city tile, gain 3 M€.",
+    "description": "You start with 40 M€. As your first action, place a city tile. Effect: When any city tile is placed ON MARS, increase your M€ production 1 step. When you place a city tile, gain 3 M€.",
     "image": {
       "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Base - Tharsis Republic.png",
       "fullUrl": "https://cards.hadronikle.com/corporations/Base - Tharsis Republic.png"
@@ -542,7 +545,8 @@
       {
         "kind": "cardDiscount",
         "amount": 2,
-        "tag": "science"
+        "tag": "science",
+        "perTag": true
       }
     ],
     "description": "You start with 37 M€. As your first action, draw 3 Prelude cards, and play one of them. Discard the other two.",
@@ -585,7 +589,7 @@
       }
     ],
     "vp": 0,
-    "description": "You start with 45 M€. As your first action, fund an award for free.",
+    "description": "You start with 45 M€. As your first action, fund an award for free. Effect: When you play a card with a non-negative VP icon, including this, gain 3 M€.",
     "image": {
       "thumbUrl": "https://cards.hadronikle.com/thumbs/corporations/Prelude - Vitor.png",
       "fullUrl": "https://cards.hadronikle.com/corporations/Prelude - Vitor.png"

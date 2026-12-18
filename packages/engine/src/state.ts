@@ -3,6 +3,7 @@ import {
   CardResource,
   CORPORATION_CARDS,
   Effect,
+  getCardOrThrow,
   ModifierSpec,
   PRELUDE_CARDS,
   PROJECT_CARDS,
@@ -45,6 +46,7 @@ export function emptyResourceBundle(): ResourceBundle {
 export interface HexTileState {
   kind: string;
   ownerId: string;
+  miningResource?: 'steel' | 'titanium';
 }
 
 export interface HexState {
@@ -305,7 +307,7 @@ export type PlayerCommand =
       preludeIds: string[];
       keepCardIds: string[];
     }
-  | { type: 'PLAY_PRELUDE'; playerId: string; cardId: string }
+  | { type: 'PLAY_PRELUDE'; playerId: string; cardId: string; payment?: PaymentSpec }
   | { type: 'PLAY_CARD'; playerId: string; cardId: string; payment?: PaymentSpec }
   | {
       type: 'USE_CARD_ACTION';
@@ -329,9 +331,10 @@ export type PlayerCommand =
       cardIds?: string[];
       amount?: number;
       awardId?: string;
+      payment?: PaymentSpec;
     }
   | { type: 'SUBMIT_DRAFT'; playerId: string; cardId: string }
-  | { type: 'SUBMIT_RESEARCH_BUY'; playerId: string; cardIds: string[] }
+  | { type: 'SUBMIT_RESEARCH_BUY'; playerId: string; cardIds: string[]; payment?: PaymentSpec }
   | { type: 'END_TURN'; playerId: string }
   | { type: 'PASS_GENERATION'; playerId: string }
   | { type: 'FINAL_GREENERY_ACTION'; playerId: string; convert: boolean };
@@ -406,18 +409,85 @@ export function createGame(config: CreateGameConfig): GameState {
     claimedBy: null,
   }));
 
-  const players: PlayerState[] = config.players.map((p, idx) => {
-    const corps = corpPool.splice(0, 2);
-    if (!soloMode) {
-      corps.push('beginner_corporation');
-    } else {
-      corps.push('beginner_corporation');
+  // In Solo mode, reveal 4 project cards before dealing initial hands and place 2 neutral cities
+  // + 2 adjacent neutral greeneries by card cost (from top-left & bottom-right) per official Solo setup.
+  const soloDiscardPile: string[] = [];
+  const soloSetupLogs: GameLogEntry[] = [];
+  if (soloMode) {
+    const hexDist = (a: { q: number; r: number }, b: { q: number; r: number }) =>
+      Math.max(
+        Math.abs(a.q - b.q),
+        Math.abs(a.r - b.r),
+        Math.abs(-a.q - a.r - (-b.q - b.r)),
+      );
+    const pickByCost = <T,>(items: T[], cost: number): T =>
+      items[cost <= 0 ? 0 : (cost - 1) % items.length];
+
+    const marsSpaces = spaces.filter((s) => s.spaceType !== 'colony');
+    const [c1, c2, c3, c4] = deck.splice(0, 4);
+    const revealed = [c1, c2, c3, c4].filter((id): id is string => Boolean(id));
+    soloDiscardPile.push(...revealed);
+
+    if (c1 && c2) {
+      const validCity1 = marsSpaces.filter(
+        (s) => s.spaceType === 'land' && !s.noctis && !s.tile,
+      );
+      const city1 = pickByCost(validCity1, getCardOrThrow(c1).cost ?? 0);
+      city1.tile = { kind: 'city', ownerId: 'neutral' };
+
+      const validCity2 = [...marsSpaces]
+        .reverse()
+        .filter(
+          (s) =>
+            s.spaceType === 'land' &&
+            !s.noctis &&
+            !s.tile &&
+            hexDist(s, city1) > 1,
+        );
+      const city2 = pickByCost(validCity2, getCardOrThrow(c2).cost ?? 0);
+      city2.tile = { kind: 'city', ownerId: 'neutral' };
+
+      if (c3) {
+        const adj1 = marsSpaces.filter(
+          (s) =>
+            s.spaceType === 'land' &&
+            !s.noctis &&
+            !s.tile &&
+            hexDist(s, city1) === 1,
+        );
+        if (adj1.length > 0) {
+          const g1 = pickByCost(adj1, getCardOrThrow(c3).cost ?? 0);
+          g1.tile = { kind: 'greenery', ownerId: 'neutral' };
+        }
+      }
+      if (c4) {
+        const adj2 = marsSpaces.filter(
+          (s) =>
+            s.spaceType === 'land' &&
+            !s.noctis &&
+            !s.tile &&
+            hexDist(s, city2) === 1,
+        );
+        if (adj2.length > 0) {
+          const g2 = pickByCost(adj2, getCardOrThrow(c4).cost ?? 0);
+          g2.tile = { kind: 'greenery', ownerId: 'neutral' };
+        }
+      }
+
+      const revealedNames = revealed.map((id) => getCardOrThrow(id).name).join(', ');
+      soloSetupLogs.push({
+        id: 2,
+        generation: 1,
+        message: `Solo setup discarded ${revealedNames} to place 2 neutral cities and 2 neutral greeneries.`,
+      });
     }
-    // Keep standard 2 corps + Beginner Corp optional for 2-5p, 2 corps for solo
-    const offerCorps = soloMode ? corps.slice(0, 2) : corps;
+  }
+
+  const players: PlayerState[] = config.players.map((p, idx) => {
+    const offerCorps = corpPool.splice(0, 2);
     const projectIds = deck.splice(0, 10);
     const preludeIds = options.prelude ? preludeDeck.splice(0, 4) : [];
-    const initialProd = options.corporateEra ? 0 : 1;
+    const initialProd = soloMode || options.corporateEra ? 0 : 1;
 
     return {
       id: p.id ?? `p${idx + 1}`,
@@ -458,44 +528,6 @@ export function createGame(config: CreateGameConfig): GameState {
     };
   });
 
-  // In Solo mode, place 2 neutral cities + 2 adjacent neutral greeneries (per official solo setup)
-  if (soloMode) {
-    const landHexes = shuffleWithRng(
-      spaces.filter((s) => s.spaceType === 'land' && !s.noctis),
-      rngHost,
-    );
-    const placedCityCoords: Array<{ q: number; r: number }> = [];
-    for (const candidate of landHexes) {
-      if (placedCityCoords.length >= 2) break;
-      const touchesCity = placedCityCoords.some(
-        (c) =>
-          Math.max(
-            Math.abs(c.q - candidate.q),
-            Math.abs(c.r - candidate.r),
-            Math.abs(-c.q - c.r - (-candidate.q - candidate.r)),
-          ) <= 1,
-      );
-      if (touchesCity) continue;
-      candidate.tile = { kind: 'city', ownerId: 'neutral' };
-      placedCityCoords.push({ q: candidate.q, r: candidate.r });
-
-      const adj = spaces.find(
-        (s) =>
-          s.spaceType === 'land' &&
-          !s.noctis &&
-          !s.tile &&
-          Math.max(
-            Math.abs(s.q - candidate.q),
-            Math.abs(s.r - candidate.r),
-            Math.abs(-s.q - s.r - (-candidate.q - candidate.r)),
-          ) === 1,
-      );
-      if (adj) {
-        adj.tile = { kind: 'greenery', ownerId: 'neutral' };
-      }
-    }
-  }
-
   return {
     id: config.id ?? `game-${hashSeed(seed).toString(36)}`,
     seed,
@@ -517,7 +549,7 @@ export function createGame(config: CreateGameConfig): GameState {
     milestones: THARSIS_BOARD.milestones.map((m) => ({ id: m.id, claimedBy: null })),
     awards: THARSIS_BOARD.awards.map((a) => ({ id: a.id, fundedBy: null })),
     deck,
-    discardPile: [],
+    discardPile: soloDiscardPile,
     preludeDeck,
     players,
     effectStack: [],
@@ -533,8 +565,9 @@ export function createGame(config: CreateGameConfig): GameState {
         generation: 1,
         message: `Game initialized (${soloMode ? 'Solo' : `${players.length} Players`}${options.corporateEra ? ' · Corporate Era' : ''}${options.prelude ? ' · Prelude' : ''}).`,
       },
+      ...soloSetupLogs,
     ],
-    logSeq: 2,
+    logSeq: 2 + soloSetupLogs.length,
     finalScores: null,
   };
 }

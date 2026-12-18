@@ -73,6 +73,31 @@ export interface PlayerView {
   finalScores: FinalScoreBreakdown[] | null;
 }
 
+const PRIVATE_CARD_PROMPT_MODES = new Set([
+  'lookAndKeep',
+  'discardAndDraw',
+  'discardForMc',
+  'eccentricSponsor',
+  'ecologyExperts',
+  'playPrelude',
+]);
+
+function projectPendingPrompt(
+  prompt: PendingPrompt | null,
+  viewerPlayerId: string | null,
+): PendingPrompt | null {
+  if (!prompt) return null;
+  const cloned = structuredClone(prompt);
+  if (
+    cloned.kind === 'selectCard' &&
+    PRIVATE_CARD_PROMPT_MODES.has(cloned.mode) &&
+    viewerPlayerId !== cloned.playerId
+  ) {
+    cloned.candidateCardIds = [];
+  }
+  return cloned;
+}
+
 export function projectForPlayer(
   state: GameState,
   viewerPlayerId: string | null,
@@ -142,7 +167,7 @@ export function projectForPlayer(
       draftPickedThisRound: p.draftPickedThisRound,
       researchSubmitted: p.researchSubmitted,
     })),
-    pendingPrompt: state.pendingPrompt ? structuredClone(state.pendingPrompt) : null,
+    pendingPrompt: projectPendingPrompt(state.pendingPrompt, viewer?.id ?? null),
     draftRound: state.draftRound,
     finalGreeneryPlayerIndex: state.finalGreeneryPlayerIndex,
     log: [...state.log],

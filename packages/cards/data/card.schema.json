@@ -652,6 +652,9 @@
                           },
                           "tag": {
                             "$ref": "#/definitions/CardDef/properties/tags/items"
+                          },
+                          "perTag": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -1055,6 +1058,9 @@
                       "greenery",
                       "ocean"
                     ]
+                  },
+                  "onMarsOnly": {
+                    "type": "boolean"
                   },
                   "bonusResources": {
                     "type": "array",
