@@ -879,46 +879,51 @@ describe('@maaars/web tabletop UI', () => {
     const handOverlay = screen.getByTestId('hand-carousel-overlay');
     expect(handOverlay.getAttribute('data-hand-open')).toBe('true');
 
-    // Tapping playable card opens Map-over-Card payment overlay & keeps Player Mat un-darkened (no bottom contextual-sheet)
+    // Tapping playable card opens bottom-docked payment overlay (never on map) & darkens map + non-payable wells
     fireEvent.click(within(handOverlay).getByAltText('Deep Well Heating'));
     expect(handOverlay.getAttribute('data-hand-open')).toBe('false');
     expect(screen.queryByTestId('contextual-sheet')).toBeNull();
 
-    const payOverlay = screen.getByTestId('card-payment-map-overlay');
+    const boardWrapper = screen.getByTestId('board-stage-wrapper');
+    expect(within(boardWrapper).getByTestId('payment-map-dim-scrim')).toBeTruthy();
+    expect(within(boardWrapper).queryByTestId('card-payment-overlay')).toBeNull();
+
+    const payOverlay = screen.getByTestId('card-payment-overlay');
     expect(payOverlay).toBeTruthy();
+    expect(screen.queryByTestId('payment-cube-picker')).toBeNull();
     expect(screen.getByTestId('payment-progress').textContent).toBe('0 / 13 M€');
     expect((screen.getByTestId('payment-confirm-btn') as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getAllByTestId('played-cards-dim-scrim').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByTestId('payment-mat-prod-scrim')).toBeTruthy();
 
     // Ineligible wells (heat without Helion, plants, energy, titanium with 0 stock) are dimmed on Player Mat
     expect(screen.getByTestId('payment-well-dim-heat')).toBeTruthy();
     expect(screen.getByTestId('payment-well-megacredits')).toBeTruthy();
     expect(screen.getByTestId('payment-well-steel')).toBeTruthy();
 
-    // Tap M€ well -> shows Gold(10), Silver(5), Copper(1), Use All, Reset
-    fireEvent.click(screen.getByTestId('payment-well-megacredits'));
-    expect(screen.getByTestId('payment-cube-picker')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('pay-cube-silver'));
-    fireEvent.click(screen.getByTestId('pay-cube-copper'));
-    fireEvent.click(screen.getByTestId('pay-cube-copper'));
+    // Tapping M€ well moves 1 cube per tap onto the card
+    for (let i = 0; i < 7; i++) {
+      fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+    }
     expect(screen.getByTestId('payment-progress').textContent).toBe('7 / 13 M€');
     expect(screen.getByTestId('payment-well-used-megacredits').textContent).toBe('-7');
 
-    // Tap Steel well -> Use All adds 3 Steel (6 M€) -> 13 / 13 M€ -> Play Card!
-    fireEvent.click(screen.getByTestId('payment-well-steel'));
-    fireEvent.click(screen.getByTestId('pay-cube-all'));
+    // Tapping Steel well adds 1 Steel (2 M€) per tap -> 13 / 13 M€
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(screen.getByTestId('payment-well-steel'));
+    }
     expect(screen.getByTestId('payment-progress').textContent).toBe('13 / 13 M€');
     const confirmBtn = screen.getByTestId('payment-confirm-btn') as HTMLButtonElement;
     expect(confirmBtn.disabled).toBe(false);
 
-    // Reset Steel removes it cleanly, then Use All restores it
-    fireEvent.click(screen.getByTestId('pay-cube-reset'));
-    expect(screen.getByTestId('payment-progress').textContent).toBe('7 / 13 M€');
-    fireEvent.click(screen.getByTestId('pay-cube-all'));
+    // Tapping the card surface returns 1 cube cleanly, then re-tapping Steel restores 13 / 13 M€
+    fireEvent.click(screen.getByTestId('payment-card-surface'));
+    expect(screen.getByTestId('payment-progress').textContent).toBe('11 / 13 M€');
+    fireEvent.click(screen.getByTestId('payment-well-steel'));
     expect(screen.getByTestId('payment-progress').textContent).toBe('13 / 13 M€');
 
     fireEvent.click(confirmBtn);
-    expect(screen.queryByTestId('card-payment-map-overlay')).toBeNull();
+    expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
     // Deep Well Heating moved into Automated group in PlayedCardsArea
     expect(
       within(screen.getByTestId('played-group-automated')).getByAltText('Deep Well Heating'),
@@ -1112,22 +1117,28 @@ describe('@maaars/web tabletop UI', () => {
     fireEvent.click(within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Deep Well Heating'));
 
     const landingZone = screen.getByTestId('payment-card-landing-zone');
-    fireEvent.click(screen.getByTestId('payment-well-megacredits'));
-    fireEvent.click(screen.getByTestId('pay-cube-silver'));
-    fireEvent.click(screen.getByTestId('pay-cube-copper'));
+    for (let i = 0; i < 6; i++) {
+      fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+    }
     expect(screen.getByTestId('payment-progress').textContent).toBe('6 / 13 M€');
 
-    const landedSilver = landingZone.querySelector(
-      '[data-testid="thrown-payment-cube"][data-cube-well="megacredits"][data-cube-tier="silver"]',
+    const landedCube = landingZone.querySelector(
+      '[data-testid="thrown-payment-cube"][data-cube-well="megacredits"]',
     )!;
-    expect(landedSilver).toBeTruthy();
+    expect(landedCube).toBeTruthy();
 
-    // Tapping the landed Silver(5) cube returns it cleanly to the M€ well
-    fireEvent.click(landedSilver);
-    expect(screen.getByTestId('payment-progress').textContent).toBe('1 / 13 M€');
+    // Tapping a landed cube or card surface returns cubes 1 by 1 to the M€ well
+    fireEvent.click(landedCube);
+    expect(screen.getByTestId('payment-progress').textContent).toBe('5 / 13 M€');
     expect(
       landingZone.querySelectorAll('[data-testid="thrown-payment-cube"]'),
-    ).toHaveLength(1);
+    ).toHaveLength(5);
+
+    fireEvent.click(screen.getByTestId('payment-card-surface'));
+    expect(screen.getByTestId('payment-progress').textContent).toBe('4 / 13 M€');
+    expect(
+      landingZone.querySelectorAll('[data-testid="thrown-payment-cube"]'),
+    ).toHaveLength(4);
   });
 
   it('supports diegetic fullscreen card choices, Player-Mat well/production choices with confirm, and 2-up selectCard grids', () => {
@@ -1220,8 +1231,9 @@ describe('@maaars/web tabletop UI', () => {
     fireEvent.click(
       within(screen.getByTestId('played-card-grid-overlay')).getByAltText('Robinson Industries'),
     );
-    fireEvent.click(screen.getByTestId('payment-well-megacredits'));
-    fireEvent.click(screen.getByTestId('pay-cube-all'));
+    for (let i = 0; i < 4; i++) {
+      fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+    }
     fireEvent.click(screen.getByTestId('payment-confirm-btn'));
 
     expect(screen.getByTestId('card-mat-choice-overlay')).toBeTruthy();
@@ -1346,23 +1358,20 @@ describe('@maaars/web tabletop UI', () => {
     fireEvent.click(screen.getByTestId('launch-dev-sandbox-btn'));
     expect(screen.getByTestId('tabletop-stage')).toBeTruthy();
 
-    // 2. Hand -> Card Payment -> Well Picker -> Back (closes well picker) -> Back (restores Hand) -> Back (closes Hand)
+    // 2. Hand -> Card Payment -> Back (closes payment & restores Hand) -> Back (closes Hand)
     fireEvent.keyDown(window, { key: 'h' });
     const handOverlay = screen.getByTestId('hand-carousel-overlay');
     expect(handOverlay.getAttribute('data-hand-open')).toBe('true');
 
     fireEvent.click(within(handOverlay).getByAltText('Deep Well Heating'));
-    expect(screen.getByTestId('card-payment-map-overlay')).toBeTruthy();
+    expect(screen.getByTestId('card-payment-overlay')).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('payment-well-megacredits'));
-    expect(screen.getByTestId('payment-cube-picker')).toBeTruthy();
-
-    fireBack();
     expect(screen.queryByTestId('payment-cube-picker')).toBeNull();
-    expect(screen.getByTestId('card-payment-map-overlay')).toBeTruthy();
+    expect(screen.getByTestId('payment-progress').textContent).toBe('1 / 13 M€');
 
     fireBack();
-    expect(screen.queryByTestId('card-payment-map-overlay')).toBeNull();
+    expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
     expect(handOverlay.getAttribute('data-hand-open')).toBe('true');
 
     fireBack();
@@ -1408,11 +1417,11 @@ describe('@maaars/web tabletop UI', () => {
     fireEvent.click(screen.getByTestId('standard-projects-zoom-hitbox'));
     expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Standard Project: Power Plant' }));
-    expect(screen.getByTestId('card-payment-map-overlay')).toBeTruthy();
+    expect(screen.getByTestId('card-payment-overlay')).toBeTruthy();
     expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
 
     fireBack();
-    expect(screen.queryByTestId('card-payment-map-overlay')).toBeNull();
+    expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
     expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
 
     fireBack();
@@ -1670,10 +1679,11 @@ describe('@maaars/web tabletop UI', () => {
     fireEvent.keyDown(window, { key: 'h' });
     const handOverlay = screen.getByTestId('hand-carousel-overlay');
     fireEvent.click(within(handOverlay).getByAltText('Solar Power'));
-    fireEvent.click(screen.getByTestId('payment-well-megacredits'));
-    fireEvent.click(screen.getByTestId('pay-cube-gold')); // 10 M€ paid, 1 left
-    fireEvent.click(screen.getByTestId('payment-well-steel'));
-    fireEvent.click(screen.getByTestId('pay-cube-copper')); // +2 Steel -> auto-trims 1 M€ so total = 9 M€ + 1 Steel = 11 M€ exact!
+    for (let i = 0; i < 10; i++) {
+      fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+    }
+    expect(screen.getByTestId('payment-progress').textContent).toBe('10 / 11 M€');
+    fireEvent.click(screen.getByTestId('payment-well-steel')); // +2 Steel -> auto-trims 1 M€ so total = 9 M€ + 1 Steel = 11 M€ exact!
     expect(screen.getByTestId('payment-progress').textContent).toBe('11 / 11 M€');
     fireEvent.click(screen.getByTestId('payment-confirm-btn'));
     const savedAfterTrim = JSON.parse(localStorage.getItem('maaars:local-save-v1')!);
@@ -1852,5 +1862,91 @@ describe('@maaars/web tabletop UI', () => {
     const playedArea = screen.getByTestId('played-cards-area');
     expect(within(playedArea).queryByTestId('played-group-corp')).toBeNull();
     expect(within(playedArea).getByTestId('played-group-tap')).toBeTruthy();
+  });
+
+  it('supports hold-to-stream cubes onto/off the bottom-docked payment card and swipe-down to cancel', () => {
+    const state = createGame({
+      seed: 'ui-hold-payment-swipe-cancel',
+      players: [{ id: 'p1', name: 'Alice', color: 'yellow' }],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.players[0].stock = {
+      megacredits: 15,
+      steel: 2,
+      titanium: 0,
+      plants: 0,
+      energy: 0,
+      heat: 0,
+    };
+    state.players[0].hand = ['deep_well_heating']; // cost 13 M€
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(state));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+    fireEvent.keyDown(window, { key: 'h' });
+    const handOverlay = screen.getByTestId('hand-carousel-overlay');
+    fireEvent.click(within(handOverlay).getByAltText('Deep Well Heating'));
+
+    const boardWrapper = screen.getByTestId('board-stage-wrapper');
+    expect(within(boardWrapper).getByTestId('payment-map-dim-scrim')).toBeTruthy();
+    expect(within(boardWrapper).queryByTestId('card-payment-overlay')).toBeNull();
+    expect(screen.getByTestId('card-payment-overlay')).toBeTruthy();
+
+    vi.useFakeTimers();
+    try {
+      // Holding M€ well streams cubes 1-by-1 until 13/13 cost is reached (stops before spending 14th or 15th M€)
+      const mcWell = screen.getByTestId('payment-well-megacredits');
+      fireEvent.mouseDown(mcWell, { button: 0, clientX: 50, clientY: 50 });
+      act(() => {
+        vi.advanceTimersByTime(1600);
+      });
+      fireEvent.mouseUp(mcWell, { button: 0, clientX: 50, clientY: 50 });
+
+      expect(screen.getByTestId('payment-progress').textContent).toBe('13 / 13 M€');
+      expect(screen.getByTestId('payment-well-used-megacredits').textContent).toBe('-13');
+      expect(
+        screen
+          .getByTestId('payment-card-landing-zone')
+          .querySelectorAll('[data-testid="thrown-payment-cube"]'),
+      ).toHaveLength(13);
+
+      // Holding the card returns cubes 1-by-1 until 0/13 remain
+      const cardSurface = screen.getByTestId('payment-card-surface');
+      fireEvent.mouseDown(cardSurface, { button: 0, clientX: 100, clientY: 400 });
+      act(() => {
+        vi.advanceTimersByTime(1600);
+      });
+      fireEvent.mouseUp(cardSurface, { button: 0, clientX: 100, clientY: 400 });
+
+      expect(screen.getByTestId('payment-progress').textContent).toBe('0 / 13 M€');
+      expect(
+        screen
+          .getByTestId('payment-card-landing-zone')
+          .querySelectorAll('[data-testid="thrown-payment-cube"]'),
+      ).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // Swiping down from a glowing well cancels payment without adding a cube and restores Hand
+    const mcWellAfterHold = screen.getByTestId('payment-well-megacredits');
+    fireEvent.touchStart(mcWellAfterHold, { touches: [{ clientX: 80, clientY: 200 }] });
+    fireEvent.touchMove(mcWellAfterHold, { touches: [{ clientX: 82, clientY: 270 }] });
+    fireEvent.touchEnd(mcWellAfterHold, { changedTouches: [{ clientX: 82, clientY: 275 }] });
+    expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
+    expect(handOverlay.getAttribute('data-hand-open')).toBe('true');
+
+    // Re-open payment, add 2 M€ cubes, and swipe down on the card to cancel & restore Hand
+    fireEvent.click(within(handOverlay).getByAltText('Deep Well Heating'));
+    fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+    fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+    expect(screen.getByTestId('payment-progress').textContent).toBe('2 / 13 M€');
+
+    const cardSurfaceForSwipe = screen.getByTestId('payment-card-surface');
+    fireEvent.touchStart(cardSurfaceForSwipe, { touches: [{ clientX: 120, clientY: 420 }] });
+    fireEvent.touchMove(cardSurfaceForSwipe, { touches: [{ clientX: 122, clientY: 495 }] });
+    fireEvent.touchEnd(cardSurfaceForSwipe, { changedTouches: [{ clientX: 122, clientY: 500 }] });
+    expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
+    expect(handOverlay.getAttribute('data-hand-open')).toBe('true');
   });
 });

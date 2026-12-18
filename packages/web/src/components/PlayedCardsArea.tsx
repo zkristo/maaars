@@ -205,7 +205,7 @@ export const PlayedCorpPreludeStack: React.FC<{
       {dimmed && (
         <div
           data-testid="played-cards-dim-scrim"
-          className="pointer-events-none absolute inset-0 z-20 bg-black/55"
+          className="pointer-events-none absolute inset-0 z-20 bg-black/65"
         />
       )}
     </>
@@ -256,7 +256,7 @@ export const PlayedCardsArea: React.FC<{
       {dimmed && (
         <div
           data-testid="played-cards-dim-scrim"
-          className="pointer-events-none absolute inset-0 z-20 bg-black/55"
+          className="pointer-events-none absolute inset-0 z-20 bg-black/65"
         />
       )}
     </section>

@@ -193,6 +193,39 @@ export function appendThrownCubes(
 }
 
 /**
+ * Remove up to `unitsToRemove` units belonging to `well` from the end of `cubes`,
+ * splitting a 5- or 10-unit cube if only part of it needs to be trimmed.
+ */
+export function removeWellUnitsFromThrownCubes(
+  cubes: ThrownPaymentCube[],
+  well: PaymentWellKey,
+  unitsToRemove: number,
+): ThrownPaymentCube[] {
+  let rem = Math.max(0, Math.floor(unitsToRemove));
+  if (rem <= 0) return cubes;
+
+  const keptReversed: ThrownPaymentCube[] = [];
+  let remainderUnits = 0;
+
+  for (let i = cubes.length - 1; i >= 0; i--) {
+    const cube = cubes[i];
+    if (rem > 0 && cube.well === well) {
+      if (cube.units <= rem) {
+        rem -= cube.units;
+      } else {
+        remainderUnits += cube.units - rem;
+        rem = 0;
+      }
+    } else {
+      keptReversed.push(cube);
+    }
+  }
+
+  const next = keptReversed.reverse();
+  return remainderUnits > 0 ? appendThrownCubes(next, well, remainderUnits) : next;
+}
+
+/**
  * Compute the updated cube allocation for a resource well without wasting extra cubes.
  */
 export function computeNextWellAllocation(

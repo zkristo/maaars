@@ -2,7 +2,6 @@ import { CardDef } from '@maaars/cards';
 import { create } from 'zustand';
 import type { CameraBox } from '../utils/boardGeometry';
 import type { DevTileBrush } from '../utils/devScenarios';
-import type { PaymentWellKey } from '../utils/paymentHelpers';
 
 export type LauncherSection = 'local' | 'online' | 'explorer';
 
@@ -65,7 +64,6 @@ interface TabletopUiState {
   devBrushReturnToDrawer: boolean;
   paymentTarget: PaymentTarget | null;
   paymentReturnTo: ReturnTarget;
-  activePaymentWell: PaymentWellKey | null;
   confirmDialog: ConfirmDialogState | null;
   lightboxCard: CardDef | null;
   setLauncherSection: (section: LauncherSection) => void;
@@ -89,7 +87,6 @@ interface TabletopUiState {
     target: PaymentTarget | null,
     opts?: { returnTo?: ReturnTarget; restoreReturn?: boolean },
   ) => void;
-  setActivePaymentWell: (well: PaymentWellKey | null) => void;
   setConfirmDialog: (dialog: ConfirmDialogState | null) => void;
   setLightboxCard: (card: CardDef | null) => void;
   resetUi: () => void;
@@ -133,7 +130,6 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
   devBrushReturnToDrawer: false,
   paymentTarget: null,
   paymentReturnTo: null,
-  activePaymentWell: null,
   confirmDialog: null,
   lightboxCard: null,
   setLauncherSection: (launcherSection) => set({ launcherSection }),
@@ -219,7 +215,6 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
         return {
           paymentTarget,
           paymentReturnTo: returnTo,
-          activePaymentWell: null,
           actionChoiceCardId: null,
           actionChoiceReturnTo: null,
           matChoiceActionCardId: null,
@@ -231,11 +226,9 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
       return {
         paymentTarget: null,
         paymentReturnTo: null,
-        activePaymentWell: null,
         ...(opts?.restoreReturn ? applyReturnTarget(s, s.paymentReturnTo) : {}),
       };
     }),
-  setActivePaymentWell: (activePaymentWell) => set({ activePaymentWell }),
   setConfirmDialog: (confirmDialog) => set({ confirmDialog }),
   setLightboxCard: (lightboxCard) => set({ lightboxCard }),
   resetUi: () =>
@@ -258,7 +251,6 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
       devBrushReturnToDrawer: false,
       paymentTarget: null,
       paymentReturnTo: null,
-      activePaymentWell: null,
       confirmDialog: null,
       lightboxCard: null,
     }),

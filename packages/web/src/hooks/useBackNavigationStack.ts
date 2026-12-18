@@ -46,8 +46,6 @@ export function popTopNavigationLayer(options: BackNavOptions): void {
     ui.setDevDrawerOpen(false);
   } else if (ui.devBrush) {
     ui.cancelDevBrush();
-  } else if (ui.activePaymentWell) {
-    ui.setActivePaymentWell(null);
   } else if (ui.actionChoiceCardId) {
     ui.setActionChoiceCardId(null, { restoreReturn: true });
   } else if (ui.matChoiceActionCardId) {
@@ -95,7 +93,6 @@ export function useBackNavigationStack(options: BackNavOptions) {
   const matChoiceReturnTo = useTabletopUiStore((s) => s.matChoiceReturnTo);
   const paymentTarget = useTabletopUiStore((s) => s.paymentTarget);
   const paymentReturnTo = useTabletopUiStore((s) => s.paymentReturnTo);
-  const activePaymentWell = useTabletopUiStore((s) => s.activePaymentWell);
   const expandedPlayedGroup = useTabletopUiStore((s) => s.expandedPlayedGroup);
   const handOpen = useTabletopUiStore((s) => s.handOpen);
   const boardZoomed = useTabletopUiStore((s) => s.boardZoomed);
@@ -111,7 +108,6 @@ export function useBackNavigationStack(options: BackNavOptions) {
       Number(devDrawerOpen) +
       Number(Boolean(devBrush)) +
       Number(Boolean(devBrush && devBrushReturnToDrawer)) +
-      Number(Boolean(activePaymentWell)) +
       Number(Boolean(actionChoiceCardId)) +
       Number(Boolean(actionChoiceCardId && actionChoiceReturnTo)) +
       Number(Boolean(matChoiceActionCardId)) +

@@ -110,17 +110,17 @@ body {
   background: rgba(245, 158, 11, 0.6);
 }
 
-/* Physical payment cube tossed from Player Mat onto card landing zone */
+/* Physical payment cube flying downward from Player Mat onto bottom card */
 @keyframes cube-toss-land {
   0% {
     opacity: 0;
-    transform: translate(-50%, calc(-50% + 96px)) rotate(calc(var(--cube-rot, 0deg) * 0.4))
+    transform: translate(-50%, calc(-50% - 88px)) rotate(calc(var(--cube-rot, 0deg) * 0.4))
       scale(0.84);
   }
   65% {
     opacity: 1;
-    transform: translate(-50%, calc(-50% - 8px)) rotate(calc(var(--cube-rot, 0deg) * 1.12))
-      scale(1.09);
+    transform: translate(-50%, calc(-50% + 6px)) rotate(calc(var(--cube-rot, 0deg) * 1.12))
+      scale(1.08);
   }
   100% {
     opacity: 1;
@@ -129,5 +129,5 @@ body {
 }
 
 .tm-cube-toss {
-  animation: cube-toss-land 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: cube-toss-land 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }

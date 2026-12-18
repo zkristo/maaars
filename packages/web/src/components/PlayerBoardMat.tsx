@@ -9,6 +9,7 @@ import {
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
+import { useHoldRepeatAction } from '../hooks/useHoldRepeatAction';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { PaymentWellKey } from '../utils/paymentHelpers';
 import { MAT_PROD_CUBE_PX } from '../utils/physicalProportions';
@@ -17,7 +18,6 @@ import { viewToQueryState } from '../utils/viewHelpers';
 import {
   decomposeResourceCubes,
   PlayerCube,
-  RESOURCE_CUBE_STYLES,
   ResourceCubeCluster,
 } from './BoardCubes';
 import { ConfirmDialogModal } from './ConfirmDialogModal';
@@ -31,10 +31,7 @@ export interface PlayerMatPaymentSession {
   payment: PaymentSpec;
   caps: PaymentCapabilities;
   maxAmounts: Record<PaymentWellKey, number>;
-  activeWell: PaymentWellKey | null;
-  onSelectWell: (well: PaymentWellKey | null) => void;
-  onAddCubes: (well: PaymentWellKey, delta: 1 | 5 | 10 | 'all') => void;
-  onResetWell: (well: PaymentWellKey) => void;
+  onAddOneCube: (well: PaymentWellKey) => boolean;
 }
 
 export interface PlayerMatChoiceSession {
@@ -74,13 +71,6 @@ const WELL_RECTS: Record<Resource, { x: number; y: number; w: number; h: number 
   heat: { x: 1360, y: 1075, w: 625, h: 340 },
 };
 
-const WELL_LABEL_BY_KEY: Record<PaymentWellKey, string> = {
-  megacredits: 'M€',
-  steel: 'Steel',
-  titanium: 'Titanium',
-  heat: 'Heat',
-};
-
 function getProdSlotCenter(resource: Resource, slot: number): { cx: number; cy: number } {
   switch (resource) {
     case 'megacredits':
@@ -110,102 +100,6 @@ function getProdSlotCenter(resource: Resource, slot: number): { cx: number; cy: 
   }
 }
 
-function getWellUnitValue(well: PaymentWellKey, caps: PaymentCapabilities): number {
-  if (well === 'steel') return caps.steelValue;
-  if (well === 'titanium') return caps.titaniumValue;
-  return 1;
-}
-
-const PaymentCubePickerBar: React.FC<{
-  session: PlayerMatPaymentSession;
-  well: PaymentWellKey;
-  anchorClass?: string;
-}> = ({ session, well, anchorClass = '' }) => {
-  const maxStock = session.maxAmounts[well];
-  const allocated = session.payment[well];
-  const remainingStock = Math.max(0, maxStock - allocated);
-  const unitValue = getWellUnitValue(well, session.caps);
-  const remainingNeed = Math.max(0, session.cost - session.paidTotal);
-  const maxUseful =
-    remainingNeed <= 0 ? 0 : Math.ceil(remainingNeed / Math.max(1, unitValue));
-
-  const tiers: Array<{
-    tier: 'gold' | 'silver' | 'copper';
-    delta: 10 | 5 | 1;
-    testId: string;
-    label: string;
-    sizeCls: string;
-  }> = [
-    { tier: 'gold', delta: 10, testId: 'pay-cube-gold', label: '10', sizeCls: 'h-[14px] w-[14px]' },
-    { tier: 'silver', delta: 5, testId: 'pay-cube-silver', label: '5', sizeCls: 'h-[11px] w-[11px]' },
-    { tier: 'copper', delta: 1, testId: 'pay-cube-copper', label: '1', sizeCls: 'h-[10px] w-[10px]' },
-  ];
-
-  return (
-    <div
-      data-testid="payment-cube-picker"
-      onClick={(e) => e.stopPropagation()}
-      className={`flex flex-wrap items-center justify-between gap-1 rounded-xl border border-amber-400/75 bg-zinc-950/95 px-1.5 py-1 shadow-2xl backdrop-blur-md sm:gap-1.5 sm:px-2.5 sm:py-1.5 ${anchorClass}`}
-    >
-      <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-amber-200">
-        <span>
-          {WELL_LABEL_BY_KEY[well]}
-          {unitValue > 1 ? ` (×${unitValue})` : ''}
-        </span>
-        <span className="font-mono text-[10px] text-zinc-400">
-          {allocated}/{maxStock}
-        </span>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        {tiers.map(({ tier, delta, testId, label, sizeCls }) => {
-          const styleCfg = RESOURCE_CUBE_STYLES[tier];
-          const disabled = remainingStock < delta || maxUseful < 1;
-          return (
-            <button
-              key={tier}
-              type="button"
-              data-testid={testId}
-              disabled={disabled}
-              onClick={() => session.onAddCubes(well, delta)}
-              className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] font-black text-zinc-100 shadow hover:border-amber-400 disabled:cursor-not-allowed disabled:opacity-35"
-            >
-              <span
-                style={{
-                  background: styleCfg.background,
-                  boxShadow: `inset 0 0 0 0.5px ${styleCfg.edge}`,
-                }}
-                className={`inline-block ${sizeCls} shrink-0 rounded-[2px]`}
-              />
-              <span>{label}</span>
-            </button>
-          );
-        })}
-
-        <button
-          type="button"
-          data-testid="pay-cube-all"
-          disabled={remainingStock < 1 || maxUseful < 1}
-          onClick={() => session.onAddCubes(well, 'all')}
-          className="rounded-md border border-amber-400/70 bg-amber-500/20 px-2 py-1 text-[11px] font-extrabold text-amber-200 hover:bg-amber-500/35 disabled:cursor-not-allowed disabled:opacity-35"
-        >
-          Use All
-        </button>
-
-        <button
-          type="button"
-          data-testid="pay-cube-reset"
-          disabled={allocated === 0}
-          onClick={() => session.onResetWell(well)}
-          className="rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1 text-[11px] font-bold text-zinc-200 hover:border-zinc-500 disabled:cursor-not-allowed disabled:opacity-35"
-        >
-          Reset
-        </button>
-      </div>
-    </div>
-  );
-};
-
 const FallbackMetalPlayerBoard: React.FC<{
   view: PlayerView;
   inspectedId: string;
@@ -228,6 +122,10 @@ const FallbackMetalPlayerBoard: React.FC<{
   onRequestConversion,
 }) => {
   const inspected = view.players.find((p) => p.id === inspectedId) ?? view.players[0];
+  const { getHandlers: getWellHoldHandlers } = useHoldRepeatAction<PaymentWellKey>({
+    onStep: (well) => paymentSession?.onAddOneCube(well) ?? false,
+    resetKey: Boolean(paymentSession),
+  });
 
   return (
     <div className="space-y-2">
@@ -245,10 +143,11 @@ const FallbackMetalPlayerBoard: React.FC<{
             paymentSession && isPayWell ? paymentSession.payment[key] : 0;
           const maxAvail =
             paymentSession && isPayWell ? paymentSession.maxAmounts[key] : 0;
+          const remainingNeed = paymentSession
+            ? Math.max(0, paymentSession.cost - paymentSession.paidTotal)
+            : 0;
+          const remainingStock = Math.max(0, maxAvail - allocated);
           const payEligible = Boolean(paymentSession && isPayWell && maxAvail > 0);
-          const isActiveWell = Boolean(
-            paymentSession && isPayWell && paymentSession.activeWell === key,
-          );
           const displayStock = Math.max(0, stock - allocated);
 
           const slots =
@@ -305,6 +204,9 @@ const FallbackMetalPlayerBoard: React.FC<{
                     </div>
                   ))}
                 </div>
+                {paymentSession && !matChoiceSession && (
+                  <div className="pointer-events-none absolute inset-0 z-10 rounded bg-black/55" />
+                )}
                 {matChoiceSession?.mode === 'productionTrack' &&
                   (matChoiceSession.eligibleResources.includes(key) ? (
                     <button
@@ -335,18 +237,19 @@ const FallbackMetalPlayerBoard: React.FC<{
                     <button
                       type="button"
                       data-testid={`payment-well-${key}`}
-                      aria-label={`Pay with ${label}`}
-                      onClick={() =>
-                        paymentSession.onSelectWell(isActiveWell ? null : key)
-                      }
-                      className={`absolute inset-0 z-10 h-full w-full bg-transparent transition ${
-                        isActiveWell
-                          ? 'ring-2 ring-inset ring-amber-300 bg-amber-400/15'
-                          : 'ring-2 ring-inset ring-amber-400/65 hover:bg-amber-400/10'
+                      aria-label={`Pay 1 ${label}`}
+                      {...getWellHoldHandlers(key)}
+                      className={`absolute inset-0 z-10 h-full w-full cursor-pointer rounded-md bg-transparent transition ${
+                        remainingStock > 0 && remainingNeed > 0
+                          ? 'ring-2 ring-inset ring-amber-300 bg-amber-400/18 shadow-[0_0_16px_rgba(251,191,36,0.5)] hover:bg-amber-400/25 active:bg-amber-400/35'
+                          : 'ring-1 ring-inset ring-amber-400/40 bg-black/35'
                       }`}
                     />
                   ) : (
-                    <div className="pointer-events-none absolute inset-0 z-10 bg-black/45" />
+                    <div
+                      data-testid={`payment-well-dim-${key}`}
+                      className="pointer-events-none absolute inset-0 z-10 rounded-md bg-black/60"
+                    />
                   )
                 ) : matChoiceSession ? (
                   matChoiceSession.mode === 'stockWell' &&
@@ -414,13 +317,6 @@ const FallbackMetalPlayerBoard: React.FC<{
           );
         })}
       </div>
-
-      {paymentSession?.activeWell && (
-        <PaymentCubePickerBar
-          session={paymentSession}
-          well={paymentSession.activeWell}
-        />
-      )}
     </div>
   );
 };
@@ -450,6 +346,10 @@ export const PlayerBoardMat: React.FC<{
 
   const confirmDialog = useTabletopUiStore((s) => s.confirmDialog);
   const setConfirmDialog = useTabletopUiStore((s) => s.setConfirmDialog);
+  const { getHandlers: getWellHoldHandlers } = useHoldRepeatAction<PaymentWellKey>({
+    onStep: (well) => paymentSession?.onAddOneCube(well) ?? false,
+    resetKey: Boolean(paymentSession),
+  });
 
   const queryState = viewToQueryState(view);
   const viewer = view.players.find((p) => p.id === view.viewerId);
@@ -581,6 +481,15 @@ export const PlayerBoardMat: React.FC<{
             className="block h-full w-full select-none object-cover"
           />
 
+          {/* Darken non-payable middle production tracks while paying */}
+          {paymentSession && !matChoiceSession && (
+            <div
+              data-testid="payment-mat-prod-scrim"
+              style={{ left: '0%', top: '34%', width: '100%', height: '37%' }}
+              className="pointer-events-none absolute z-10 bg-black/55"
+            />
+          )}
+
           {/* 6 Physical Resource Cube Wells */}
           {COMPARTMENT_ORDER.map(({ key, label }) => {
             const rect = WELL_RECTS[key];
@@ -594,10 +503,11 @@ export const PlayerBoardMat: React.FC<{
               paymentSession && isPayWell ? paymentSession.payment[key] : 0;
             const maxAvail =
               paymentSession && isPayWell ? paymentSession.maxAmounts[key] : 0;
+            const remainingNeed = paymentSession
+              ? Math.max(0, paymentSession.cost - paymentSession.paidTotal)
+              : 0;
+            const remainingStock = Math.max(0, maxAvail - allocated);
             const payEligible = Boolean(paymentSession && isPayWell && maxAvail > 0);
-            const isActiveWell = Boolean(
-              paymentSession && isPayWell && paymentSession.activeWell === key,
-            );
             const displayStock = Math.max(0, stock - allocated);
 
             return (
@@ -619,20 +529,18 @@ export const PlayerBoardMat: React.FC<{
                     <button
                       type="button"
                       data-testid={`payment-well-${key}`}
-                      aria-label={`Pay with ${label}`}
-                      onClick={() =>
-                        paymentSession.onSelectWell(isActiveWell ? null : key)
-                      }
+                      aria-label={`Pay 1 ${label}`}
+                      {...getWellHoldHandlers(key)}
                       className={`absolute inset-0 z-10 h-full w-full cursor-pointer rounded-md bg-transparent transition ${
-                        isActiveWell
-                          ? 'ring-2 ring-inset ring-amber-300 bg-amber-400/15'
-                          : 'ring-2 ring-inset ring-amber-400/70 hover:bg-amber-400/10'
+                        remainingStock > 0 && remainingNeed > 0
+                          ? 'ring-2 ring-inset ring-amber-300 bg-amber-400/18 shadow-[0_0_16px_rgba(251,191,36,0.5)] hover:bg-amber-400/25 active:bg-amber-400/35'
+                          : 'ring-1 ring-inset ring-amber-400/40 bg-black/35'
                       }`}
                     />
                   ) : (
                     <div
                       data-testid={`payment-well-dim-${key}`}
-                      className="pointer-events-none absolute inset-0 z-10 rounded-md bg-black/45"
+                      className="pointer-events-none absolute inset-0 z-10 rounded-md bg-black/60"
                     />
                   )
                 ) : matChoiceSession ? (
@@ -816,17 +724,6 @@ export const PlayerBoardMat: React.FC<{
               </div>
             );
           })}
-
-          {/* Anchored Gold/Silver/Copper Cube Picker Bar when a Well is Selected */}
-          {paymentSession?.activeWell && (
-            <PaymentCubePickerBar
-              session={paymentSession}
-              well={paymentSession.activeWell}
-              anchorClass={`absolute inset-x-1.5 z-30 ${
-                paymentSession.activeWell === 'heat' ? 'top-1.5' : 'bottom-1.5'
-              }`}
-            />
-          )}
         </div>
       )}
 

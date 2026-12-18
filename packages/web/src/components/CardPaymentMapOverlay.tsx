@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { PaymentSpec } from '@maaars/engine';
+import { useHoldRepeatAction } from '../hooks/useHoldRepeatAction';
 import {
   computePaidTotal,
   ResolvedPaymentContext,
@@ -9,20 +10,24 @@ import { LANDSCAPE_TO_PORTRAIT_RATIO } from '../utils/physicalProportions';
 import { RESOURCE_CUBE_STYLES } from './BoardCubes';
 import { CardView } from './CardView';
 
-export const CardPaymentMapOverlay: React.FC<{
+export const CardPaymentOverlay: React.FC<{
   context: ResolvedPaymentContext;
   payment: PaymentSpec;
   thrownCubes?: ThrownPaymentCube[];
-  onReturnThrownCube?: (cubeId: string) => void;
-  onChangeMicrobes: (next: number) => void;
+  swipeOffsetY?: number;
+  isSwipingDown?: boolean;
+  onReturnCube: (preferredCubeId?: string) => boolean;
+  onAddMicrobe: () => boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }> = ({
   context,
   payment,
   thrownCubes = [],
-  onReturnThrownCube,
-  onChangeMicrobes,
+  swipeOffsetY = 0,
+  isSwipingDown = false,
+  onReturnCube,
+  onAddMicrobe,
   onCancel,
   onConfirm,
 }) => {
@@ -34,6 +39,32 @@ export const CardPaymentMapOverlay: React.FC<{
 
   const isLandscape =
     context.card?.type === 'corporation' || context.card?.type === 'prelude';
+
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCancelRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const { getHandlers: getCardReturnHandlers } = useHoldRepeatAction<string | undefined>({
+    onStep: (preferredCubeId) => onReturnCube(preferredCubeId),
+  });
+  const { getHandlers: getMicrobeHoldHandlers } = useHoldRepeatAction<void>({
+    onStep: () => onAddMicrobe(),
+  });
+
+  const resolveCubeIdFromEvent = (e: { target: EventTarget | null }): string | undefined => {
+    if (!(e.target instanceof Element)) return undefined;
+    return e.target.closest<HTMLElement>('[data-cube-id]')?.dataset.cubeId;
+  };
 
   const allocatedSummary: string[] = [];
   if (payment.megacredits > 0) allocatedSummary.push(`${payment.megacredits} M€`);
@@ -58,6 +89,13 @@ export const CardPaymentMapOverlay: React.FC<{
       : 'left-[10%] top-[16%] w-[80%] h-[58%]'
     : 'inset-[14%]';
 
+  const hasPlacedPayment = thrownCubes.length > 0 || payment.microbes > 0;
+  const microbeEligible =
+    caps.availableMicrobes > 0 &&
+    caps.microbeValue > 0 &&
+    payment.microbes < caps.availableMicrobes &&
+    remaining > 0;
+
   const renderThrownLandingZone = () => (
     <div
       data-testid="payment-card-landing-zone"
@@ -66,19 +104,14 @@ export const CardPaymentMapOverlay: React.FC<{
       {thrownCubes.map((cube) => {
         const styleCfg = RESOURCE_CUBE_STYLES[cube.tier];
         return (
-          <button
+          <span
             key={cube.id}
-            type="button"
             data-testid="thrown-payment-cube"
+            data-cube-id={cube.id}
             data-cube-well={cube.well}
             data-cube-tier={cube.tier}
             data-cube-units={cube.units}
-            aria-label={`Return ${cube.units} ${cube.well} cube to mat`}
-            title={`Tap to return ${cube.units} ${cube.well} to mat`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onReturnThrownCube?.(cube.id);
-            }}
+            title={`Tap or hold to return ${cube.units} ${cube.well} to mat`}
             style={{
               left: `${cube.xPct}%`,
               top: `${cube.yPct}%`,
@@ -88,7 +121,7 @@ export const CardPaymentMapOverlay: React.FC<{
               boxShadow: `inset 0 0 0 0.75px ${styleCfg.edge}, inset 0 1px 1px rgba(255,255,255,0.75), inset -1px -1px 1px rgba(0,0,0,0.38), 0 3px 6px rgba(0,0,0,0.82)`,
               ['--cube-rot' as string]: `${cube.rotationDeg}deg`,
             }}
-            className="tm-cube-toss pointer-events-auto absolute cursor-pointer rounded-[3px] transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-white"
+            className="tm-cube-toss pointer-events-auto absolute rounded-[3px] transition-transform hover:scale-110"
           />
         );
       })}
@@ -97,26 +130,36 @@ export const CardPaymentMapOverlay: React.FC<{
 
   return (
     <div
-      data-testid="card-payment-map-overlay"
+      data-testid="card-payment-overlay"
       role="dialog"
       aria-modal="false"
       aria-label={`Pay for ${context.title}`}
-      onClick={onCancel}
-      className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-2 backdrop-blur-[1.5px] sm:p-4"
+      style={{
+        transform: `translate3d(0, ${swipeOffsetY.toFixed(1)}px, 0)`,
+        opacity: Math.max(0.25, 1 - swipeOffsetY / 260),
+        transition: isSwipingDown
+          ? 'none'
+          : 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease',
+        touchAction: 'none',
+      }}
+      className="fixed inset-x-0 bottom-0 z-[36] border-t border-amber-400/35 bg-gradient-to-t from-zinc-950 via-zinc-950/95 to-zinc-950/80 px-2 pb-2 pt-1.5 shadow-[0_-16px_40px_rgba(0,0,0,0.85)] backdrop-blur-md pb-safe sm:px-4 sm:pb-3"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-full w-full max-w-xl items-center justify-center gap-2.5 sm:gap-5"
-      >
-        {/* Full-Res Card Preview (or Standard Project Summary) over Map + Thrown Cubes Landing Zone */}
+      <div className="mx-auto mb-1.5 h-1 w-10 rounded-full bg-zinc-500/70" aria-hidden="true" />
+
+      <div className="mx-auto flex max-w-2xl items-center justify-center gap-2.5 sm:gap-5">
+        {/* Bottom-Docked Card / Summary Surface (Tap or Hold to Return Cubes One by One) */}
         {context.card ? (
           <div
-            style={{
-              width: isLandscape
-                ? 'min(48%, 270px)'
-                : 'min(45%, 205px, calc(100% * 0.7))',
-            }}
-            className="relative shrink-0"
+            data-testid="payment-card-surface"
+            aria-label={
+              hasPlacedPayment
+                ? `Tap or hold ${context.title} to return cubes`
+                : context.title
+            }
+            {...getCardReturnHandlers(resolveCubeIdFromEvent)}
+            className={`relative shrink-0 cursor-pointer ${
+              isLandscape ? 'w-[192px] sm:w-[224px]' : 'w-[136px] sm:w-[162px]'
+            }`}
           >
             <CardView
               card={context.card}
@@ -128,20 +171,29 @@ export const CardPaymentMapOverlay: React.FC<{
             {renderThrownLandingZone()}
           </div>
         ) : (
-          <div className="tm-card-metal relative flex w-[45%] max-w-[205px] shrink-0 flex-col justify-between rounded-xl border-2 border-amber-400/80 p-3 text-zinc-950 shadow-2xl">
+          <div
+            data-testid="payment-card-surface"
+            aria-label={
+              hasPlacedPayment
+                ? `Tap or hold ${context.title} to return cubes`
+                : context.title
+            }
+            {...getCardReturnHandlers(resolveCubeIdFromEvent)}
+            className="tm-card-metal relative flex w-[148px] shrink-0 cursor-pointer flex-col justify-between rounded-xl border-2 border-amber-400/80 p-2.5 text-zinc-950 shadow-2xl sm:w-[172px] sm:p-3"
+          >
             <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="tm-cost-octagon inline-flex h-8 w-8 items-center justify-center border border-amber-950 font-display text-sm font-black text-zinc-950">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="tm-cost-octagon inline-flex h-7 w-7 items-center justify-center border border-amber-950 font-display text-xs font-black text-zinc-950 sm:h-8 sm:w-8 sm:text-sm">
                   {context.cost}
                 </span>
-                <span className="rounded bg-amber-900/15 px-1.5 py-0.5 font-display text-[9px] font-black uppercase text-amber-950">
+                <span className="rounded bg-amber-900/15 px-1.5 py-0.5 font-display text-[8px] font-black uppercase text-amber-950 sm:text-[9px]">
                   {context.standardProject ? 'Standard Project' : context.subtitle}
                 </span>
               </div>
-              <h3 className="mt-2 font-display text-sm font-black uppercase tracking-wide text-zinc-950">
+              <h3 className="mt-1.5 font-display text-xs font-black uppercase tracking-wide text-zinc-950 sm:mt-2 sm:text-sm">
                 {context.standardProject ? context.standardProject.name : context.title}
               </h3>
-              <p className="mt-1.5 text-[11px] leading-snug text-zinc-800">
+              <p className="mt-1 text-[10px] leading-snug text-zinc-800 sm:mt-1.5 sm:text-[11px]">
                 {context.standardProject
                   ? context.standardProject.description
                   : context.summaryDescription ?? ''}
@@ -151,8 +203,8 @@ export const CardPaymentMapOverlay: React.FC<{
           </div>
         )}
 
-        {/* Resource Allocation & Confirm Controls */}
-        <div className="flex min-w-[140px] max-w-[210px] flex-1 flex-col gap-2 rounded-xl border border-amber-400/60 bg-zinc-950/92 p-2.5 shadow-2xl sm:p-3">
+        {/* Payment Progress & Confirm / Cancel Controls */}
+        <div className="flex min-w-[148px] max-w-[236px] flex-1 flex-col gap-1.5 rounded-xl border border-amber-400/50 bg-zinc-950/92 p-2.5 shadow-2xl sm:gap-2 sm:p-3">
           <div>
             <div className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
               {context.subtitle}
@@ -176,7 +228,9 @@ export const CardPaymentMapOverlay: React.FC<{
             </div>
             <div className="mt-0.5 text-[10px] font-semibold">
               {remaining > 0 ? (
-                <span className="text-amber-200/90">{remaining} M€ left — tap wells below</span>
+                <span className="text-amber-200/90">
+                  {remaining} M€ left — tap/hold glowing wells above
+                </span>
               ) : overpay > 0 ? (
                 <span className="text-amber-300">Ready (+{overpay} M€ overpay)</span>
               ) : (
@@ -202,35 +256,25 @@ export const CardPaymentMapOverlay: React.FC<{
           )}
 
           {caps.availableMicrobes > 0 && caps.microbeValue > 0 && (
-            <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/40 px-2 py-1">
-              <div className="flex items-center justify-between text-[10px] font-bold text-emerald-200">
-                <span>Microbes ({caps.microbeValue} M€)</span>
-                <span className="font-mono">
-                  {payment.microbes}/{caps.availableMicrobes}
-                </span>
-              </div>
-              <div className="mt-1 flex gap-1">
-                <button
-                  type="button"
-                  disabled={payment.microbes >= caps.availableMicrobes || remaining <= 0}
-                  onClick={() =>
-                    onChangeMicrobes(Math.min(caps.availableMicrobes, payment.microbes + 1))
-                  }
-                  className="rounded bg-emerald-600/80 px-1.5 py-0.5 text-[10px] font-bold text-white disabled:opacity-40"
-                >
-                  +1
-                </button>
-                <button
-                  type="button"
-                  disabled={payment.microbes === 0}
-                  onClick={() => onChangeMicrobes(0)}
-                  className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-[10px] font-bold text-zinc-200 disabled:opacity-40"
-                >
-                  Reset
-                </button>
-              </div>
-            </div>
+            <button
+              type="button"
+              data-testid="payment-well-microbes"
+              {...getMicrobeHoldHandlers(undefined)}
+              className={`rounded-lg border px-2 py-1 text-left text-[10px] font-bold transition ${
+                microbeEligible
+                  ? 'border-emerald-400 bg-emerald-950/60 text-emerald-200 ring-1 ring-emerald-400/70 hover:bg-emerald-900/60'
+                  : 'border-emerald-800/60 bg-emerald-950/30 text-emerald-400/70'
+              }`}
+            >
+              Microbes ({payment.microbes}/{caps.availableMicrobes}) · +1 ({caps.microbeValue} M€)
+            </button>
           )}
+
+          <div className="text-[9px] font-medium text-zinc-400">
+            {hasPlacedPayment
+              ? 'Tap/hold card to return · Swipe down to cancel'
+              : 'Swipe down to cancel'}
+          </div>
 
           <div className="flex flex-col gap-1.5 pt-0.5">
             <button
@@ -256,3 +300,5 @@ export const CardPaymentMapOverlay: React.FC<{
     </div>
   );
 };
+
+export const CardPaymentMapOverlay = CardPaymentOverlay;

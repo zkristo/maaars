@@ -20,7 +20,7 @@ import {
   PlayedCardGridOverlay,
 } from './components/CardGridOverlay';
 import { CardLightbox } from './components/CardLightbox';
-import { CardPaymentMapOverlay } from './components/CardPaymentMapOverlay';
+import { CardPaymentOverlay } from './components/CardPaymentMapOverlay';
 import { ConfirmDialogModal } from './components/ConfirmDialogModal';
 import { DevModeDrawer } from './components/DevModeDrawer';
 import { HandCarouselOverlay } from './components/HandCarouselOverlay';
@@ -37,6 +37,8 @@ import {
   appendThrownCubes,
   computeNextWellAllocation,
   computePaidTotal,
+  PaymentWellKey,
+  removeWellUnitsFromThrownCubes,
   resolvePaymentContext,
   ThrownPaymentCube,
   trimPaymentExcess,
@@ -79,6 +81,8 @@ export function App() {
   const [dragProgress, setDragProgress] = useState<number | null>(null);
   const [paymentDraft, setPaymentDraft] = useState<PaymentSpec>(ZERO_PAYMENT);
   const [thrownCubes, setThrownCubes] = useState<ThrownPaymentCube[]>([]);
+  const [paymentSwipeY, setPaymentSwipeY] = useState(0);
+  const [isSwipingPayment, setIsSwipingPayment] = useState(false);
   const [devMode, setDevMode] = useState(false);
 
   const {
@@ -90,7 +94,6 @@ export function App() {
     devDrawerOpen,
     devBrush,
     paymentTarget,
-    activePaymentWell,
     confirmDialog,
     lightboxCard,
     setHandOpen,
@@ -102,7 +105,6 @@ export function App() {
     setDevDrawerOpen,
     setDevBrush,
     setPaymentTarget,
-    setActivePaymentWell,
     setConfirmDialog,
     setLightboxCard,
     resetUi,
@@ -112,6 +114,17 @@ export function App() {
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const swipeStateRef = useRef<RootSwipeState | null>(null);
   const blockedGlobalSwipeRef = useRef(false);
+  const paymentDraftRef = useRef<PaymentSpec>(ZERO_PAYMENT);
+  const thrownCubesRef = useRef<ThrownPaymentCube[]>([]);
+  const paymentSwipeRef = useRef<{
+    startX: number;
+    startY: number;
+    lastY: number;
+    startTime: number;
+    axis: 'pending' | 'vertical' | 'horizontal';
+    moved: boolean;
+    startedOnOverlay: boolean;
+  } | null>(null);
 
   const activeTransport = localTransport ?? partyTransport;
 
@@ -280,15 +293,18 @@ export function App() {
     : '';
 
   useEffect(() => {
+    paymentDraftRef.current = ZERO_PAYMENT;
+    thrownCubesRef.current = [];
     setPaymentDraft(ZERO_PAYMENT);
-    setActivePaymentWell(null);
     setThrownCubes([]);
+    setPaymentSwipeY(0);
+    setIsSwipingPayment(false);
+    paymentSwipeRef.current = null;
   }, [
     paymentTargetKey,
     view?.generation,
     view?.actionsTakenThisTurn,
     view?.activePlayerIndex,
-    setActivePaymentWell,
   ]);
 
   const resolvedPayment =
@@ -306,12 +322,116 @@ export function App() {
       setInspectedPlayerId(view.viewerId);
     }
     const stage = stageScrollRef.current;
-    if (stage?.scrollTo) {
-      stage.scrollTo({ top: 0, behavior: 'smooth' });
-    } else if (stage) {
-      stage.scrollTop = 0;
+    if (!stage) return;
+    const matRow = stage.querySelector<HTMLElement>('[data-testid="player-mat-row"]');
+    const targetTop =
+      matRow && stage.clientHeight > 0
+        ? Math.max(0, matRow.offsetTop + matRow.offsetHeight - (stage.clientHeight - 250))
+        : 0;
+    if (stage.scrollTo) {
+      stage.scrollTo({ top: targetTop, behavior: 'smooth' });
+    } else {
+      stage.scrollTop = targetTop;
     }
   }, [paymentTargetKey, Boolean(resolvedPayment), view?.viewerId, setInspectedPlayerId]);
+
+  // Swipe down while buying a card cancels payment and restores the previous layer
+  const isPaymentActive = Boolean(resolvedPayment);
+  const isPaymentBlockedByModal = Boolean(confirmDialog || lightboxCard);
+  useEffect(() => {
+    const root = tabletopRootRef.current;
+    if (!root || !isPlaying || !isPaymentActive) return;
+
+    const resetSwipe = () => {
+      paymentSwipeRef.current = null;
+      setIsSwipingPayment(false);
+      setPaymentSwipeY(0);
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || isPaymentBlockedByModal) {
+        resetSwipe();
+        return;
+      }
+      const target = e.target as Element | null;
+      if (target?.closest('input, select, textarea')) {
+        resetSwipe();
+        return;
+      }
+      const t = e.touches[0];
+      paymentSwipeRef.current = {
+        startX: t.clientX,
+        startY: t.clientY,
+        lastY: t.clientY,
+        startTime: performance.now(),
+        axis: 'pending',
+        moved: false,
+        startedOnOverlay: Boolean(target?.closest('[data-testid="card-payment-overlay"]')),
+      };
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      const s = paymentSwipeRef.current;
+      if (!s) return;
+      if (e.touches.length !== 1) {
+        resetSwipe();
+        return;
+      }
+      const t = e.touches[0];
+      const dx = t.clientX - s.startX;
+      const dy = t.clientY - s.startY;
+      s.lastY = t.clientY;
+
+      if (s.axis === 'pending') {
+        if (Math.hypot(dx, dy) < 10) return;
+        if (dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+          if (!s.startedOnOverlay && (stageScrollRef.current?.scrollTop ?? 0) > 2) {
+            s.axis = 'horizontal';
+            return;
+          }
+          s.axis = 'vertical';
+        } else {
+          s.axis = 'horizontal';
+          return;
+        }
+      }
+
+      if (s.axis === 'vertical') {
+        const dragDy = Math.max(0, dy);
+        if (dragDy > 0) {
+          e.preventDefault();
+          s.moved = true;
+          setIsSwipingPayment(true);
+          setPaymentSwipeY(dragDy);
+        }
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      const s = paymentSwipeRef.current;
+      resetSwipe();
+      if (!s || s.axis !== 'vertical' || !s.moved) return;
+      const t = e.changedTouches[0];
+      const endY = t ? t.clientY : s.lastY;
+      const dy = endY - s.startY;
+      const dt = Math.max(40, performance.now() - s.startTime);
+      const vy = dy / dt;
+      if (dy > 42 || vy > 0.35) {
+        setPaymentTarget(null, { restoreReturn: true });
+      }
+    };
+
+    root.addEventListener('touchstart', onTouchStart, { passive: false });
+    root.addEventListener('touchmove', onTouchMove, { passive: false });
+    root.addEventListener('touchend', onTouchEnd, { passive: false });
+    root.addEventListener('touchcancel', resetSwipe, { passive: false });
+    return () => {
+      root.removeEventListener('touchstart', onTouchStart);
+      root.removeEventListener('touchmove', onTouchMove);
+      root.removeEventListener('touchend', onTouchEnd);
+      root.removeEventListener('touchcancel', resetSwipe);
+    };
+  }, [isPlaying, isPaymentActive, isPaymentBlockedByModal, setPaymentTarget]);
 
   const activePlayer = view ? view.players[view.activePlayerIndex] : undefined;
   const isViewerTurn = Boolean(viewer && activePlayer?.id === viewer.id);
@@ -660,6 +780,138 @@ export function App() {
     }
   };
 
+  const addOneCube = (well: PaymentWellKey): boolean => {
+    if (!resolvedPayment) return false;
+    const curDraft = paymentDraftRef.current;
+    const curCubes = thrownCubesRef.current;
+    const paid = computePaidTotal(curDraft, resolvedPayment.caps);
+    const remainingNeed = Math.max(0, resolvedPayment.cost - paid);
+    const nextVal = computeNextWellAllocation(
+      curDraft[well],
+      resolvedPayment.maxAmounts[well],
+      resolvedPayment.unitValues[well],
+      remainingNeed,
+      1,
+    );
+    const added = nextVal - curDraft[well];
+    if (added <= 0) return false;
+
+    const updated: PaymentSpec = { ...curDraft, [well]: nextVal };
+    const trimmed =
+      well === 'steel' || well === 'titanium'
+        ? trimPaymentExcess(updated, resolvedPayment.cost, resolvedPayment.caps)
+        : updated;
+
+    let nextCubes = appendThrownCubes(curCubes, well, added);
+    if (trimmed.heat < curDraft.heat) {
+      nextCubes = removeWellUnitsFromThrownCubes(
+        nextCubes,
+        'heat',
+        curDraft.heat - trimmed.heat,
+      );
+    }
+    if (trimmed.megacredits < curDraft.megacredits) {
+      nextCubes = removeWellUnitsFromThrownCubes(
+        nextCubes,
+        'megacredits',
+        curDraft.megacredits - trimmed.megacredits,
+      );
+    }
+
+    paymentDraftRef.current = trimmed;
+    thrownCubesRef.current = nextCubes;
+    setPaymentDraft(trimmed);
+    setThrownCubes(nextCubes);
+
+    const nextPaid = computePaidTotal(trimmed, resolvedPayment.caps);
+    const nextRemainingStock = resolvedPayment.maxAmounts[well] - trimmed[well];
+    return nextPaid < resolvedPayment.cost && nextRemainingStock > 0;
+  };
+
+  const addOneMicrobe = (): boolean => {
+    if (!resolvedPayment) return false;
+    const curDraft = paymentDraftRef.current;
+    const curCubes = thrownCubesRef.current;
+    const paid = computePaidTotal(curDraft, resolvedPayment.caps);
+    const remainingNeed = Math.max(0, resolvedPayment.cost - paid);
+    if (
+      remainingNeed <= 0 ||
+      curDraft.microbes >= resolvedPayment.caps.availableMicrobes ||
+      resolvedPayment.caps.microbeValue <= 0
+    ) {
+      return false;
+    }
+
+    const updated: PaymentSpec = { ...curDraft, microbes: curDraft.microbes + 1 };
+    const trimmed = trimPaymentExcess(
+      updated,
+      resolvedPayment.cost,
+      resolvedPayment.caps,
+    );
+
+    let nextCubes = curCubes;
+    if (trimmed.heat < curDraft.heat) {
+      nextCubes = removeWellUnitsFromThrownCubes(
+        nextCubes,
+        'heat',
+        curDraft.heat - trimmed.heat,
+      );
+    }
+    if (trimmed.megacredits < curDraft.megacredits) {
+      nextCubes = removeWellUnitsFromThrownCubes(
+        nextCubes,
+        'megacredits',
+        curDraft.megacredits - trimmed.megacredits,
+      );
+    }
+
+    if (nextCubes !== curCubes) {
+      thrownCubesRef.current = nextCubes;
+      setThrownCubes(nextCubes);
+    }
+    paymentDraftRef.current = trimmed;
+    setPaymentDraft(trimmed);
+
+    const nextPaid = computePaidTotal(trimmed, resolvedPayment.caps);
+    return (
+      nextPaid < resolvedPayment.cost &&
+      trimmed.microbes < resolvedPayment.caps.availableMicrobes
+    );
+  };
+
+  const returnOneCube = (preferredCubeId?: string): boolean => {
+    const curCubes = thrownCubesRef.current;
+    const curDraft = paymentDraftRef.current;
+    const target =
+      (preferredCubeId ? curCubes.find((c) => c.id === preferredCubeId) : undefined) ??
+      curCubes[curCubes.length - 1];
+
+    if (target) {
+      const nextCubes = curCubes.filter((c) => c.id !== target.id);
+      const nextDraft: PaymentSpec = {
+        ...curDraft,
+        [target.well]: Math.max(0, curDraft[target.well] - target.units),
+      };
+      thrownCubesRef.current = nextCubes;
+      paymentDraftRef.current = nextDraft;
+      setThrownCubes(nextCubes);
+      setPaymentDraft(nextDraft);
+      return nextCubes.length > 0 || nextDraft.microbes > 0;
+    }
+
+    if (curDraft.microbes > 0) {
+      const nextDraft: PaymentSpec = {
+        ...curDraft,
+        microbes: curDraft.microbes - 1,
+      };
+      paymentDraftRef.current = nextDraft;
+      setPaymentDraft(nextDraft);
+      return nextDraft.microbes > 0;
+    }
+
+    return false;
+  };
+
   const playerMatPaymentSession: PlayerMatPaymentSession | null = resolvedPayment
     ? {
         cost: resolvedPayment.cost,
@@ -667,51 +919,7 @@ export function App() {
         payment: paymentDraft,
         caps: resolvedPayment.caps,
         maxAmounts: resolvedPayment.maxAmounts,
-        activeWell: activePaymentWell,
-        onSelectWell: (well) => setActivePaymentWell(well),
-        onAddCubes: (well, delta) => {
-          const paid = computePaidTotal(paymentDraft, resolvedPayment.caps);
-          const remainingNeed = Math.max(0, resolvedPayment.cost - paid);
-          const nextVal = computeNextWellAllocation(
-            paymentDraft[well],
-            resolvedPayment.maxAmounts[well],
-            resolvedPayment.unitValues[well],
-            remainingNeed,
-            delta,
-          );
-          const added = nextVal - paymentDraft[well];
-          if (added <= 0) return;
-
-          const updated = { ...paymentDraft, [well]: nextVal };
-          const trimmed =
-            well === 'steel' || well === 'titanium'
-              ? trimPaymentExcess(updated, resolvedPayment.cost, resolvedPayment.caps)
-              : updated;
-
-          setPaymentDraft(trimmed);
-          setThrownCubes((prev) => {
-            let nextCubes = appendThrownCubes(prev, well, added);
-            if (trimmed.heat !== paymentDraft.heat) {
-              nextCubes = appendThrownCubes(
-                nextCubes.filter((c) => c.well !== 'heat'),
-                'heat',
-                trimmed.heat,
-              );
-            }
-            if (trimmed.megacredits !== paymentDraft.megacredits) {
-              nextCubes = appendThrownCubes(
-                nextCubes.filter((c) => c.well !== 'megacredits'),
-                'megacredits',
-                trimmed.megacredits,
-              );
-            }
-            return nextCubes;
-          });
-        },
-        onResetWell: (well) => {
-          setPaymentDraft((prev) => (prev[well] === 0 ? prev : { ...prev, [well]: 0 }));
-          setThrownCubes((prev) => prev.filter((c) => c.well !== well));
-        },
+        onAddOneCube: addOneCube,
       }
     : null;
 
@@ -909,13 +1117,18 @@ export function App() {
       data-testid="tabletop-root"
       className="relative flex h-full w-full flex-col overflow-hidden bg-zinc-950 text-zinc-100 select-none"
     >
-      {/* Full-Width Tabletop Stage: Tharsis Board (+ Optional Payment Card) + Un-darkened Player Mat */}
+      {/* Full-Width Tabletop Stage: Tharsis Board + Player Mat */}
       <div
         ref={stageScrollRef}
         data-testid="tabletop-stage"
-        className="thin-scroll flex min-h-0 flex-1 w-full flex-col overflow-y-auto overscroll-contain bg-zinc-950"
+        className={`thin-scroll flex min-h-0 flex-1 w-full flex-col overflow-y-auto overscroll-contain bg-zinc-950 ${
+          resolvedPayment ? 'pb-[248px]' : ''
+        }`}
       >
-        <div className="relative aspect-[1773/1500] w-full shrink-0">
+        <div
+          data-testid="board-stage-wrapper"
+          className="relative aspect-[1773/1500] w-full shrink-0"
+        >
           <MarsBoardStage
             view={view}
             canAct={canAct}
@@ -941,57 +1154,10 @@ export function App() {
             </div>
           )}
           {resolvedPayment && (
-            <CardPaymentMapOverlay
-              context={resolvedPayment}
-              payment={paymentDraft}
-              thrownCubes={thrownCubes}
-              onReturnThrownCube={(cubeId) => {
-                const target = thrownCubes.find((c) => c.id === cubeId);
-                if (!target) return;
-                setThrownCubes((prev) => prev.filter((c) => c.id !== cubeId));
-                setPaymentDraft((prev) => ({
-                  ...prev,
-                  [target.well]: Math.max(0, prev[target.well] - target.units),
-                }));
-              }}
-              onChangeMicrobes={(next) => {
-                const updated = { ...paymentDraft, microbes: next };
-                const trimmed = trimPaymentExcess(
-                  updated,
-                  resolvedPayment.cost,
-                  resolvedPayment.caps,
-                );
-                setPaymentDraft(trimmed);
-                if (
-                  trimmed.heat !== paymentDraft.heat ||
-                  trimmed.megacredits !== paymentDraft.megacredits
-                ) {
-                  setThrownCubes((prev) => {
-                    let nextCubes = prev;
-                    if (trimmed.heat !== paymentDraft.heat) {
-                      nextCubes = appendThrownCubes(
-                        nextCubes.filter((c) => c.well !== 'heat'),
-                        'heat',
-                        trimmed.heat,
-                      );
-                    }
-                    if (trimmed.megacredits !== paymentDraft.megacredits) {
-                      nextCubes = appendThrownCubes(
-                        nextCubes.filter((c) => c.well !== 'megacredits'),
-                        'megacredits',
-                        trimmed.megacredits,
-                      );
-                    }
-                    return nextCubes;
-                  });
-                }
-              }}
-              onCancel={() => setPaymentTarget(null, { restoreReturn: true })}
-              onConfirm={() => {
-                const cmd = resolvedPayment.buildCommand(paymentDraft);
-                setPaymentTarget(null);
-                handleCommand(cmd);
-              }}
+            <div
+              data-testid="payment-map-dim-scrim"
+              onClick={() => setPaymentTarget(null, { restoreReturn: true })}
+              className="absolute inset-0 z-30 bg-black/65 backdrop-blur-[1px]"
             />
           )}
           {matChoiceOverlay && viewer && (
@@ -1103,6 +1269,25 @@ export function App() {
         onClose={() => setHandOpen(false)}
         onActivateHandCard={handleActivateHandCard}
       />
+
+      {/* Bottom-Docked Card Payment Overlay (Card Never on Map; Tap/Hold Wells & Card, Swipe Down to Cancel) */}
+      {resolvedPayment && (
+        <CardPaymentOverlay
+          context={resolvedPayment}
+          payment={paymentDraft}
+          thrownCubes={thrownCubes}
+          swipeOffsetY={paymentSwipeY}
+          isSwipingDown={isSwipingPayment}
+          onReturnCube={returnOneCube}
+          onAddMicrobe={addOneMicrobe}
+          onCancel={() => setPaymentTarget(null, { restoreReturn: true })}
+          onConfirm={() => {
+            const cmd = resolvedPayment.buildCommand(paymentDraft);
+            setPaymentTarget(null);
+            handleCommand(cmd);
+          }}
+        />
+      )}
 
       {/* Reusable 2-Up Scrollable Grid for Played Card Groups */}
       <PlayedCardGridOverlay view={view} canAct={canAct} onInspectCard={setLightboxCard} />
