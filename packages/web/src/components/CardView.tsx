@@ -3,6 +3,7 @@ import { CardDef, Resource } from '@maaars/cards';
 import { PlayerColor } from '@maaars/engine';
 import { Maximize2 } from 'lucide-react';
 import { getCardRedArrowPos } from '../utils/cardLayoutGeometry';
+import { CARD_LANDSCAPE_CUBE_CQW, CARD_PORTRAIT_CUBE_CQW } from '../utils/physicalProportions';
 import { PlayerCube, ResourceCubeCluster } from './BoardCubes';
 import { ResourceBadge, TagBadge } from './ResourceIcons';
 
@@ -287,13 +288,17 @@ export const CardView: React.FC<CardViewProps> = ({
 
   const isTopPeekOnly = Boolean(stacked && coveredBelow);
   const redArrowPos = getCardRedArrowPos(card);
+  const playerCubeCqw = isLandscape
+    ? CARD_LANDSCAPE_CUBE_CQW.player
+    : CARD_PORTRAIT_CUBE_CQW.player;
 
-  const resourcePos =
-    isTopPeekOnly
-      ? `top-[5px] ${hasLeftActionOverlay ? 'left-[22px]' : 'left-[5px]'}`
-      : size === 'lg'
-        ? 'bottom-3 left-3'
-        : 'bottom-1.5 left-1.5';
+  const resourceStyle: React.CSSProperties = isTopPeekOnly
+    ? {
+        top: '3.5%',
+        left: hasLeftActionOverlay ? (isLandscape ? '15%' : '20%') : '4.5%',
+        right: '4.5%',
+      }
+    : { bottom: '4%', left: '5%', right: '5%' };
 
   return (
     <div
@@ -347,45 +352,55 @@ export const CardView: React.FC<CardViewProps> = ({
         </div>
       )}
 
-      {/* Opaque Resource Cubes Stored on Card */}
-      {card.resourceType && resourceCount > 0 && (
+      {/* Proportional Resource & Ownership Cube Layer (100cqw = card rendered width) */}
+      {((card.resourceType && resourceCount > 0) || actionUsed) && (
         <div
-          data-testid="card-resource-cubes"
-          title={`${resourceCount} ${card.resourceType}`}
-          className={`pointer-events-none absolute ${resourcePos} z-10`}
+          data-testid="card-cube-layer"
+          data-player-cube-cqw={playerCubeCqw}
+          style={{ containerType: 'inline-size' }}
+          className="pointer-events-none absolute inset-0 z-10"
         >
-          <ResourceCubeCluster amount={resourceCount} sizeScale={size === 'lg' ? 'lg' : 'card'} />
-          <span className="sr-only">×{resourceCount}</span>
-        </div>
-      )}
+          {card.resourceType && resourceCount > 0 && (
+            <div
+              data-testid="card-resource-cubes"
+              title={`${resourceCount} ${card.resourceType}`}
+              style={resourceStyle}
+              className="pointer-events-none absolute z-10"
+            >
+              <ResourceCubeCluster
+                amount={resourceCount}
+                compact={isTopPeekOnly}
+                sizeScale={isLandscape ? 'cardLandscape' : 'cardPortrait'}
+              />
+              <span className="sr-only">×{resourceCount}</span>
+            </div>
+          )}
 
-      {/* Player Ownership Cube on Tapped 1/Gen Action Card */}
-      {actionUsed && (
-        <div
-          data-used-placement={isTopPeekOnly ? 'top-peek' : 'red-arrow'}
-          style={
-            isTopPeekOnly
-              ? undefined
-              : {
-                  left: `${redArrowPos.leftPct}%`,
-                  top: `${redArrowPos.topPct}%`,
-                  transform: 'translate(-50%, -50%)',
-                }
-          }
-          className={`pointer-events-none absolute z-10 ${
-            isTopPeekOnly ? 'left-[5px] top-[5px]' : ''
-          }`}
-          title="Action used this generation"
-        >
-          <PlayerCube
-            color={playerColor}
-            testId="card-used-cube"
-            sizeClass={
-              size === 'lg' ? 'h-[14px] w-[14px]' : 'h-[9px] w-[9px] sm:h-[11px] sm:w-[11px]'
-            }
-          >
-            <span className="sr-only">Used</span>
-          </PlayerCube>
+          {actionUsed && (
+            <div
+              data-used-placement={isTopPeekOnly ? 'top-peek' : 'red-arrow'}
+              style={
+                isTopPeekOnly
+                  ? { left: '4.5%', top: '3.5%' }
+                  : {
+                      left: `${redArrowPos.leftPct}%`,
+                      top: `${redArrowPos.topPct}%`,
+                      transform: 'translate(-50%, -50%)',
+                    }
+              }
+              className="pointer-events-none absolute z-10"
+              title="Action used this generation"
+            >
+              <PlayerCube
+                color={playerColor}
+                testId="card-used-cube"
+                sizeClass=""
+                style={{ width: `${playerCubeCqw}cqw`, height: `${playerCubeCqw}cqw` }}
+              >
+                <span className="sr-only">Used</span>
+              </PlayerCube>
+            </div>
+          )}
         </div>
       )}
 

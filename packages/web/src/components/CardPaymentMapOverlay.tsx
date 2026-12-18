@@ -5,6 +5,7 @@ import {
   ResolvedPaymentContext,
   ThrownPaymentCube,
 } from '../utils/paymentHelpers';
+import { LANDSCAPE_TO_PORTRAIT_RATIO } from '../utils/physicalProportions';
 import { RESOURCE_CUBE_STYLES } from './BoardCubes';
 import { CardView } from './CardView';
 
@@ -81,7 +82,7 @@ export const CardPaymentMapOverlay: React.FC<{
             style={{
               left: `${cube.xPct}%`,
               top: `${cube.yPct}%`,
-              width: `${cube.radiusPct * 2}%`,
+              width: `${(cube.radiusPct * 2 * (isLandscape ? LANDSCAPE_TO_PORTRAIT_RATIO : 1)).toFixed(2)}%`,
               aspectRatio: '1 / 1',
               background: styleCfg.background,
               boxShadow: `inset 0 0 0 0.75px ${styleCfg.edge}, inset 0 1px 1px rgba(255,255,255,0.75), inset -1px -1px 1px rgba(0,0,0,0.38), 0 3px 6px rgba(0,0,0,0.82)`,

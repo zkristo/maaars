@@ -12,6 +12,7 @@ import {
   getFullCardImageUrl,
   getSmallCardImageUrl,
 } from '../components/CardView';
+import { getCqwTierSizes, ResourceCubeCluster } from '../components/BoardCubes';
 import { MarsBoardStage } from '../components/MarsBoardStage';
 import { decomposeResourceCubes, PlayerBoardMat } from '../components/PlayerBoardMat';
 import { PlayedCardsArea } from '../components/PlayedCardsArea';
@@ -19,6 +20,13 @@ import { collectActiveCardIds } from '../hooks/usePreloadActiveCardScans';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { BOARD_W } from '../utils/boardGeometry';
 import { getCardRedArrowPos } from '../utils/cardLayoutGeometry';
+import {
+  CARD_LANDSCAPE_CUBE_CQW,
+  CARD_ON_MAT_CQW,
+  CARD_PORTRAIT_CUBE_CQW,
+  MAT_CUBE_CQW,
+  MAT_PROD_CUBE_PX,
+} from '../utils/physicalProportions';
 import { appendThrownCubes, computeNextWellAllocation } from '../utils/paymentHelpers';
 import {
   buildWsrvAssetUrl,
@@ -1045,6 +1053,12 @@ describe('@maaars/web tabletop UI', () => {
       expect(href).not.toBe(dizedSpecialWsrv);
       expect(seenHrefs.has(href)).toBe(false);
       seenHrefs.add(href);
+
+      const edgeGroup = boardContainer.querySelector(
+        `[data-hex-id="${hexId}"] [data-tile-edge="${kind}"]`,
+      );
+      expect(edgeGroup).toBeTruthy();
+      expect(edgeGroup!.querySelector('polygon[stroke="#1e0d04"]')).toBeTruthy();
     }
   });
 
@@ -1444,5 +1458,124 @@ describe('@maaars/web tabletop UI', () => {
     }
 
     unmount();
+  });
+
+  it('scales Player Mat cubes, CardView cubes, and PlayedCardsArea stacks proportionally via cqw', () => {
+    const state = createGame({
+      seed: 'proportional-cubes-ui',
+      players: [{ id: 'p1', name: 'Alice', color: 'blue' }],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.players[0].corporationId = 'united_nations_mars_initiative';
+    state.players[0].usedActionCardIds = ['united_nations_mars_initiative', 'physics_complex'];
+    state.players[0].tableau = ['physics_complex'];
+    state.players[0].stock = {
+      megacredits: 16,
+      steel: 0,
+      titanium: 0,
+      plants: 0,
+      energy: 0,
+      heat: 0,
+    };
+    state.players[0].cardResources = { physics_complex: 16 };
+
+    const view = projectForPlayer(state, 'p1');
+    const { container } = render(
+      <div>
+        <PlayerBoardMat view={view} inspectedPlayerId="p1" canAct onCommand={vi.fn()} />
+        <PlayedCardsArea view={view} inspectedPlayerId="p1" />
+      </div>,
+    );
+
+    // 1. PlayerBoardMat production marker uses MAT_PROD_CUBE_PX (65 / 2062) and cqw wells
+    const mcProdMarker = screen.getByTestId('prod-marker-megacredits');
+    expect(mcProdMarker.style.width).toBe(`${(MAT_PROD_CUBE_PX / 2062) * 100}%`);
+
+    const mcWell = screen.getByTestId('cube-well-megacredits');
+    expect(mcWell.querySelector('[data-cube-scale="mat"]')).toBeTruthy();
+    expect(getCqwTierSizes('mat', false, 2)).toEqual({
+      gold: `${MAT_CUBE_CQW.gold}cqw`,
+      silver: `${MAT_CUBE_CQW.silver}cqw`,
+      copper: `${MAT_CUBE_CQW.copper}cqw`,
+      gap: `${MAT_CUBE_CQW.gap}cqw`,
+    });
+    expect(getCqwTierSizes('mat', false, 25).gold).toBe('3.1cqw');
+
+    // Verify mat cube and played-card cube share the exact same physical 8mm/252mm world scale
+    expect(
+      (CARD_ON_MAT_CQW.portraitW * CARD_PORTRAIT_CUBE_CQW.player) / 100,
+    ).toBeCloseTo(MAT_CUBE_CQW.player, 1);
+    expect(
+      (CARD_ON_MAT_CQW.landscapeW * CARD_LANDSCAPE_CUBE_CQW.player) / 100,
+    ).toBeCloseTo(MAT_CUBE_CQW.player, 1);
+
+    // 2. PlayedCardsArea uses Player-Mat-relative cqw stack widths & preserves size="stack" thumbnails
+    const playedArea = screen.getByTestId('played-cards-area');
+    expect(playedArea.style.containerType).toBe('inline-size');
+    const corpCardSlot = playedArea.querySelector(
+      '[data-played-card-id="united_nations_mars_initiative"]',
+    ) as HTMLElement;
+    const projectCardSlot = playedArea.querySelector(
+      '[data-played-card-id="physics_complex"]',
+    ) as HTMLElement;
+    expect(corpCardSlot.getAttribute('data-stack-w-cqw')).toBe(String(CARD_ON_MAT_CQW.landscapeW));
+    expect(projectCardSlot.getAttribute('data-stack-w-cqw')).toBe(String(CARD_ON_MAT_CQW.portraitW));
+    const imgs = Array.from(playedArea.querySelectorAll('img')) as HTMLImageElement[];
+    expect(
+      imgs.every((img) => img.src.includes('&w=160&') || img.src.includes('&w=200&')),
+    ).toBe(true);
+
+    // 3. Portrait and landscape CardView cube layers scale cleanly in card-relative cqw
+    const portraitCard = CARDS_BY_ID.physics_complex;
+    const landscapeCorp = CARDS_BY_ID.united_nations_mars_initiative;
+    const { container: cardSuite } = render(
+      <>
+        <CardView
+          card={portraitCard}
+          size="md"
+          resourceCount={16}
+          actionUsed
+          playerColor="yellow"
+        />
+        <CardView card={landscapeCorp} size="md" actionUsed playerColor="blue" />
+        <div data-testid="landscape-cluster">
+          <ResourceCubeCluster amount={16} sizeScale="cardLandscape" />
+        </div>
+      </>,
+    );
+
+    const portraitEl = cardSuite.querySelector('[data-card-id="physics_complex"]')!;
+    const portraitLayer = portraitEl.querySelector('[data-testid="card-cube-layer"]') as HTMLElement;
+    expect(portraitLayer.style.containerType).toBe('inline-size');
+    expect(portraitLayer.getAttribute('data-player-cube-cqw')).toBe(
+      String(CARD_PORTRAIT_CUBE_CQW.player),
+    );
+    expect(portraitEl.querySelector('[data-cube-scale="cardPortrait"]')).toBeTruthy();
+    expect(getCqwTierSizes('cardPortrait', false, 3)).toEqual({
+      gold: `${CARD_PORTRAIT_CUBE_CQW.gold}cqw`,
+      silver: `${CARD_PORTRAIT_CUBE_CQW.silver}cqw`,
+      copper: `${CARD_PORTRAIT_CUBE_CQW.copper}cqw`,
+      gap: `${CARD_PORTRAIT_CUBE_CQW.gap}cqw`,
+    });
+
+    const landscapeEl = cardSuite.querySelector(
+      '[data-card-id="united_nations_mars_initiative"]',
+    )!;
+    const landscapeLayer = landscapeEl.querySelector(
+      '[data-testid="card-cube-layer"]',
+    ) as HTMLElement;
+    expect(landscapeLayer.style.containerType).toBe('inline-size');
+    expect(landscapeLayer.getAttribute('data-player-cube-cqw')).toBe(
+      String(CARD_LANDSCAPE_CUBE_CQW.player),
+    );
+
+    const lc = within(container.ownerDocument.body).getByTestId('landscape-cluster');
+    expect(lc.querySelector('[data-cube-scale="cardLandscape"]')).toBeTruthy();
+    expect(getCqwTierSizes('cardLandscape', false, 3)).toEqual({
+      gold: `${CARD_LANDSCAPE_CUBE_CQW.gold}cqw`,
+      silver: `${CARD_LANDSCAPE_CUBE_CQW.silver}cqw`,
+      copper: `${CARD_LANDSCAPE_CUBE_CQW.copper}cqw`,
+      gap: `${CARD_LANDSCAPE_CUBE_CQW.gap}cqw`,
+    });
   });
 });

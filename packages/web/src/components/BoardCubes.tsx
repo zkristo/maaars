@@ -1,5 +1,11 @@
 import React, { useId } from 'react';
 import { PlayerColor } from '@maaars/engine';
+import {
+  CARD_LANDSCAPE_CUBE_CQW,
+  CARD_PORTRAIT_CUBE_CQW,
+  MAT_CUBE_CQW,
+  PhysicalCubeCqwScale,
+} from '../utils/physicalProportions';
 import { PLAYER_COLOR_HEX } from './ResourceIcons';
 
 export const BOARD_PLAYER_CUBE_SIZE = 38;
@@ -41,6 +47,39 @@ export function decomposeResourceCubes(amount: number): {
   const silver = Math.floor(rem / 5);
   const copper = rem % 5;
   return { gold, silver, copper };
+}
+
+type CqwScaleKey = 'mat' | 'cardPortrait' | 'cardLandscape';
+type ResourceSizeScale = 'normal' | CqwScaleKey | 'card' | 'lg';
+
+const CQW_SCALE_CONFIG: Record<
+  CqwScaleKey,
+  { spec: PhysicalCubeCqwScale; denseThreshold: number; denseFactor: number; denseGap: number }
+> = {
+  mat: { spec: MAT_CUBE_CQW, denseThreshold: 24, denseFactor: 0.78, denseGap: 0.45 },
+  cardPortrait: { spec: CARD_PORTRAIT_CUBE_CQW, denseThreshold: 12, denseFactor: 0.8, denseGap: 1.8 },
+  cardLandscape: { spec: CARD_LANDSCAPE_CUBE_CQW, denseThreshold: 12, denseFactor: 0.8, denseGap: 1.3 },
+};
+
+function formatCqw(val: number): string {
+  return `${Number(val.toFixed(2))}cqw`;
+}
+
+export function getCqwTierSizes(
+  sizeScale: CqwScaleKey,
+  compact: boolean,
+  totalCubes: number,
+): { gold: string; silver: string; copper: string; gap: string } {
+  const cfg = CQW_SCALE_CONFIG[sizeScale];
+  const dense =
+    sizeScale === 'mat' ? totalCubes > cfg.denseThreshold : compact || totalCubes > cfg.denseThreshold;
+  const factor = dense ? cfg.denseFactor : 1;
+  return {
+    gold: formatCqw(cfg.spec.gold * factor),
+    silver: formatCqw(cfg.spec.silver * factor),
+    copper: formatCqw(cfg.spec.copper * factor),
+    gap: `${dense ? cfg.denseGap : cfg.spec.gap}cqw`,
+  };
 }
 
 function getTierSizes(
@@ -95,27 +134,42 @@ function getTierSizes(
 export const ResourceCubeCluster: React.FC<{
   amount: number;
   compact?: boolean;
-  sizeScale?: 'normal' | 'card' | 'lg';
+  sizeScale?: ResourceSizeScale;
 }> = ({ amount, compact = false, sizeScale = 'normal' }) => {
   const { gold, silver, copper } = decomposeResourceCubes(amount);
   const totalCubes = gold + silver + copper;
   if (amount <= 0) return null;
 
-  const sizes = getTierSizes(sizeScale, compact, totalCubes);
+  const isCqwScale =
+    sizeScale === 'mat' || sizeScale === 'cardPortrait' || sizeScale === 'cardLandscape';
+  const cqwSizes = isCqwScale ? getCqwTierSizes(sizeScale, compact, totalCubes) : null;
+  const classSizes = cqwSizes ? null : getTierSizes(sizeScale as 'normal' | 'card' | 'lg', compact, totalCubes);
+
   const tiers: Array<{
     tier: 'gold' | 'silver' | 'copper';
     count: number;
     offset: number;
     cls: string;
+    dim: string | undefined;
   }> = [
-    { tier: 'gold', count: gold, offset: 0, cls: sizes.gold },
-    { tier: 'silver', count: silver, offset: gold, cls: sizes.silver },
-    { tier: 'copper', count: copper, offset: gold + silver, cls: sizes.copper },
+    { tier: 'gold', count: gold, offset: 0, cls: classSizes?.gold ?? '', dim: cqwSizes?.gold },
+    { tier: 'silver', count: silver, offset: gold, cls: classSizes?.silver ?? '', dim: cqwSizes?.silver },
+    {
+      tier: 'copper',
+      count: copper,
+      offset: gold + silver,
+      cls: classSizes?.copper ?? '',
+      dim: cqwSizes?.copper,
+    },
   ];
 
   return (
-    <div className={`pointer-events-none flex flex-wrap content-start items-center ${sizes.gap}`}>
-      {tiers.map(({ tier, count, offset, cls }) =>
+    <div
+      data-cube-scale={sizeScale}
+      style={cqwSizes ? { gap: cqwSizes.gap } : undefined}
+      className={`pointer-events-none flex flex-wrap content-start items-center ${classSizes?.gap ?? ''}`}
+    >
+      {tiers.map(({ tier, count, offset, cls, dim }) =>
         Array.from({ length: count }).map((_, i) => {
           const styleCfg = RESOURCE_CUBE_STYLES[tier];
           return (
@@ -124,6 +178,7 @@ export const ResourceCubeCluster: React.FC<{
               data-cube-tier={tier}
               title={styleCfg.title}
               style={{
+                ...(dim ? { width: dim, height: dim } : undefined),
                 transform: `rotate(${CUBE_ROTATIONS[(offset + i) % CUBE_ROTATIONS.length]}deg)`,
                 background: styleCfg.background,
                 boxShadow: `inset 0 0 0 0.5px ${styleCfg.edge}, inset 0 0.75px 0.75px rgba(255,255,255,0.72), inset -0.75px -0.75px 0.75px rgba(0,0,0,0.32), 0 1.5px 3.5px rgba(0,0,0,0.72)`,

@@ -10,6 +10,7 @@ import {
 } from '@maaars/engine';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { PaymentWellKey } from '../utils/paymentHelpers';
+import { MAT_PROD_CUBE_PX } from '../utils/physicalProportions';
 import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
 import { viewToQueryState } from '../utils/viewHelpers';
 import {
@@ -43,7 +44,7 @@ export interface PlayerMatChoiceSession {
 
 const PLAYER_BOARD_W = 2062;
 const PLAYER_BOARD_H = 1500;
-const PROD_CUBE_SIZE = 46;
+const PROD_CUBE_SIZE = MAT_PROD_CUBE_PX;
 
 const PROD_TRACK_RECTS: Record<Resource, { x: number; y: number; w: number; h: number }> = {
   megacredits: { x: 318, y: 528, w: 492, h: 258 },
@@ -132,10 +133,11 @@ const PaymentCubePickerBar: React.FC<{
     delta: 10 | 5 | 1;
     testId: string;
     label: string;
+    sizeCls: string;
   }> = [
-    { tier: 'gold', delta: 10, testId: 'pay-cube-gold', label: '10' },
-    { tier: 'silver', delta: 5, testId: 'pay-cube-silver', label: '5' },
-    { tier: 'copper', delta: 1, testId: 'pay-cube-copper', label: '1' },
+    { tier: 'gold', delta: 10, testId: 'pay-cube-gold', label: '10', sizeCls: 'h-[14px] w-[14px]' },
+    { tier: 'silver', delta: 5, testId: 'pay-cube-silver', label: '5', sizeCls: 'h-[11px] w-[11px]' },
+    { tier: 'copper', delta: 1, testId: 'pay-cube-copper', label: '1', sizeCls: 'h-[10px] w-[10px]' },
   ];
 
   return (
@@ -155,7 +157,7 @@ const PaymentCubePickerBar: React.FC<{
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        {tiers.map(({ tier, delta, testId, label }) => {
+        {tiers.map(({ tier, delta, testId, label, sizeCls }) => {
           const styleCfg = RESOURCE_CUBE_STYLES[tier];
           const disabled = remainingStock < delta || maxUseful < 1;
           return (
@@ -172,7 +174,7 @@ const PaymentCubePickerBar: React.FC<{
                   background: styleCfg.background,
                   boxShadow: `inset 0 0 0 0.5px ${styleCfg.edge}`,
                 }}
-                className="inline-block h-3 w-3 shrink-0 rounded-[2px]"
+                className={`inline-block ${sizeCls} shrink-0 rounded-[2px]`}
               />
               <span>{label}</span>
             </button>
@@ -325,7 +327,7 @@ const FallbackMetalPlayerBoard: React.FC<{
                   compact ? 'min-h-[42px]' : 'min-h-[54px]'
                 }`}
               >
-                <ResourceCubeCluster amount={displayStock} compact={compact} />
+                <ResourceCubeCluster amount={displayStock} compact={compact} sizeScale="mat" />
 
                 {paymentSession ? (
                   payEligible && isPayWell ? (
@@ -563,6 +565,7 @@ export const PlayerBoardMat: React.FC<{
         />
       ) : (
         <div
+          style={{ containerType: 'inline-size' }}
           className={
             bare
               ? 'relative aspect-[2062/1500] w-full overflow-hidden'
@@ -607,7 +610,7 @@ export const PlayerBoardMat: React.FC<{
                 }}
                 className="absolute overflow-hidden p-[1.5%]"
               >
-                <ResourceCubeCluster amount={displayStock} compact={compact} />
+                <ResourceCubeCluster amount={displayStock} compact={compact} sizeScale="mat" />
 
                 {paymentSession ? (
                   payEligible && isPayWell ? (

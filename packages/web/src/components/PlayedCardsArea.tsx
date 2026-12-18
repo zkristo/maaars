@@ -2,16 +2,10 @@ import React from 'react';
 import { CardDef } from '@maaars/cards';
 import { PlayerView } from '@maaars/engine';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
+import { CARD_ON_MAT_CQW } from '../utils/physicalProportions';
 import { getPlayedCardGroups, PlayedCardGroup } from '../utils/viewHelpers';
 import { CardView } from './CardView';
 
-const LAND_W = 126;
-const LAND_H = 90;
-const PRELUDE_PEEK = 19;
-
-const PORT_W = 90;
-const PORT_H = 126;
-const PROJECT_PEEK = 27;
 const MAX_STACK_PREVIEW = 6;
 
 const GROUP_SHORT_LABELS: Record<PlayedCardGroup['id'], string> = {
@@ -37,21 +31,27 @@ export const PlayedCardsArea: React.FC<{
   const isViewingSelf = viewer?.id === inspected.id;
   const groups = getPlayedCardGroups(view, inspected, isViewingSelf);
 
-  const renderFaceDownEventBack = (idx: number, totalShown: number) => (
+  const renderFaceDownEventBack = (
+    idx: number,
+    totalShown: number,
+    width: string,
+    height: string,
+    peek: string,
+  ) => (
     <div
       key={`event-back-${idx}`}
-      style={{ top: idx * PROJECT_PEEK, zIndex: idx + 1, width: PORT_W, height: PORT_H }}
+      style={{ top: `calc(${idx} * ${peek})`, zIndex: idx + 1, width, height }}
       className="pointer-events-none absolute left-0 overflow-hidden rounded-[9px] border border-red-900/90 bg-gradient-to-br from-[#3d110d] via-[#220a09] to-[#120708] shadow-lg"
     >
-      <div className="flex h-full w-full flex-col items-center justify-between p-1.5">
+      <div className="flex h-full w-full flex-col items-center justify-between p-[6%]">
         <div className="flex w-full items-center justify-between border-b border-red-400/25 pb-0.5 text-[7px] font-display font-black tracking-widest text-amber-200/80">
           <span>EVENT</span>
           <span className="h-1.5 w-1.5 rounded-full bg-red-500/85" />
         </div>
         {idx === totalShown - 1 && (
           <>
-            <div className="relative flex h-11 w-11 items-center justify-center rounded-full border border-amber-400/35 bg-gradient-to-br from-orange-600/80 via-red-800/85 to-zinc-950 shadow-inner">
-              <div className="h-7 w-7 rounded-full border border-amber-200/35 bg-gradient-to-tr from-red-950/60 to-amber-500/30" />
+            <div className="relative flex aspect-square w-[44%] items-center justify-center rounded-full border border-amber-400/35 bg-gradient-to-br from-orange-600/80 via-red-800/85 to-zinc-950 shadow-inner">
+              <div className="h-[64%] w-[64%] rounded-full border border-amber-200/35 bg-gradient-to-tr from-red-950/60 to-amber-500/30" />
             </div>
             <div className="text-[8px] font-display font-bold uppercase tracking-wider text-red-200/75">
               Face Down
@@ -67,9 +67,9 @@ export const PlayedCardsArea: React.FC<{
     const totalCount = isEvents
       ? group.faceDownCount ?? group.cards.length
       : group.cards.length;
-    const width = group.landscape ? LAND_W : PORT_W;
-    const height = group.landscape ? LAND_H : PORT_H;
-    const peek = group.landscape ? PRELUDE_PEEK : PROJECT_PEEK;
+    const width = `${group.landscape ? CARD_ON_MAT_CQW.landscapeW : CARD_ON_MAT_CQW.portraitW}cqw`;
+    const height = `${group.landscape ? CARD_ON_MAT_CQW.landscapeH : CARD_ON_MAT_CQW.portraitH}cqw`;
+    const peek = `${group.landscape ? CARD_ON_MAT_CQW.landscapePeek : CARD_ON_MAT_CQW.portraitPeek}cqw`;
     const visibleCards: CardDef[] = isEvents ? [] : group.cards.slice(-MAX_STACK_PREVIEW);
     const visibleBackCount = isEvents ? Math.min(totalCount, MAX_STACK_PREVIEW) : 0;
     const hiddenCount = isEvents
@@ -77,6 +77,8 @@ export const PlayedCardsArea: React.FC<{
       : totalCount - visibleCards.length;
     const allowActionMarkers = group.id === 'corp' || group.id === 'tap';
     const canInspectGroup = !isEvents || isViewingSelf;
+
+    const visibleCount = isEvents ? visibleBackCount : visibleCards.length;
 
     const stackContent = (
       <>
@@ -99,25 +101,28 @@ export const PlayedCardsArea: React.FC<{
           data-testid={isEvents ? 'played-events-back-pile' : undefined}
           style={{
             width,
-            height:
-              (Math.max(1, isEvents ? visibleBackCount : visibleCards.length) - 1) * peek + height,
+            height: `calc(${Math.max(1, visibleCount) - 1} * ${peek} + ${height})`,
           }}
           className="relative shrink-0"
         >
           {isEvents
             ? Array.from({ length: visibleBackCount }).map((_, i) =>
-                renderFaceDownEventBack(i, visibleBackCount),
+                renderFaceDownEventBack(i, visibleBackCount, width, height, peek),
               )
             : visibleCards.map((card, i) => (
                 <div
                   key={card.id}
                   data-played-card-id={card.id}
-                  style={{ top: i * peek, zIndex: i + 1 }}
+                  data-stack-w-cqw={
+                    group.landscape ? CARD_ON_MAT_CQW.landscapeW : CARD_ON_MAT_CQW.portraitW
+                  }
+                  style={{ top: `calc(${i} * ${peek})`, width, zIndex: i + 1 }}
                   className="pointer-events-none absolute left-0"
                 >
                   <CardView
                     card={card}
                     size="stack"
+                    fluid
                     stacked
                     coveredBelow={i < visibleCards.length - 1}
                     resourceCount={inspected.cardResources[card.id] ?? 0}
@@ -171,11 +176,12 @@ export const PlayedCardsArea: React.FC<{
     <section
       data-testid="played-cards-area"
       aria-label="Played Cards"
-      className="relative flex min-h-0 flex-1 flex-col bg-zinc-950 px-1.5 py-1.5"
+      style={{ containerType: 'inline-size' }}
+      className="relative flex min-h-0 w-full flex-1 flex-col bg-zinc-950"
     >
       <div
         style={{ touchAction: 'pan-x' }}
-        className="thin-scroll flex items-start gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-1"
+        className="thin-scroll flex items-start gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain px-1.5 py-1.5"
       >
         {groups.map(renderGroupStack)}
       </div>

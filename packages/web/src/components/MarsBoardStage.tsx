@@ -208,8 +208,8 @@ export const MarsBoardStage: React.FC<{
     if (!spec || !card || bgStage === 'vector') {
       return null;
     }
-    // Slight overscan ensures zero grey card background leaks past the clipped hex edges.
-    const overscan = 1.03;
+    // Slight overscan excludes white card paper while preserving the printed tile bevel inside the clip.
+    const overscan = 1.015;
     const targetW = Math.sqrt(3) * rx * overscan;
     const targetH = 2 * ry * overscan;
 
@@ -241,6 +241,58 @@ export const MarsBoardStage: React.FC<{
         height={imgH}
         preserveAspectRatio="none"
       />
+    );
+  };
+
+  const renderCustomTileEdgeSvg = (
+    kind: string,
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+  ) => {
+    const rbx = rx - 4.4;
+    const rby = ry - 4.4;
+    const verts = Array.from({ length: 6 }, (_, i) => {
+      const angle = (Math.PI / 180) * (60 * i - 30);
+      return `${(cx + rbx * Math.cos(angle)).toFixed(1)},${(cy + rby * Math.sin(angle)).toFixed(1)}`;
+    });
+    const isCapital = kind === 'capital';
+    return (
+      <g data-tile-edge={kind} style={{ pointerEvents: 'none' }}>
+        <polygon
+          points={hexPolygonPoints(cx, cy, rx - 1.6, ry - 1.6)}
+          fill="none"
+          stroke={isCapital ? '#3a2414' : '#3a1c08'}
+          strokeWidth={5.0}
+          strokeLinejoin="round"
+        />
+        <polyline
+          points={`${verts[3]} ${verts[4]} ${verts[5]} ${verts[0]}`}
+          fill="none"
+          stroke={isCapital ? '#ffffff' : '#e8b26a'}
+          strokeOpacity={isCapital ? 0.65 : 0.5}
+          strokeWidth={2.0}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <polyline
+          points={`${verts[0]} ${verts[1]} ${verts[2]} ${verts[3]}`}
+          fill="none"
+          stroke={isCapital ? '#2b190d' : '#240f04'}
+          strokeOpacity={isCapital ? 0.68 : 0.82}
+          strokeWidth={2.4}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <polygon
+          points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)}
+          fill="none"
+          stroke="#1e0d04"
+          strokeWidth={2.2}
+          strokeLinejoin="round"
+        />
+      </g>
     );
   };
 
@@ -313,6 +365,7 @@ export const MarsBoardStage: React.FC<{
                 </>
               )}
             </g>
+            {hex.tile.kind === 'capital' && renderCustomTileEdgeSvg('capital', cx, cy, rx, ry)}
             {renderPlayerCubeSvg(
               cx,
               cy,
@@ -341,6 +394,7 @@ export const MarsBoardStage: React.FC<{
                 })}
                 {bgStage !== 'vector' && renderCardCroppedTileImage(hex.tile.kind, cx, cy, rx, ry)}
               </g>
+              {renderCustomTileEdgeSvg(hex.tile.kind, cx, cy, rx, ry)}
               {renderPlayerCubeSvg(
                 cx,
                 cy,
