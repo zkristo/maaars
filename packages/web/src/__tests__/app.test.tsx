@@ -1031,7 +1031,6 @@ describe('@maaars/web tabletop UI', () => {
         spec.cy,
         spec.cw,
         spec.ch,
-        180,
         90,
       );
       const artImg = boardContainer.querySelector(
@@ -1041,6 +1040,8 @@ describe('@maaars/web tabletop UI', () => {
       const href = artImg!.getAttribute('href') ?? '';
       expect(href).toBe(expectedHref);
       expect(href).toContain(`&cx=${spec.cx}&cy=${spec.cy}&cw=${spec.cw}&ch=${spec.ch}`);
+      expect(href).not.toContain('&w=');
+      expect(href).not.toContain('&h=');
       expect(href).not.toBe(dizedSpecialWsrv);
       expect(seenHrefs.has(href)).toBe(false);
       seenHrefs.add(href);

@@ -217,7 +217,7 @@ export const MarsBoardStage: React.FC<{
       return (
         <image
           data-tile-art={kind}
-          href={buildWsrvCropUrl(card.image.fullUrl, spec.cx, spec.cy, spec.cw, spec.ch, 180, 90)}
+          href={buildWsrvCropUrl(card.image.fullUrl, spec.cx, spec.cy, spec.cw, spec.ch, 90)}
           x={cx - targetW / 2}
           y={cy - targetH / 2}
           width={targetW}

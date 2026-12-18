@@ -52,6 +52,8 @@ export function buildWsrvAssetUrl(rawUrl: string, width: number, quality = 88): 
 
 /**
  * Build a server-side cropped WebP URL via wsrv.nl for extracting tile art from card scans.
+ * Note: do NOT pass `w` or `h` alongside `cx/cy/cw/ch` — wsrv.nl resizes before cropping,
+ * which invalidates source-pixel crop coordinates. Native tile crops are already ~190x220px.
  */
 export function buildWsrvCropUrl(
   rawUrl: string,
@@ -59,9 +61,8 @@ export function buildWsrvCropUrl(
   cy: number,
   cw: number,
   ch: number,
-  width: number,
   quality = 90,
 ): string {
   const encoded = encodeWsrvSourceUrl(rawUrl);
-  return `https://wsrv.nl/?url=${encoded}&cx=${cx}&cy=${cy}&cw=${cw}&ch=${ch}&w=${width}&output=webp&q=${quality}`;
+  return `https://wsrv.nl/?url=${encoded}&cx=${cx}&cy=${cy}&cw=${cw}&ch=${ch}&output=webp&q=${quality}`;
 }
