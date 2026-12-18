@@ -1,5 +1,17 @@
-const CACHE_NAME = 'maaars-shell-v1';
-const SHELL_ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const SCOPE_SLUG =
+  new URL('./', self.location.href).pathname
+    .replace(/[^a-z0-9]+/gi, '-')
+    .replace(/^-|-$/g, '') || 'root';
+const CACHE_NAME = `maaars-shell-v2-${SCOPE_SLUG}`;
+const SHELL_ASSETS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -11,7 +23,16 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))),
+      Promise.all(
+        keys
+          .filter(
+            (k) =>
+              k.startsWith('maaars-shell-') &&
+              k.endsWith(`-${SCOPE_SLUG}`) &&
+              k !== CACHE_NAME,
+          )
+          .map((k) => caches.delete(k)),
+      ),
     ),
   );
   self.clients.claim();
@@ -26,7 +47,7 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();

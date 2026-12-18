@@ -18,23 +18,61 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout main branch
         uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-src
+
+      - name: Check if dev branch exists
+        id: check_dev
+        working-directory: main-src
+        run: |
+          if git ls-remote --exit-code --heads origin dev >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout dev branch
+        if: steps.check_dev.outputs.exists == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          path: dev-src
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'npm'
+          cache-dependency-path: 'main-src/package-lock.json'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install, test, and build main
+        working-directory: main-src
+        run: |
+          npm ci
+          npm test
+          npm run build
 
-      - name: Run tests
-        run: npm test
+      - name: Install, test, and build dev
+        if: steps.check_dev.outputs.exists == 'true'
+        working-directory: dev-src
+        run: |
+          npm ci
+          npm test
+          npm run build
 
-      - name: Build static web bundle
-        run: npm run build
+      - name: Assemble combined Pages site (main at /, dev at /dev/)
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp -r main-src/packages/web/dist/. _site/
+          if [ -d dev-src/packages/web/dist ]; then
+            mkdir -p _site/dev
+            cp -r dev-src/packages/web/dist/. _site/dev/
+          fi
+          touch _site/.nojekyll
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -42,7 +80,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: packages/web/dist
+          path: _site
 
   deploy:
     needs: build
