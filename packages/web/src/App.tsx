@@ -72,7 +72,6 @@ interface RootSwipeState {
   wasOpen: boolean;
   engagedHandDrag: boolean;
   axis: 'pending' | 'vertical' | 'horizontal';
-  playedScroller: HTMLElement | null;
 }
 
 export function App() {
@@ -564,7 +563,6 @@ export function App() {
         wasOpen: ui.handOpen,
         engagedHandDrag: false,
         axis: 'pending',
-        playedScroller: target?.closest('[data-testid="played-cards-scroll"]') as HTMLElement | null,
       };
     };
 
@@ -613,34 +611,15 @@ export function App() {
           return;
         }
 
-        const playedScroller = s.playedScroller;
         if (dy > 0) {
-          if (!playedScroller || playedScroller.scrollTop <= 1) {
-            e.preventDefault();
-          }
-          return;
-        }
-
-        const hasScrollRemaining = Boolean(
-          playedScroller &&
-            playedScroller.scrollHeight > playedScroller.clientHeight + 4 &&
-            playedScroller.scrollTop + playedScroller.clientHeight <
-              playedScroller.scrollHeight - 4,
-        );
-        if (hasScrollRemaining && !s.engagedHandDrag) {
+          e.preventDefault();
           return;
         }
 
         if (!s.engagedHandDrag) {
           s.engagedHandDrag = true;
-          const startedNearBottom = Boolean(
-            !playedScroller ||
-              playedScroller.scrollHeight <= playedScroller.clientHeight + 4 ||
-              playedScroller.scrollTop + playedScroller.clientHeight >=
-                playedScroller.scrollHeight - 4,
-          );
-          s.anchorY = startedNearBottom ? s.startY : t.clientY;
-          s.anchorTime = startedNearBottom ? s.startTime : performance.now();
+          s.anchorY = s.startY;
+          s.anchorTime = s.startTime;
         }
         e.preventDefault();
         const dragDy = t.clientY - s.anchorY;

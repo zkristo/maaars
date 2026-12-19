@@ -6,7 +6,7 @@ import { CARD_ON_MAT_CQW } from '../utils/physicalProportions';
 import { getPlayedCardGroups, PlayedCardGroup } from '../utils/viewHelpers';
 import { CardView } from './CardView';
 
-const MAX_STACK_PREVIEW = 6;
+const MAX_STACK_PREVIEW = 3;
 
 const GROUP_SHORT_LABELS: Record<PlayedCardGroup['id'], string> = {
   corp: 'Corp',
@@ -145,7 +145,10 @@ const PlayedGroupStack: React.FC<{
             ))}
 
         {hiddenCount > 0 && (
-          <span className="pointer-events-none absolute right-1 top-1 z-20 rounded bg-zinc-950/90 px-1 py-0.5 font-mono text-[9px] font-bold text-amber-300 shadow">
+          <span
+            data-testid={`played-group-overflow-${group.id}`}
+            className="pointer-events-none absolute right-1 top-1 z-20 rounded bg-zinc-950/90 px-1 py-0.5 font-mono text-[9px] font-bold text-amber-300 shadow"
+          >
             +{hiddenCount}
           </span>
         )}
@@ -235,8 +238,8 @@ export const PlayedCardsArea: React.FC<{
     >
       <div
         data-testid="played-cards-scroll"
-        style={{ touchAction: 'pan-x pan-y' }}
-        className="thin-scroll flex min-h-0 flex-1 items-start gap-2.5 overflow-x-auto overflow-y-auto overscroll-contain px-1.5 py-1.5"
+        style={{ touchAction: 'pan-x' }}
+        className="thin-scroll flex min-h-0 flex-1 items-start gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain px-1.5 py-1.5"
       >
         {groups.map((group) => {
           const isEffectStack = group.id === 'tap' || group.id === 'trigger';
