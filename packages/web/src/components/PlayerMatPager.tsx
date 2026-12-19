@@ -248,7 +248,9 @@ export const PlayerMatPager: React.FC<{
         }
       }}
       style={{ touchAction: 'pan-y' }}
-      className="flex w-full [flex:1_0_auto] flex-col overflow-hidden"
+      className={`flex min-h-0 w-full flex-col overflow-hidden ${
+        paymentSession ? 'shrink-0' : 'flex-1'
+      }`}
     >
       <div
         data-testid="player-mat-pager-track"
@@ -259,7 +261,12 @@ export const PlayerMatPager: React.FC<{
         className="flex min-h-0 w-full flex-1 will-change-transform"
       >
         {view.players.map((player) => (
-          <div key={player.id} className="flex w-full shrink-0 flex-col">
+          <div
+            key={player.id}
+            className={`flex min-h-0 w-full shrink-0 flex-col ${
+              paymentSession ? '' : 'h-full'
+            }`}
+          >
             <div
               data-testid="player-mat-row"
               className="flex w-full shrink-0 items-start gap-1.5 bg-zinc-950 px-1.5 pt-1"
@@ -291,7 +298,11 @@ export const PlayerMatPager: React.FC<{
                 />
               </div>
             </div>
-            <div className="flex w-full min-h-[140px] flex-1 flex-col pb-safe">
+            <div
+              className={`flex w-full flex-col overflow-hidden ${
+                paymentSession ? 'h-0 min-h-0' : 'min-h-0 flex-1 pb-safe'
+              }`}
+            >
               <PlayedCardsArea
                 view={view}
                 inspectedPlayerId={player.id}

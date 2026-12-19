@@ -2004,4 +2004,62 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
     expect(screen.getByTestId('aw-icon-landlord')).toBeTruthy();
   });
+
+  it('prevents outer page scrolling and increases peek distance on trigger and tap stacks', () => {
+    const state = createGame({
+      seed: 'ui-no-scroll-effect-peek',
+      players: [{ id: 'p1', name: 'Alice', color: 'yellow' }],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.players[0].corporationId = 'credicor';
+    state.players[0].tableau = [
+      'birds',
+      'aquifer_pumping',
+      'olympus_conference',
+      'viral_enhancers',
+      'deep_well_heating',
+    ];
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(state));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+
+    // Outer tabletop stage does not scroll vertically; internal played cards tray scrolls if stacks overflow
+    const stage = screen.getByTestId('tabletop-stage');
+    expect(stage.className).toContain('overflow-hidden');
+    expect(stage.className).not.toContain('overflow-y-auto');
+    expect(stage.className).toContain('overscroll-none');
+
+    const pager = screen.getByTestId('player-mat-pager');
+    expect(pager.className).toContain('overflow-hidden');
+    expect(pager.className).not.toContain('[flex:1_0_auto]');
+
+    const playedScroll = screen.getByTestId('played-cards-scroll');
+    expect(playedScroll.className).toContain('overflow-y-auto');
+    expect(playedScroll.className).toContain('overflow-x-auto');
+
+    // Trigger and Tap stacks use larger effect-visible peek spacing; Green/Automated keeps compact peek
+    const tapSlot = screen
+      .getByTestId('played-group-tap')
+      .querySelector('[data-played-card-id="aquifer_pumping"]') as HTMLElement;
+    const triggerSlot = screen
+      .getByTestId('played-group-trigger')
+      .querySelector('[data-played-card-id="viral_enhancers"]') as HTMLElement;
+    const greenSlot = screen
+      .getByTestId('played-group-automated')
+      .querySelector('[data-played-card-id="deep_well_heating"]') as HTMLElement;
+
+    expect(CARD_ON_MAT_CQW.portraitEffectPeek).toBeGreaterThan(CARD_ON_MAT_CQW.portraitPeek);
+    expect(tapSlot.getAttribute('data-stack-peek-cqw')).toBe(
+      String(CARD_ON_MAT_CQW.portraitEffectPeek),
+    );
+    expect(triggerSlot.getAttribute('data-stack-peek-cqw')).toBe(
+      String(CARD_ON_MAT_CQW.portraitEffectPeek),
+    );
+    expect(greenSlot.getAttribute('data-stack-peek-cqw')).toBe(
+      String(CARD_ON_MAT_CQW.portraitPeek),
+    );
+    expect(tapSlot.style.top).toBe(`calc(${CARD_ON_MAT_CQW.portraitEffectPeek}cqw)`);
+    expect(triggerSlot.style.top).toBe(`calc(${CARD_ON_MAT_CQW.portraitEffectPeek}cqw)`);
+  });
 });

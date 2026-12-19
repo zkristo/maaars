@@ -21,6 +21,7 @@ interface StackMetrics {
   width: string;
   height: string;
   peek: string;
+  peekCqw: number;
 }
 
 function resolveInspectedPlayer(view: PlayerView, inspectedPlayerId: string) {
@@ -78,7 +79,7 @@ const PlayedGroupStack: React.FC<{
   const totalCount = isEvents
     ? group.faceDownCount ?? group.cards.length
     : group.cards.length;
-  const { width, height, peek } = metrics;
+  const { width, height, peek, peekCqw } = metrics;
   const visibleCards: CardDef[] = isEvents ? [] : group.cards.slice(-MAX_STACK_PREVIEW);
   const visibleBackCount = isEvents ? Math.min(totalCount, MAX_STACK_PREVIEW) : 0;
   const hiddenCount = isEvents
@@ -124,6 +125,7 @@ const PlayedGroupStack: React.FC<{
                 data-stack-w-cqw={
                   group.landscape ? CARD_ON_MAT_CQW.landscapeW : CARD_ON_MAT_CQW.portraitW
                 }
+                data-stack-peek-cqw={peekCqw}
                 style={{ top: `calc(${i} * ${peek})`, width, zIndex: i + 1 }}
                 className="pointer-events-none absolute left-0"
               >
@@ -198,7 +200,7 @@ export const PlayedCorpPreludeStack: React.FC<{
         group={corpGroup}
         inspected={inspected}
         isViewingSelf={isViewingSelf}
-        metrics={{ width: '100%', height: '71.43cqw', peek: '15.6cqw' }}
+        metrics={{ width: '100%', height: '71.43cqw', peek: '15.6cqw', peekCqw: 15.6 }}
         fullWidth
         onOpen={(groupId) => setExpandedPlayedGroup({ playerId: inspected.id, groupId })}
       />
@@ -232,25 +234,35 @@ export const PlayedCardsArea: React.FC<{
       className="relative flex min-h-0 w-full flex-1 flex-col bg-zinc-950"
     >
       <div
-        style={{ touchAction: 'pan-x' }}
-        className="thin-scroll flex items-start gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain px-1.5 py-1.5"
+        data-testid="played-cards-scroll"
+        style={{ touchAction: 'pan-x pan-y' }}
+        className="thin-scroll flex min-h-0 flex-1 items-start gap-2.5 overflow-x-auto overflow-y-auto overscroll-contain px-1.5 py-1.5"
       >
-        {groups.map((group) => (
-          <PlayedGroupStack
-            key={group.id}
-            group={group}
-            inspected={inspected}
-            isViewingSelf={isViewingSelf}
-            metrics={{
-              width: `${group.landscape ? CARD_ON_MAT_CQW.landscapeW : CARD_ON_MAT_CQW.portraitW}cqw`,
-              height: `${group.landscape ? CARD_ON_MAT_CQW.landscapeH : CARD_ON_MAT_CQW.portraitH}cqw`,
-              peek: `${group.landscape ? CARD_ON_MAT_CQW.landscapePeek : CARD_ON_MAT_CQW.portraitPeek}cqw`,
-            }}
-            onOpen={(groupId) =>
-              setExpandedPlayedGroup({ playerId: inspected.id, groupId })
-            }
-          />
-        ))}
+        {groups.map((group) => {
+          const isEffectStack = group.id === 'tap' || group.id === 'trigger';
+          const peekCqw = group.landscape
+            ? CARD_ON_MAT_CQW.landscapePeek
+            : isEffectStack
+              ? CARD_ON_MAT_CQW.portraitEffectPeek
+              : CARD_ON_MAT_CQW.portraitPeek;
+          return (
+            <PlayedGroupStack
+              key={group.id}
+              group={group}
+              inspected={inspected}
+              isViewingSelf={isViewingSelf}
+              metrics={{
+                width: `${group.landscape ? CARD_ON_MAT_CQW.landscapeW : CARD_ON_MAT_CQW.portraitW}cqw`,
+                height: `${group.landscape ? CARD_ON_MAT_CQW.landscapeH : CARD_ON_MAT_CQW.portraitH}cqw`,
+                peek: `${peekCqw}cqw`,
+                peekCqw,
+              }}
+              onOpen={(groupId) =>
+                setExpandedPlayedGroup({ playerId: inspected.id, groupId })
+              }
+            />
+          );
+        })}
       </div>
 
       {dimmed && (

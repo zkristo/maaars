@@ -44,6 +44,7 @@ export const CARD_ON_MAT_CQW = {
   portraitW: 25.2,
   portraitH: 35.28,
   portraitPeek: 7.56,
+  portraitEffectPeek: 14.8,
   landscapeW: 35.28,
   landscapeH: 25.2,
   landscapePeek: 5.5,

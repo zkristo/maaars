@@ -72,6 +72,7 @@ interface RootSwipeState {
   wasOpen: boolean;
   engagedHandDrag: boolean;
   axis: 'pending' | 'vertical' | 'horizontal';
+  playedScroller: HTMLElement | null;
 }
 
 export function App() {
@@ -111,7 +112,6 @@ export function App() {
   } = useTabletopUiStore();
 
   const tabletopRootRef = useRef<HTMLDivElement | null>(null);
-  const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const swipeStateRef = useRef<RootSwipeState | null>(null);
   const blockedGlobalSwipeRef = useRef(false);
   const paymentDraftRef = useRef<PaymentSpec>(ZERO_PAYMENT);
@@ -321,18 +321,6 @@ export function App() {
     if (view?.viewerId) {
       setInspectedPlayerId(view.viewerId);
     }
-    const stage = stageScrollRef.current;
-    if (!stage) return;
-    const matRow = stage.querySelector<HTMLElement>('[data-testid="player-mat-row"]');
-    const targetTop =
-      matRow && stage.clientHeight > 0
-        ? Math.max(0, matRow.offsetTop + matRow.offsetHeight - (stage.clientHeight - 250))
-        : 0;
-    if (stage.scrollTo) {
-      stage.scrollTo({ top: targetTop, behavior: 'smooth' });
-    } else {
-      stage.scrollTop = targetTop;
-    }
   }, [paymentTargetKey, Boolean(resolvedPayment), view?.viewerId, setInspectedPlayerId]);
 
   // Swipe down while buying a card cancels payment and restores the previous layer
@@ -385,10 +373,6 @@ export function App() {
       if (s.axis === 'pending') {
         if (Math.hypot(dx, dy) < 10) return;
         if (dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.15) {
-          if (!s.startedOnOverlay && (stageScrollRef.current?.scrollTop ?? 0) > 2) {
-            s.axis = 'horizontal';
-            return;
-          }
           s.axis = 'vertical';
         } else {
           s.axis = 'horizontal';
@@ -498,12 +482,6 @@ export function App() {
     if (view?.viewerId) {
       setInspectedPlayerId(view.viewerId);
     }
-    const stage = stageScrollRef.current;
-    if (stage?.scrollTo) {
-      stage.scrollTo({ top: 0, behavior: 'smooth' });
-    } else if (stage) {
-      stage.scrollTop = 0;
-    }
   }, [matChoiceActiveKey, view?.viewerId, setHandOpen, setInspectedPlayerId]);
 
   const promptSelectCardOverlay =
@@ -586,6 +564,7 @@ export function App() {
         wasOpen: ui.handOpen,
         engagedHandDrag: false,
         axis: 'pending',
+        playedScroller: target?.closest('[data-testid="played-cards-scroll"]') as HTMLElement | null,
       };
     };
 
@@ -634,18 +613,19 @@ export function App() {
           return;
         }
 
-        const stage = stageScrollRef.current;
+        const playedScroller = s.playedScroller;
         if (dy > 0) {
-          if ((stage?.scrollTop ?? 0) <= 1) {
+          if (!playedScroller || playedScroller.scrollTop <= 1) {
             e.preventDefault();
           }
           return;
         }
 
         const hasScrollRemaining = Boolean(
-          stage &&
-            stage.scrollHeight > stage.clientHeight + 4 &&
-            stage.scrollTop + stage.clientHeight < stage.scrollHeight - 4,
+          playedScroller &&
+            playedScroller.scrollHeight > playedScroller.clientHeight + 4 &&
+            playedScroller.scrollTop + playedScroller.clientHeight <
+              playedScroller.scrollHeight - 4,
         );
         if (hasScrollRemaining && !s.engagedHandDrag) {
           return;
@@ -654,9 +634,10 @@ export function App() {
         if (!s.engagedHandDrag) {
           s.engagedHandDrag = true;
           const startedNearBottom = Boolean(
-            !stage ||
-              stage.scrollHeight <= stage.clientHeight + 4 ||
-              stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 4,
+            !playedScroller ||
+              playedScroller.scrollHeight <= playedScroller.clientHeight + 4 ||
+              playedScroller.scrollTop + playedScroller.clientHeight >=
+                playedScroller.scrollHeight - 4,
           );
           s.anchorY = startedNearBottom ? s.startY : t.clientY;
           s.anchorTime = startedNearBottom ? s.startTime : performance.now();
@@ -1117,58 +1098,61 @@ export function App() {
       data-testid="tabletop-root"
       className="relative flex h-full w-full flex-col overflow-hidden bg-zinc-950 text-zinc-100 select-none"
     >
-      {/* Full-Width Tabletop Stage: Tharsis Board + Player Mat */}
+      {/* Full-Width Tabletop Stage: Tharsis Board + Player Mat (No Page Scroll) */}
       <div
-        ref={stageScrollRef}
         data-testid="tabletop-stage"
-        className={`thin-scroll flex min-h-0 flex-1 w-full flex-col overflow-y-auto overscroll-contain bg-zinc-950 ${
+        className={`flex min-h-0 flex-1 w-full flex-col overflow-hidden overscroll-none bg-zinc-950 ${
           resolvedPayment ? 'pb-[248px]' : ''
         }`}
       >
         <div
           data-testid="board-stage-wrapper"
-          className="relative aspect-[1773/1500] w-full shrink-0"
+          className={`relative flex w-full flex-col justify-end overflow-hidden ${
+            resolvedPayment ? 'min-h-0 shrink' : 'shrink-0'
+          }`}
         >
-          <MarsBoardStage
-            view={view}
-            canAct={canAct}
-            devPaintTile={handleDevPaintTile}
-            onCommand={handleCommand}
-          />
-          {devMode && devBrush && activeBrushLabel && (
-            <div
-              data-testid="dev-paint-banner"
-              className="fixed left-1/2 top-2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-400/75 bg-zinc-950/92 px-3 py-1 text-xs font-bold text-emerald-200 shadow-2xl backdrop-blur"
-            >
-              <span>
-                Paint: {activeBrushLabel} ({devBrush.ownerId})
-              </span>
-              <button
-                type="button"
-                data-testid="dev-paint-done-btn"
-                onClick={() => setDevBrush(null)}
-                className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-black uppercase text-zinc-950 hover:bg-emerald-400"
+          <div className="relative aspect-[1773/1500] w-full shrink-0">
+            <MarsBoardStage
+              view={view}
+              canAct={canAct}
+              devPaintTile={handleDevPaintTile}
+              onCommand={handleCommand}
+            />
+            {devMode && devBrush && activeBrushLabel && (
+              <div
+                data-testid="dev-paint-banner"
+                className="fixed left-1/2 top-2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-400/75 bg-zinc-950/92 px-3 py-1 text-xs font-bold text-emerald-200 shadow-2xl backdrop-blur"
               >
-                Done
-              </button>
-            </div>
-          )}
+                <span>
+                  Paint: {activeBrushLabel} ({devBrush.ownerId})
+                </span>
+                <button
+                  type="button"
+                  data-testid="dev-paint-done-btn"
+                  onClick={() => setDevBrush(null)}
+                  className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-black uppercase text-zinc-950 hover:bg-emerald-400"
+                >
+                  Done
+                </button>
+              </div>
+            )}
+            {matChoiceOverlay && viewer && (
+              <CardMatChoiceMapOverlay
+                card={matChoiceOverlay.card}
+                title={matChoiceOverlay.title}
+                subtitle={matChoiceOverlay.subtitle}
+                resourceCount={viewer.cardResources[matChoiceOverlay.card.id] ?? 0}
+                actionUsed={viewer.usedActionCardIds.includes(matChoiceOverlay.card.id)}
+                playerColor={viewer.color}
+                onCancel={matChoiceOverlay.onCancel}
+              />
+            )}
+          </div>
           {resolvedPayment && (
             <div
               data-testid="payment-map-dim-scrim"
               onClick={() => setPaymentTarget(null, { restoreReturn: true })}
               className="absolute inset-0 z-30 bg-black/65 backdrop-blur-[1px]"
-            />
-          )}
-          {matChoiceOverlay && viewer && (
-            <CardMatChoiceMapOverlay
-              card={matChoiceOverlay.card}
-              title={matChoiceOverlay.title}
-              subtitle={matChoiceOverlay.subtitle}
-              resourceCount={viewer.cardResources[matChoiceOverlay.card.id] ?? 0}
-              actionUsed={viewer.usedActionCardIds.includes(matChoiceOverlay.card.id)}
-              playerColor={viewer.color}
-              onCancel={matChoiceOverlay.onCancel}
             />
           )}
         </div>
