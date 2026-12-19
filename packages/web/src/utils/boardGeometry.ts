@@ -90,6 +90,12 @@ export const MILESTONE_SLOTS: Array<{ id: string; x: number }> = [
   { id: 'builder', x: 568 },
   { id: 'planner', x: 723 },
 ];
+export const MILESTONES_PANEL_RECT = {
+  x: 92,
+  y: 1272,
+  w: 784,
+  h: 162,
+};
 export const MILESTONE_CLAIM_ORDER_X = [247, 291, 335];
 export const MILESTONE_CLAIM_ORDER_Y = 1308;
 export const MILESTONE_ICON_OFFSET_X = 71.5;
@@ -102,6 +108,12 @@ export const AWARD_SLOTS: Array<{ id: string; x: number }> = [
   { id: 'thermalist', x: 1373 },
   { id: 'miner', x: 1528 },
 ];
+export const AWARDS_PANEL_RECT = {
+  x: 898,
+  y: 1272,
+  w: 786,
+  h: 162,
+};
 export const AWARD_FUND_ORDER_X = [1086, 1131, 1177];
 export const AWARD_FUND_ORDER_Y = 1299;
 export const AWARD_ICON_OFFSET_X = 73;
@@ -130,6 +142,20 @@ export const STANDARD_PROJECTS_CAMERA: CameraBox = clampCamera({
   y: 788,
   w: 520,
   h: 520 * (BOARD_H / BOARD_W),
+});
+
+export const MILESTONES_CAMERA: CameraBox = clampCamera({
+  x: 44,
+  y: BOARD_H - 880 * (BOARD_H / BOARD_W),
+  w: 880,
+  h: 880 * (BOARD_H / BOARD_W),
+});
+
+export const AWARDS_CAMERA: CameraBox = clampCamera({
+  x: 851,
+  y: BOARD_H - 880 * (BOARD_H / BOARD_W),
+  w: 880,
+  h: 880 * (BOARD_H / BOARD_W),
 });
 
 export function getHexCenter(hex: { id: string; row: number; col: number }): {

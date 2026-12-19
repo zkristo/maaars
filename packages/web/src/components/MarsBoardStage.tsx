@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { CARDS_BY_ID, STANDARD_PROJECTS_BY_ID, THARSIS_BOARD } from '@maaars/cards';
 import {
-  buildDefaultPayment,
   evaluateAwardValue,
   evaluateMilestoneValue,
   getEffectiveStandardProjectCost,
@@ -23,6 +22,8 @@ import {
   AWARD_ICON_OFFSET_X,
   AWARD_ICON_Y,
   AWARD_SLOTS,
+  AWARDS_CAMERA,
+  AWARDS_PANEL_RECT,
   BOARD_H,
   BOARD_W,
   getHexCenter,
@@ -42,6 +43,8 @@ import {
   MILESTONE_ICON_OFFSET_X,
   MILESTONE_ICON_Y,
   MILESTONE_SLOTS,
+  MILESTONES_CAMERA,
+  MILESTONES_PANEL_RECT,
   ROW_COUNTS,
   STANDARD_PROJECT_SLOTS,
   STANDARD_PROJECTS_CAMERA,
@@ -737,209 +740,263 @@ export const MarsBoardStage: React.FC<{
           })
         ))}
 
-      {/* 8. Printed Milestones (5 Slots) */}
-      {!view.options.soloMode &&
-        MILESTONE_SLOTS.map(({ id, x }) => {
-          const def = THARSIS_BOARD.milestones.find((m) => m.id === id);
-          const stateEntry = view.milestones.find((ms) => ms.id === id);
-          if (!def || !stateEntry) return null;
-          const evalMe = viewer
-            ? evaluateMilestoneValue(queryState, viewer.id, def.id)
-            : null;
-          const claimable = Boolean(
-            interactive &&
-              canAct &&
-              !view.pendingPrompt &&
-              view.phase === 'ACTION_PHASE' &&
-              !stateEntry.claimedBy &&
-              milestonesClaimed < 3 &&
-              evalMe?.eligible &&
-              viewer &&
-              getPaymentCapabilities(queryState, viewer.id, { cost: 8 }).maxSpendable >= 8,
-          );
-          const claimedOrderIdx = stateEntry.claimedBy
-            ? view.milestones
-                .filter((ms) => ms.claimedBy !== null)
-                .findIndex((ms) => ms.id === def.id)
-            : -1;
+      {/* 8. Printed Milestones (5 Slots: 1st tap zooms panel, 2nd tap opens Player Mat payment) */}
+      {!view.options.soloMode && (
+        <>
+          {MILESTONE_SLOTS.map(({ id, x }) => {
+            const def = THARSIS_BOARD.milestones.find((m) => m.id === id);
+            const stateEntry = view.milestones.find((ms) => ms.id === id);
+            if (!def || !stateEntry || !stateEntry.claimedBy) return null;
+            const claimedOrderIdx = view.milestones
+              .filter((ms) => ms.claimedBy !== null)
+              .findIndex((ms) => ms.id === def.id);
 
-          return (
-            <g
-              key={def.id}
-              role={interactive ? 'button' : undefined}
-              aria-label={interactive ? `Milestone: ${def.name}` : undefined}
-              onClick={
-                interactive
-                  ? () => {
-                      if (!claimable || !viewer || ignoreNextClickRef.current) return;
-                      const caps = getPaymentCapabilities(queryState, viewer.id, { cost: 8 });
-                      if (caps.canUseHeat && viewer.stock.heat > 0) {
-                        setPaymentTarget({ kind: 'milestone', milestoneId: def.id });
-                        return;
-                      }
-                      onCommand({
-                        type: 'CLAIM_MILESTONE',
-                        playerId: viewer.id,
-                        milestoneId: def.id,
-                        payment: buildDefaultPayment(queryState, viewer.id, { cost: 8 }),
-                      });
-                    }
-                  : undefined
-              }
-              className={interactive && claimable ? 'cursor-pointer' : 'cursor-default'}
-              style={interactive ? undefined : { pointerEvents: 'none' }}
-            >
-              {interactive && (
-                <>
-                  <title>
-                    {def.name}: {def.description}
-                    {evalMe ? ` (Yours: ${evalMe.value}/${evalMe.target})` : ''}
-                  </title>
-                  <rect
-                    x={x}
-                    y={1340}
-                    width={143}
-                    height={84}
-                    rx={6}
-                    fill="transparent"
-                    stroke="transparent"
-                    strokeWidth={0}
-                  />
-                </>
-              )}
-              {stateEntry.claimedBy && (
-                <>
-                  {renderPlayerCubeSvg(
-                    x + MILESTONE_ICON_OFFSET_X,
-                    MILESTONE_ICON_Y,
+            return (
+              <g key={`ms-cubes-${def.id}`} style={{ pointerEvents: 'none' }}>
+                {renderPlayerCubeSvg(
+                  x + MILESTONE_ICON_OFFSET_X,
+                  MILESTONE_ICON_Y,
+                  BOARD_PLAYER_CUBE_SIZE,
+                  getPlayerColor(stateEntry.claimedBy),
+                  `${idPrefix}ms-icon-${def.id}`,
+                  `${def.name} claimed`,
+                  interactive ? `ms-icon-${def.id}` : undefined,
+                  idPrefix,
+                )}
+                {claimedOrderIdx >= 0 &&
+                  claimedOrderIdx < MILESTONE_CLAIM_ORDER_X.length &&
+                  renderPlayerCubeSvg(
+                    MILESTONE_CLAIM_ORDER_X[claimedOrderIdx],
+                    MILESTONE_CLAIM_ORDER_Y,
                     BOARD_PLAYER_CUBE_SIZE,
                     getPlayerColor(stateEntry.claimedBy),
-                    `${idPrefix}ms-icon-${def.id}`,
-                    `${def.name} claimed`,
-                    interactive ? `ms-icon-${def.id}` : undefined,
+                    `${idPrefix}ms-price-${def.id}`,
+                    `${def.name} claim cost (8 M€)`,
+                    interactive ? `ms-price-${def.id}` : undefined,
                     idPrefix,
                   )}
-                  {claimedOrderIdx >= 0 &&
-                    claimedOrderIdx < MILESTONE_CLAIM_ORDER_X.length &&
-                    renderPlayerCubeSvg(
-                      MILESTONE_CLAIM_ORDER_X[claimedOrderIdx],
-                      MILESTONE_CLAIM_ORDER_Y,
-                      BOARD_PLAYER_CUBE_SIZE,
-                      getPlayerColor(stateEntry.claimedBy),
-                      `${idPrefix}ms-price-${def.id}`,
-                      `${def.name} claim cost (8 M€)`,
-                      interactive ? `ms-price-${def.id}` : undefined,
-                      idPrefix,
-                    )}
-                </>
-              )}
-            </g>
-          );
-        })}
+              </g>
+            );
+          })}
 
-      {/* 9. Printed Awards (5 Slots) */}
-      {!view.options.soloMode &&
-        AWARD_SLOTS.map(({ id, x }) => {
-          const def = THARSIS_BOARD.awards.find((a) => a.id === id);
-          const entry = view.awards.find((aw) => aw.id === id);
-          if (!def || !entry) return null;
-          const leader = [...view.players].sort(
-            (p1, p2) =>
-              evaluateAwardValue(queryState, p2.id, def.id) -
-              evaluateAwardValue(queryState, p1.id, def.id),
-          )[0];
-          const canFund = Boolean(
-            interactive &&
-              canAct &&
-              !view.pendingPrompt &&
-              view.phase === 'ACTION_PHASE' &&
-              awardCost !== null &&
-              !entry.fundedBy &&
-              viewer &&
-              getPaymentCapabilities(queryState, viewer.id, { cost: awardCost }).maxSpendable >=
-                awardCost,
-          );
-          const fundedOrderIdx = entry.fundedBy
-            ? view.awards
-                .filter((aw) => aw.fundedBy !== null)
-                .findIndex((aw) => aw.id === def.id)
-            : -1;
+          {interactive &&
+            !selectSpacePrompt &&
+            (!isZoomed ? (
+              <g
+                key="milestones-zoom-hitbox"
+                role="button"
+                aria-label="Zoom to Milestones"
+                onClick={() => {
+                  if (ignoreNextClickRef.current) {
+                    ignoreNextClickRef.current = false;
+                    return;
+                  }
+                  zoomToCamera(MILESTONES_CAMERA);
+                }}
+                className="cursor-pointer"
+              >
+                <rect
+                  data-testid="milestones-zoom-hitbox"
+                  x={MILESTONES_PANEL_RECT.x}
+                  y={MILESTONES_PANEL_RECT.y}
+                  width={MILESTONES_PANEL_RECT.w}
+                  height={MILESTONES_PANEL_RECT.h}
+                  rx={10}
+                  fill="transparent"
+                  stroke="transparent"
+                  strokeWidth={0}
+                />
+              </g>
+            ) : (
+              MILESTONE_SLOTS.map(({ id, x }) => {
+                const def = THARSIS_BOARD.milestones.find((m) => m.id === id);
+                const stateEntry = view.milestones.find((ms) => ms.id === id);
+                if (!def || !stateEntry) return null;
+                const evalMe = viewer
+                  ? evaluateMilestoneValue(queryState, viewer.id, def.id)
+                  : null;
+                const claimable = Boolean(
+                  canAct &&
+                    !view.pendingPrompt &&
+                    view.phase === 'ACTION_PHASE' &&
+                    !stateEntry.claimedBy &&
+                    milestonesClaimed < 3 &&
+                    evalMe?.eligible &&
+                    viewer &&
+                    getPaymentCapabilities(queryState, viewer.id, { cost: 8 }).maxSpendable >= 8,
+                );
 
-          return (
-            <g
-              key={def.id}
-              role={interactive ? 'button' : undefined}
-              aria-label={interactive ? `Award: ${def.name}` : undefined}
-              onClick={
-                interactive
-                  ? () => {
+                return (
+                  <g
+                    key={def.id}
+                    role="button"
+                    aria-label={`Milestone: ${def.name}`}
+                    onClick={() => {
+                      if (!claimable || !viewer || ignoreNextClickRef.current) return;
+                      resetCamera();
+                      setPaymentTarget(
+                        { kind: 'milestone', milestoneId: def.id },
+                        {
+                          returnTo: {
+                            kind: 'boardZoom',
+                            camera: MILESTONES_CAMERA,
+                          },
+                        },
+                      );
+                    }}
+                    className={claimable ? 'cursor-pointer' : 'cursor-default'}
+                  >
+                    <title>
+                      {def.name}: {def.description}
+                      {evalMe ? ` (Yours: ${evalMe.value}/${evalMe.target})` : ''}
+                    </title>
+                    <rect
+                      x={x}
+                      y={1340}
+                      width={143}
+                      height={84}
+                      rx={6}
+                      fill="transparent"
+                      stroke="transparent"
+                      strokeWidth={0}
+                    />
+                  </g>
+                );
+              })
+            ))}
+        </>
+      )}
+
+      {/* 9. Printed Awards (5 Slots: 1st tap zooms panel, 2nd tap opens Player Mat payment) */}
+      {!view.options.soloMode && (
+        <>
+          {AWARD_SLOTS.map(({ id, x }) => {
+            const def = THARSIS_BOARD.awards.find((a) => a.id === id);
+            const entry = view.awards.find((aw) => aw.id === id);
+            if (!def || !entry || !entry.fundedBy) return null;
+            const fundedOrderIdx = view.awards
+              .filter((aw) => aw.fundedBy !== null)
+              .findIndex((aw) => aw.id === def.id);
+
+            return (
+              <g key={`aw-cubes-${def.id}`} style={{ pointerEvents: 'none' }}>
+                {renderPlayerCubeSvg(
+                  x + AWARD_ICON_OFFSET_X,
+                  AWARD_ICON_Y,
+                  BOARD_PLAYER_CUBE_SIZE,
+                  getPlayerColor(entry.fundedBy),
+                  `${idPrefix}aw-icon-${def.id}`,
+                  `${def.name} funded`,
+                  interactive ? `aw-icon-${def.id}` : undefined,
+                  idPrefix,
+                )}
+                {fundedOrderIdx >= 0 &&
+                  fundedOrderIdx < AWARD_FUND_ORDER_X.length &&
+                  renderPlayerCubeSvg(
+                    AWARD_FUND_ORDER_X[fundedOrderIdx],
+                    AWARD_FUND_ORDER_Y,
+                    BOARD_PLAYER_CUBE_SIZE,
+                    getPlayerColor(entry.fundedBy),
+                    `${idPrefix}aw-price-${def.id}`,
+                    `${def.name} funding slot`,
+                    interactive ? `aw-price-${def.id}` : undefined,
+                    idPrefix,
+                  )}
+              </g>
+            );
+          })}
+
+          {interactive &&
+            !selectSpacePrompt &&
+            (!isZoomed ? (
+              <g
+                key="awards-zoom-hitbox"
+                role="button"
+                aria-label="Zoom to Awards"
+                onClick={() => {
+                  if (ignoreNextClickRef.current) {
+                    ignoreNextClickRef.current = false;
+                    return;
+                  }
+                  zoomToCamera(AWARDS_CAMERA);
+                }}
+                className="cursor-pointer"
+              >
+                <rect
+                  data-testid="awards-zoom-hitbox"
+                  x={AWARDS_PANEL_RECT.x}
+                  y={AWARDS_PANEL_RECT.y}
+                  width={AWARDS_PANEL_RECT.w}
+                  height={AWARDS_PANEL_RECT.h}
+                  rx={10}
+                  fill="transparent"
+                  stroke="transparent"
+                  strokeWidth={0}
+                />
+              </g>
+            ) : (
+              AWARD_SLOTS.map(({ id, x }) => {
+                const def = THARSIS_BOARD.awards.find((a) => a.id === id);
+                const entry = view.awards.find((aw) => aw.id === id);
+                if (!def || !entry) return null;
+                const leader = [...view.players].sort(
+                  (p1, p2) =>
+                    evaluateAwardValue(queryState, p2.id, def.id) -
+                    evaluateAwardValue(queryState, p1.id, def.id),
+                )[0];
+                const canFund = Boolean(
+                  canAct &&
+                    !view.pendingPrompt &&
+                    view.phase === 'ACTION_PHASE' &&
+                    awardCost !== null &&
+                    !entry.fundedBy &&
+                    viewer &&
+                    getPaymentCapabilities(queryState, viewer.id, { cost: awardCost })
+                      .maxSpendable >= awardCost,
+                );
+
+                return (
+                  <g
+                    key={def.id}
+                    role="button"
+                    aria-label={`Award: ${def.name}`}
+                    onClick={() => {
                       if (!canFund || !viewer || awardCost === null || ignoreNextClickRef.current) {
                         return;
                       }
-                      const caps = getPaymentCapabilities(queryState, viewer.id, { cost: awardCost });
-                      if (caps.canUseHeat && viewer.stock.heat > 0) {
-                        setPaymentTarget({ kind: 'award', awardId: def.id });
-                        return;
-                      }
-                      onCommand({
-                        type: 'FUND_AWARD',
-                        playerId: viewer.id,
-                        awardId: def.id,
-                        payment: buildDefaultPayment(queryState, viewer.id, { cost: awardCost }),
-                      });
-                    }
-                  : undefined
-              }
-              className={interactive && canFund ? 'cursor-pointer' : 'cursor-default'}
-              style={interactive ? undefined : { pointerEvents: 'none' }}
-            >
-              {interactive && (
-                <>
-                  <title>
-                    {def.name}: {def.description} (Leader: {leader?.name} ·{' '}
-                    {leader ? evaluateAwardValue(queryState, leader.id, def.id) : 0})
-                  </title>
-                  <rect
-                    x={x}
-                    y={1340}
-                    width={146}
-                    height={84}
-                    rx={6}
-                    fill="transparent"
-                    stroke="transparent"
-                    strokeWidth={0}
-                  />
-                </>
-              )}
-              {entry.fundedBy && (
-                <>
-                  {renderPlayerCubeSvg(
-                    x + AWARD_ICON_OFFSET_X,
-                    AWARD_ICON_Y,
-                    BOARD_PLAYER_CUBE_SIZE,
-                    getPlayerColor(entry.fundedBy),
-                    `${idPrefix}aw-icon-${def.id}`,
-                    `${def.name} funded`,
-                    interactive ? `aw-icon-${def.id}` : undefined,
-                    idPrefix,
-                  )}
-                  {fundedOrderIdx >= 0 &&
-                    fundedOrderIdx < AWARD_FUND_ORDER_X.length &&
-                    renderPlayerCubeSvg(
-                      AWARD_FUND_ORDER_X[fundedOrderIdx],
-                      AWARD_FUND_ORDER_Y,
-                      BOARD_PLAYER_CUBE_SIZE,
-                      getPlayerColor(entry.fundedBy),
-                      `${idPrefix}aw-price-${def.id}`,
-                      `${def.name} funding slot`,
-                      interactive ? `aw-price-${def.id}` : undefined,
-                      idPrefix,
-                    )}
-                </>
-              )}
-            </g>
-          );
-        })}
+                      resetCamera();
+                      setPaymentTarget(
+                        { kind: 'award', awardId: def.id },
+                        {
+                          returnTo: {
+                            kind: 'boardZoom',
+                            camera: AWARDS_CAMERA,
+                          },
+                        },
+                      );
+                    }}
+                    className={canFund ? 'cursor-pointer' : 'cursor-default'}
+                  >
+                    <title>
+                      {def.name}: {def.description} (Leader: {leader?.name} ·{' '}
+                      {leader ? evaluateAwardValue(queryState, leader.id, def.id) : 0})
+                    </title>
+                    <rect
+                      x={x}
+                      y={1340}
+                      width={146}
+                      height={84}
+                      rx={6}
+                      fill="transparent"
+                      stroke="transparent"
+                      strokeWidth={0}
+                    />
+                  </g>
+                );
+              })
+            ))}
+        </>
+      )}
 
       {/* 10. Perimeter TR Marker Cubes & Plain White Generation Cube */}
       <g

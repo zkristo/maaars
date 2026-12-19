@@ -1949,4 +1949,59 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
     expect(handOverlay.getAttribute('data-hand-open')).toBe('true');
   });
+
+  it('zooms into Milestones and Awards on first tap and opens Player Mat payment on second tap', () => {
+    const state = createGame({
+      seed: 'ui-ms-aw-zoom',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.activePlayerIndex = 0;
+    state.players[0].tr = 35; // eligible for Terraformer
+    state.players[0].stock.megacredits = 20;
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(state));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+
+    // 1. Milestones: 1st tap zooms in, 2nd tap opens payment (Cancel restores zoomed Milestones)
+    expect(screen.queryByRole('button', { name: 'Milestone: Terraformer' })).toBeNull();
+    fireEvent.click(screen.getByTestId('milestones-zoom-hitbox'));
+    expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Milestone: Terraformer' }));
+    expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
+    expect(screen.getByTestId('card-payment-overlay')).toBeTruthy();
+    expect(screen.getByTestId('payment-progress').textContent).toBe('0 / 8 M€');
+
+    fireEvent.click(screen.getByTestId('payment-cancel-btn'));
+    expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
+    expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
+
+    // 2. Reset zoom -> Awards: 1st tap zooms in, 2nd tap opens payment & funds Landlord
+    act(() => {
+      useTabletopUiStore.getState().requestBoardZoomReset();
+    });
+    expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Award: Landlord' })).toBeNull();
+
+    fireEvent.click(screen.getByTestId('awards-zoom-hitbox'));
+    expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Award: Landlord' }));
+    expect(screen.getByTestId('card-payment-overlay')).toBeTruthy();
+    expect(screen.getByTestId('payment-progress').textContent).toBe('0 / 8 M€');
+
+    for (let i = 0; i < 8; i++) {
+      fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+    }
+    expect(screen.getByTestId('payment-progress').textContent).toBe('8 / 8 M€');
+    fireEvent.click(screen.getByTestId('payment-confirm-btn'));
+
+    expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
+    expect(screen.getByTestId('aw-icon-landlord')).toBeTruthy();
+  });
 });
