@@ -40,7 +40,7 @@ export function viewToQueryState(view: PlayerView): GameState {
       hand: p.id === view.viewerId ? view.viewerPrivate?.hand ?? [] : [],
       preludeHand: p.id === view.viewerId ? view.viewerPrivate?.preludeHand ?? [] : [],
       tableau: p.tableau,
-      playedEvents: p.id === view.viewerId ? view.viewerPrivate?.playedEvents ?? [] : [],
+      playedEvents: [...p.playedEvents],
       cardResources: p.cardResources,
       stock: p.stock,
       production: p.production,
@@ -139,17 +139,17 @@ export interface PlayedCardGroup {
  * Group a player's played cards into cohesive tactile tabletop categories, omitting empty ones.
  */
 export function getPlayedCardGroups(
-  view: PlayerView,
+  _view: PlayerView,
   player: PlayerView['players'][number],
-  isViewingSelf: boolean,
+  _isViewingSelf?: boolean,
 ): PlayedCardGroup[] {
   const corpCard = player.corporationId ? getCardOrThrow(player.corporationId) : null;
   const tableauCards = player.tableau.map(getCardOrThrow);
   const preludeCards = tableauCards.filter((c) => c.type === 'prelude');
   const projectCards = tableauCards.filter((c) => c.type !== 'prelude');
-  const eventIds = isViewingSelf ? view.viewerPrivate?.playedEvents ?? [] : [];
+  const eventIds = player.playedEvents;
   const eventCards = eventIds.map(getCardOrThrow);
-  const eventsCount = isViewingSelf ? eventCards.length : player.playedEventsCount;
+  const eventsCount = eventCards.length;
 
   const corpAndPreludes: CardDef[] = [
     ...preludeCards,

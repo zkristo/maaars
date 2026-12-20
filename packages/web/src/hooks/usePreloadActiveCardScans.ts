@@ -15,6 +15,7 @@ export function collectActiveCardIds(view: PlayerView | null): string[] {
   for (const player of view.players) {
     if (player.corporationId) ids.add(player.corporationId);
     for (const id of player.tableau) ids.add(id);
+    for (const id of player.playedEvents) ids.add(id);
   }
 
   const priv = view.viewerPrivate;

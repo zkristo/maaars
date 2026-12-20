@@ -23,6 +23,7 @@ export interface PublicPlayerSummary {
   handCount: number;
   preludeCount: number;
   tableau: string[];
+  playedEvents: string[];
   playedEventsCount: number;
   cardResources: Record<string, number>;
   stock: ResourceBundle;
@@ -157,6 +158,7 @@ export function projectForPlayer(
       handCount: p.hand.length,
       preludeCount: p.preludeHand.length,
       tableau: [...p.tableau],
+      playedEvents: [...p.playedEvents],
       playedEventsCount: p.playedEvents.length,
       cardResources: { ...p.cardResources },
       stock: { ...p.stock },

@@ -137,7 +137,7 @@ interface PressState {
   timer: number | null;
 }
 
-function useCardGridPressHandlers(
+export function useCardGridPressHandlers(
   onInspectCard: (card: CardDef) => void,
   resetKey: unknown,
 ) {

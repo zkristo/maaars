@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { CardDef } from '@maaars/cards';
 import { PlayerView } from '@maaars/engine';
 import { PlayedCardGroupId, useTabletopUiStore } from '../store/useTabletopUiStore';
 import { CARD_ON_MAT_CQW } from '../utils/physicalProportions';
+import { getProjectCardBackUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
 import { getPlayedCardGroups, PlayedCardGroup } from '../utils/viewHelpers';
 import { CardView } from './CardView';
 
@@ -34,38 +35,80 @@ function resolveInspectedPlayer(view: PlayerView, inspectedPlayerId: string) {
   };
 }
 
-function renderFaceDownEventBack(
-  idx: number,
-  totalShown: number,
-  width: string,
-  height: string,
-  peek: string,
-) {
+const ProjectCardBack: React.FC<{
+  idx: number;
+  width: string;
+  height: string;
+  peek: string;
+}> = ({ idx, width, height, peek }) => {
+  const [imgStage, setImgStage] = useState<'wsrv' | 'direct' | 'svg'>('wsrv');
+
   return (
     <div
-      key={`event-back-${idx}`}
+      data-card-back="project"
       style={{ top: `calc(${idx} * ${peek})`, zIndex: idx + 1, width, height }}
-      className="pointer-events-none absolute left-0 overflow-hidden rounded-[9px] border border-red-900/90 bg-gradient-to-br from-[#3d110d] via-[#220a09] to-[#120708] shadow-lg"
+      className="pointer-events-none absolute left-0 overflow-hidden rounded-[9px] border border-zinc-800/95 bg-[#050608] ring-1 ring-inset ring-white/10 shadow-[0_-1px_3px_rgba(0,0,0,0.85),0_4px_10px_rgba(0,0,0,0.75)]"
     >
-      <div className="flex h-full w-full flex-col items-center justify-between p-[6%]">
-        <div className="flex w-full items-center justify-between border-b border-red-400/25 pb-0.5 text-[7px] font-display font-black tracking-widest text-amber-200/80">
-          <span>EVENT</span>
-          <span className="h-1.5 w-1.5 rounded-full bg-red-500/85" />
-        </div>
-        {idx === totalShown - 1 && (
-          <>
-            <div className="relative flex aspect-square w-[44%] items-center justify-center rounded-full border border-amber-400/35 bg-gradient-to-br from-orange-600/80 via-red-800/85 to-zinc-950 shadow-inner">
-              <div className="h-[64%] w-[64%] rounded-full border border-amber-200/35 bg-gradient-to-tr from-red-950/60 to-amber-500/30" />
-            </div>
-            <div className="text-[8px] font-display font-bold uppercase tracking-wider text-red-200/75">
-              Face Down
-            </div>
-          </>
-        )}
-      </div>
+      {imgStage === 'wsrv' ? (
+        <img
+          src={getProjectCardBackUrl(160, 82)}
+          alt="Terraforming Mars project card back"
+          draggable={false}
+          decoding="async"
+          loading="lazy"
+          onError={() => setImgStage('direct')}
+          className="h-full w-full scale-[1.03] select-none object-cover"
+        />
+      ) : imgStage === 'direct' ? (
+        <img
+          src={TABLETOP_ASSET_URLS.projectCardBack}
+          alt="Terraforming Mars project card back"
+          draggable={false}
+          decoding="async"
+          loading="lazy"
+          onError={() => setImgStage('svg')}
+          className="h-full w-full scale-[1.03] select-none object-cover"
+        />
+      ) : (
+        <svg viewBox="0 0 100 140" className="h-full w-full" aria-label="Terraforming Mars project card back">
+          <defs>
+            <radialGradient id="tm-back-atmo" cx="52%" cy="49%" r="36%">
+              <stop offset="68%" stopColor="#8bd48c" stopOpacity="0.45" />
+              <stop offset="86%" stopColor="#3f8f4b" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#050608" stopOpacity="0" />
+            </radialGradient>
+            <linearGradient id="tm-back-mars" x1="15%" y1="30%" x2="88%" y2="75%">
+              <stop offset="0%" stopColor="#6c1c09" />
+              <stop offset="28%" stopColor="#cf5518" />
+              <stop offset="56%" stopColor="#d87f35" />
+              <stop offset="72%" stopColor="#5a8f34" />
+              <stop offset="100%" stopColor="#1e4421" />
+            </linearGradient>
+            <radialGradient id="tm-back-shade" cx="35%" cy="38%" r="60%">
+              <stop offset="55%" stopColor="#000" stopOpacity="0" />
+              <stop offset="100%" stopColor="#020305" stopOpacity="0.82" />
+            </radialGradient>
+          </defs>
+          <rect width="100" height="140" fill="#040507" />
+          <circle cx="14" cy="22" r="0.8" fill="#ffffff" opacity="0.7" />
+          <circle cx="29" cy="14" r="0.6" fill="#d9e6ff" opacity="0.55" />
+          <circle cx="77" cy="16" r="2.2" fill="#e6f2ff" opacity="0.92" />
+          <circle cx="77" cy="16" r="4.5" fill="#9bc8ff" opacity="0.22" />
+          <circle cx="88" cy="34" r="0.7" fill="#fff" opacity="0.6" />
+          <circle cx="19" cy="112" r="0.7" fill="#fff" opacity="0.6" />
+          <circle cx="64" cy="122" r="0.8" fill="#d9e6ff" opacity="0.5" />
+          <circle cx="83" cy="104" r="0.6" fill="#fff" opacity="0.45" />
+          <circle cx="38" cy="126" r="0.6" fill="#fff" opacity="0.5" />
+          <circle cx="51" cy="68" r="37" fill="url(#tm-back-atmo)" />
+          <circle cx="51" cy="68" r="29" fill="url(#tm-back-mars)" />
+          <path d="M31 74 C44 69, 55 71, 74 63" stroke="#182b18" strokeWidth="2.1" fill="none" opacity="0.72" />
+          <circle cx="36" cy="70" r="2.3" fill="#4f1a08" opacity="0.55" />
+          <circle cx="51" cy="68" r="29" fill="url(#tm-back-shade)" />
+        </svg>
+      )}
     </div>
   );
-}
+};
 
 const PlayedGroupStack: React.FC<{
   group: PlayedCardGroup;
@@ -74,7 +117,7 @@ const PlayedGroupStack: React.FC<{
   metrics: StackMetrics;
   fullWidth?: boolean;
   onOpen: (groupId: PlayedCardGroupId) => void;
-}> = ({ group, inspected, isViewingSelf, metrics, fullWidth = false, onOpen }) => {
+}> = ({ group, inspected, metrics, fullWidth = false, onOpen }) => {
   const isEvents = group.id === 'events';
   const totalCount = isEvents
     ? group.faceDownCount ?? group.cards.length
@@ -86,22 +129,13 @@ const PlayedGroupStack: React.FC<{
     ? totalCount - visibleBackCount
     : totalCount - visibleCards.length;
   const allowActionMarkers = group.id === 'corp' || group.id === 'tap';
-  const canInspectGroup = !isEvents || isViewingSelf;
   const visibleCount = isEvents ? visibleBackCount : visibleCards.length;
 
   const stackContent = (
     <>
-      <div
-        className={`flex w-full items-center justify-between gap-1 px-0.5 text-[9px] font-display font-bold uppercase tracking-wider text-zinc-400 ${
-          canInspectGroup ? 'group-hover:text-amber-300' : ''
-        }`}
-      >
+      <div className="flex w-full items-center justify-between gap-1 px-0.5 text-[9px] font-display font-bold uppercase tracking-wider text-zinc-400 group-hover:text-amber-300">
         <span className="truncate">{GROUP_SHORT_LABELS[group.id]}</span>
-        <span
-          className={`font-mono text-[9px] text-zinc-500 ${
-            canInspectGroup ? 'group-hover:text-amber-300' : ''
-          }`}
-        >
+        <span className="font-mono text-[9px] text-zinc-500 group-hover:text-amber-300">
           {totalCount}
         </span>
       </div>
@@ -115,9 +149,15 @@ const PlayedGroupStack: React.FC<{
         className="relative shrink-0"
       >
         {isEvents
-          ? Array.from({ length: visibleBackCount }).map((_, i) =>
-              renderFaceDownEventBack(i, visibleBackCount, width, height, peek),
-            )
+          ? Array.from({ length: visibleBackCount }).map((_, i) => (
+              <ProjectCardBack
+                key={`event-back-${i}`}
+                idx={i}
+                width={width}
+                height={height}
+                peek={peek}
+              />
+            ))
           : visibleCards.map((card, i) => (
               <div
                 key={card.id}
@@ -155,18 +195,6 @@ const PlayedGroupStack: React.FC<{
       </div>
     </>
   );
-
-  if (!canInspectGroup) {
-    return (
-      <div
-        data-testid={`played-group-${group.id}`}
-        aria-label={`Events (${totalCount}, face down)`}
-        className="flex shrink-0 cursor-default flex-col items-start gap-1 text-left opacity-95"
-      >
-        {stackContent}
-      </div>
-    );
-  }
 
   return (
     <button

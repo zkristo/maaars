@@ -8,6 +8,8 @@ export const TABLETOP_ASSET_URLS = {
   cityTile: `${DIZED_TM_BASE}/71f8508c-cecc-421a-b972-de6308e63659-d41d8cd98f00b204e9800998ecf8427e.png`,
   greeneryTile: `${DIZED_TM_BASE}/91587e4e-ee7c-4710-a433-79649f493bf2-d41d8cd98f00b204e9800998ecf8427e.png`,
   specialTile: `${DIZED_TM_BASE}/0898a89c-adeb-4231-9878-2c306445deca-d41d8cd98f00b204e9800998ecf8427e.png`,
+  projectCardBack:
+    'https://raw.githubusercontent.com/terraforming-mars/terraforming-mars/main/assets/resources/card.png',
 } as const;
 
 export interface CardTileCropSpec {
@@ -48,6 +50,13 @@ function encodeWsrvSourceUrl(rawUrl: string): string {
 export function buildWsrvAssetUrl(rawUrl: string, width: number, quality = 88): string {
   const encoded = encodeWsrvSourceUrl(rawUrl);
   return `https://wsrv.nl/?url=${encoded}&w=${width}&output=webp&q=${quality}`;
+}
+
+/**
+ * Build a fast WebP URL for the authentic Terraforming Mars project card back artwork.
+ */
+export function getProjectCardBackUrl(width = 160, quality = 82): string {
+  return buildWsrvAssetUrl(TABLETOP_ASSET_URLS.projectCardBack, width, quality);
 }
 
 /**

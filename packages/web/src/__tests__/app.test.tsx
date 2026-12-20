@@ -187,6 +187,15 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.getByText(/Corporation & Initial Research/i)).toBeTruthy();
 
     // Small multi-column setup project cards render low-res thumbnails, while single-column Corps/Preludes render crisp 1200px scans
+    const confirmSetupBtn = screen.getByRole('button', {
+      name: /Confirm Setup & Launch/i,
+    }) as HTMLButtonElement;
+    expect(confirmSetupBtn.disabled).toBe(true);
+    expect(document.querySelectorAll('[data-card-id].ring-amber-400')).toHaveLength(0);
+    expect(screen.getByText('—')).toBeTruthy();
+
+    const setupGrids = screen.getAllByTestId('card-grid');
+    expect(setupGrids).toHaveLength(3);
     const setupCards = document.querySelectorAll('[data-card-id]');
     expect(setupCards.length).toBeGreaterThanOrEqual(5);
     const multiGridImgs = Array.from(
@@ -204,11 +213,30 @@ describe('@maaars/web tabletop UI', () => {
     expect(singleGridImgs.length).toBeGreaterThanOrEqual(2);
     expect(singleGridImgs.every((img) => img.src.includes('&w=1200&'))).toBe(true);
 
-    // Keep 5 initial project cards so the Wheel-of-Fortune carousel wraps across multiple cards
+    // Select 1 Corporation, 2 Preludes, and 5 initial Project cards
+    fireEvent.click(setupGrids[0].querySelectorAll('[data-card-id]')[0]);
+    const preludeOfferCards = setupGrids[1].querySelectorAll('[data-card-id]');
+    fireEvent.click(preludeOfferCards[0]);
+    fireEvent.click(preludeOfferCards[1]);
     for (let i = 1; i <= 5; i++) {
       fireEvent.click(setupCards[setupCards.length - i]);
     }
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Setup & Launch/i }));
+    expect(confirmSetupBtn.disabled).toBe(false);
+    fireEvent.click(confirmSetupBtn);
+
+    // Fullscreen Prelude modal opens with single-column full-res landscape scans (no contextual bottom sheet)
+    const preludeModal = screen.getByTestId('prelude-play-modal');
+    expect(screen.queryByTestId('contextual-sheet')).toBeNull();
+    const preludeGrid = within(preludeModal).getByTestId('card-grid');
+    expect(preludeGrid.getAttribute('data-grid-columns')).toBe('single');
+    const preludeImgs = Array.from(preludeGrid.querySelectorAll('img')) as HTMLImageElement[];
+    expect(preludeImgs).toHaveLength(2);
+    expect(preludeImgs.every((img) => img.src.includes('&w=1200&'))).toBe(true);
+
+    // Peek at the board to test tabletop gestures and reopen button
+    fireEvent.click(screen.getByTestId('prelude-peek-board-btn'));
+    expect(screen.queryByTestId('prelude-play-modal')).toBeNull();
+    expect(screen.getByTestId('prelude-reopen-btn')).toBeTruthy();
 
     // Corner dots, bottom bar, peeking strip, and Mission Log are gone
     expect(screen.queryByTestId('tabletop-corner-menu-btn')).toBeNull();
@@ -774,9 +802,9 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.getByTestId('played-group-automated')).toBeTruthy();
     expect(screen.getByTestId('played-group-events')).toBeTruthy();
 
-    // Stacked cards keep low-res thumbnails (Events pile renders face-down card backs without <img>) and opaque stored resource cubes
+    // Stacked cards keep low-res thumbnails (including real-life project card back for Events) and opaque stored resource cubes
     const imgs = Array.from(container.querySelectorAll('img')) as HTMLImageElement[];
-    expect(imgs).toHaveLength(7);
+    expect(imgs).toHaveLength(8);
     expect(
       imgs.every(
         (img) =>
@@ -786,7 +814,12 @@ describe('@maaars/web tabletop UI', () => {
       ),
     ).toBe(true);
     expect(screen.getByTestId('card-resource-cubes')).toBeTruthy();
-    expect(screen.getByTestId('played-events-back-pile')).toBeTruthy();
+    const eventsBackPile = screen.getByTestId('played-events-back-pile');
+    expect(
+      within(eventsBackPile).getByAltText('Terraforming Mars project card back'),
+    ).toBeTruthy();
+    expect(eventsBackPile.textContent).not.toContain('Face Down');
+    expect(eventsBackPile.textContent).not.toContain('EVENT');
 
     // Clicking own face-down Events pile opens 2-up grid showing own played events face-up
     fireEvent.click(screen.getByTestId('played-group-events'));
@@ -976,7 +1009,7 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.getByText('MAAARS')).toBeTruthy();
   });
 
-  it('renders opponent face-down events non-clickable, white Capital tile, distinct special tiles, and red-arrow used cubes', () => {
+  it('renders opponent events inspectable with real-life card backs, white Capital tile, distinct special tiles, and red-arrow used cubes', () => {
     const state = createGame({
       seed: 'visual-tiles-events',
       players: [
@@ -989,15 +1022,27 @@ describe('@maaars/web tabletop UI', () => {
     state.players[0].tableau = ['aquifer_pumping', 'birds'];
     state.players[0].usedActionCardIds = ['aquifer_pumping', 'birds'];
 
-    // Opponent (p2) sees p1's events face-down as a non-clickable pile
+    // Opponent (p2) sees p1's events with real-life card backs and can tap to inspect face-up
     const oppView = projectForPlayer(state, 'p2');
     const { container: pileContainer } = render(
-      <PlayedCardsArea view={oppView} inspectedPlayerId="p1" />,
+      <>
+        <PlayedCardsArea view={oppView} inspectedPlayerId="p1" />
+        <PlayedCardGridOverlay view={oppView} canAct={false} onInspectCard={vi.fn()} />
+      </>,
     );
     const oppEventsPile = within(pileContainer).getByTestId('played-group-events');
-    expect(oppEventsPile.tagName).toBe('DIV');
-    expect(within(oppEventsPile).getByTestId('played-events-back-pile')).toBeTruthy();
+    expect(oppEventsPile.tagName).toBe('BUTTON');
+    const backPile = within(oppEventsPile).getByTestId('played-events-back-pile');
+    expect(
+      within(backPile).getAllByAltText('Terraforming Mars project card back'),
+    ).toHaveLength(2);
     expect(oppEventsPile.textContent).toContain('2');
+
+    fireEvent.click(oppEventsPile);
+    const oppEventsOverlay = screen.getByTestId('played-card-grid-overlay');
+    expect(within(oppEventsOverlay).getByAltText('Imported Hydrogen')).toBeTruthy();
+    expect(within(oppEventsOverlay).getByAltText('Asteroid')).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
 
     // Top card of stack uses red-arrow cube while covered-below card keeps top-peek cube
     const tapStack = within(pileContainer).getByTestId('played-group-tap');
@@ -1622,7 +1667,17 @@ describe('@maaars/web tabletop UI', () => {
 
     const { unmount } = render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
-    const discardBtn = screen.getByRole('button', { name: /Discard \(\+15 M€\)/i });
+    const preludeModal = screen.getByTestId('prelude-play-modal');
+    expect(screen.queryByTestId('contextual-sheet')).toBeNull();
+    expect(
+      within(preludeModal).getByTestId('card-grid').getAttribute('data-grid-columns'),
+    ).toBe('single');
+    expect((within(preludeModal).getByAltText('Galilean Mining') as HTMLImageElement).src).toContain(
+      '&w=1200&',
+    );
+    const discardBtn = within(preludeModal).getByRole('button', {
+      name: /Discard \(\+15 M€\)/i,
+    });
     expect((discardBtn as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(discardBtn);
     const savedAfterDiscard = JSON.parse(localStorage.getItem('maaars:local-save-v1')!);
@@ -1713,13 +1768,26 @@ describe('@maaars/web tabletop UI', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
 
-    // Stepper defaults to 0 Heat + 6 M€; clicking '+' twice selects 2 Heat + 4 M€
-    const incBtn = screen.getByRole('button', { name: 'Increase heat for Business Empire' });
-    fireEvent.click(incBtn);
-    fireEvent.click(incBtn);
-    expect(screen.getByText('Pay: 4 M€ + 2 Heat')).toBeTruthy();
+    const preludeModal = screen.getByTestId('prelude-play-modal');
+    expect(screen.queryByTestId('contextual-sheet')).toBeNull();
+    expect(
+      within(preludeModal).getByTestId('card-grid').getAttribute('data-grid-columns'),
+    ).toBe('single');
+    expect((within(preludeModal).getByAltText('Business Empire') as HTMLImageElement).src).toContain(
+      '&w=1200&',
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: /Play Business Empire/i }));
+    // Stepper defaults to 0 Heat + 6 M€; clicking '+' twice selects 2 Heat + 4 M€
+    const incBtn = within(preludeModal).getByRole('button', {
+      name: 'Increase heat for Business Empire',
+    });
+    fireEvent.click(incBtn);
+    fireEvent.click(incBtn);
+    expect(within(preludeModal).getByText('Pay: 4 M€ + 2 Heat')).toBeTruthy();
+
+    fireEvent.click(
+      within(preludeModal).getByRole('button', { name: /Play Business Empire/i }),
+    );
     const saved = JSON.parse(localStorage.getItem('maaars:local-save-v1')!);
     expect(saved.players[0].stock.megacredits).toBe(2);
     expect(saved.players[0].stock.heat).toBe(3);
@@ -1750,6 +1818,11 @@ describe('@maaars/web tabletop UI', () => {
     );
 
     expect(screen.queryByText(/Beginner Corp/i)).toBeNull();
+    expect(
+      (screen.getByRole('button', { name: /Confirm Setup & Launch/i }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(document.querySelectorAll('[data-card-id].ring-amber-400')).toHaveLength(0);
     const grids = screen.getAllByTestId('card-grid');
     expect(grids).toHaveLength(3);
 

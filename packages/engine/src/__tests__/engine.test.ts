@@ -454,12 +454,15 @@ describe('@maaars/engine', () => {
 
   it('redacts hidden hands and deck in projectForPlayer', () => {
     const state = setupTwoPlayerActiveGame();
+    state.players[1].playedEvents = ['asteroid'];
     const view1 = projectForPlayer(state, 'p1');
     expect(view1.viewerId).toBe('p1');
     expect(view1.viewerPrivate?.hand).toEqual(state.players[0].hand);
     expect((view1 as any).deck).toBeUndefined();
     expect((view1.players[1] as any).hand).toBeUndefined();
     expect(view1.players[1].handCount).toBe(state.players[1].hand.length);
+    expect(view1.players[1].playedEvents).toEqual(['asteroid']);
+    expect(view1.players[1].playedEventsCount).toBe(1);
   });
 
   it('simulates a complete 2-player game with Prelude and Draft to GAME_OVER', () => {

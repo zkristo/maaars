@@ -26,7 +26,12 @@ import { DevModeDrawer } from './components/DevModeDrawer';
 import { HandCarouselOverlay } from './components/HandCarouselOverlay';
 import { LauncherScreen } from './components/LauncherScreen';
 import { MarsBoardStage } from './components/MarsBoardStage';
-import { GameOverModal, ResearchModal, SetupModal } from './components/PhaseOverlays';
+import {
+  GameOverModal,
+  PreludeModal,
+  ResearchModal,
+  SetupModal,
+} from './components/PhaseOverlays';
 import { PlayerMatChoiceSession, PlayerMatPaymentSession } from './components/PlayerBoardMat';
 import { PlayerMatPager } from './components/PlayerMatPager';
 import { RightContextRail } from './components/RightContextRail';
@@ -84,6 +89,7 @@ export function App() {
   const [paymentSwipeY, setPaymentSwipeY] = useState(0);
   const [isSwipingPayment, setIsSwipingPayment] = useState(false);
   const [devMode, setDevMode] = useState(false);
+  const [preludeModalMinimized, setPreludeModalMinimized] = useState(false);
 
   const {
     handOpen,
@@ -488,6 +494,20 @@ export function App() {
       ? promptSelectCard
       : null;
 
+  useEffect(() => {
+    setPreludeModalMinimized(false);
+  }, [view?.phase, view?.activePlayerIndex, view?.viewerPrivate?.preludeHand.length]);
+
+  const hasPlayablePreludeModal = Boolean(
+    view &&
+      view.phase === 'PRELUDE_PHASE' &&
+      !view.pendingPrompt &&
+      canAct &&
+      viewer &&
+      (view.viewerPrivate?.preludeHand.length ?? 0) > 0,
+  );
+  const showPreludeModal = hasPlayablePreludeModal && !preludeModalMinimized;
+
   const showContextualSheet = Boolean(
     view &&
       viewer &&
@@ -495,10 +515,6 @@ export function App() {
       !promptCardChoice &&
       !promptSelectCard &&
       ((isPromptForViewer && view.pendingPrompt?.kind !== 'selectSpace') ||
-        (!isPromptForViewer &&
-          canAct &&
-          view.phase === 'PRELUDE_PHASE' &&
-          (view.viewerPrivate?.preludeHand.length ?? 0) > 0) ||
         (!isPromptForViewer && canAct && view.phase === 'FINAL_GREENERY_PHASE')),
   );
 
@@ -514,6 +530,7 @@ export function App() {
       promptSelectCardOverlay ||
       paymentTarget ||
       expandedPlayedGroup ||
+      showPreludeModal ||
       view?.phase === 'SETUP_CHOICE' ||
       view?.phase === 'RESEARCH_PHASE' ||
       view?.phase === 'GAME_OVER',
@@ -1313,6 +1330,24 @@ export function App() {
       {/* Phase Modals */}
       {view.phase === 'SETUP_CHOICE' && (
         <SetupModal view={view} onInspectCard={setLightboxCard} onCommand={handleCommand} />
+      )}
+      {showPreludeModal && (
+        <PreludeModal
+          view={view}
+          onInspectCard={setLightboxCard}
+          onPeekBoard={() => setPreludeModalMinimized(true)}
+          onCommand={handleCommand}
+        />
+      )}
+      {hasPlayablePreludeModal && preludeModalMinimized && (
+        <button
+          type="button"
+          data-testid="prelude-reopen-btn"
+          onClick={() => setPreludeModalMinimized(false)}
+          className="fixed bottom-4 left-1/2 z-30 -translate-x-1/2 rounded-full border border-fuchsia-400/70 bg-fuchsia-950/95 px-4 py-2 font-display text-xs font-black uppercase tracking-wide text-fuchsia-100 shadow-[0_8px_24px_rgba(0,0,0,0.75)] hover:bg-fuchsia-900"
+        >
+          Play Preludes ({view.viewerPrivate!.preludeHand.length})
+        </button>
       )}
       {view.phase === 'RESEARCH_PHASE' && (
         <ResearchModal view={view} onInspectCard={setLightboxCard} onCommand={handleCommand} />

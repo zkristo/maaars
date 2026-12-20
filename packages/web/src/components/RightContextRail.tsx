@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CardDef, getCardOrThrow, THARSIS_BOARD } from '@maaars/cards';
 import {
-  canPlayPreludeCard,
   getPaymentCapabilities,
   PlayerCommand,
   PlayerView,
@@ -43,7 +42,6 @@ export const RightContextRail: React.FC<{
   const [pickedCards, setPickedCards] = useState<string[]>([]);
   const [sliderAmount, setSliderAmount] = useState<number>(1);
   const [heatToSpend, setHeatToSpend] = useState<number>(0);
-  const [preludeHeatMap, setPreludeHeatMap] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (prompt?.kind === 'selectCard') {
@@ -53,10 +51,6 @@ export const RightContextRail: React.FC<{
       setSliderAmount(prompt.max);
     }
   }, [prompt?.id]);
-
-  useEffect(() => {
-    setPreludeHeatMap({});
-  }, [view.phase, view.generation, viewer?.id]);
 
   // Actionable cards in inspected player's tableau/corp
   const actionCards: CardDef[] = [];
@@ -340,123 +334,7 @@ export const RightContextRail: React.FC<{
         </div>
       )}
 
-      {/* 2. Prelude Phase Quick Trigger when viewer has Preludes */}
-      {showPromptAndPlay &&
-        !prompt &&
-        view.phase === 'PRELUDE_PHASE' &&
-        canAct &&
-        viewer &&
-        (view.viewerPrivate?.preludeHand.length ?? 0) > 0 && (
-          <div className="rounded-lg border-2 border-fuchsia-500/70 bg-fuchsia-950/30 p-2.5">
-            <div className="text-xs font-extrabold text-fuchsia-200">
-              Prelude Phase · Play Your Preludes
-            </div>
-            <div className="mt-2 flex flex-col gap-1.5">
-              {view.viewerPrivate!.preludeHand.map((pid) => {
-                const card = getCardOrThrow(pid);
-                const check = canPlayPreludeCard(queryState, viewer.id, card);
-                const caps =
-                  check.ok && check.mcCost > 0
-                    ? getPaymentCapabilities(queryState, viewer.id, { cost: check.mcCost })
-                    : null;
-                const minHeat = caps
-                  ? Math.max(0, check.mcCost - viewer.stock.megacredits)
-                  : 0;
-                const maxHeat =
-                  caps && caps.canUseHeat ? Math.min(check.mcCost, viewer.stock.heat) : 0;
-                const effectiveHeat =
-                  caps && caps.canUseHeat
-                    ? Math.max(minHeat, Math.min(preludeHeatMap[pid] ?? 0, maxHeat))
-                    : 0;
-                const showHeatStepper = Boolean(
-                  check.ok && caps && caps.canUseHeat && viewer.stock.heat > 0 && check.mcCost > 0,
-                );
-
-                return (
-                  <div
-                    key={pid}
-                    className={`flex flex-col gap-1 rounded-md border p-2 text-left text-xs font-semibold text-zinc-100 ${
-                      check.ok
-                        ? 'border-fuchsia-500/40 bg-zinc-900'
-                        : 'border-amber-500/60 bg-amber-950/40'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onCommand({
-                          type: 'PLAY_PRELUDE',
-                          playerId: viewer.id,
-                          cardId: pid,
-                          ...(check.ok && check.mcCost > 0
-                            ? {
-                                payment: {
-                                  megacredits: check.mcCost - effectiveHeat,
-                                  heat: effectiveHeat,
-                                  steel: 0,
-                                  titanium: 0,
-                                  microbes: 0,
-                                },
-                              }
-                            : {}),
-                        })
-                      }
-                      className="w-full text-left hover:text-fuchsia-200"
-                    >
-                      <div>
-                        {check.ok
-                          ? `Play ${card.name}`
-                          : `Cannot play ${card.name} — Discard (+15 M€)`}
-                      </div>
-                      <div className="text-[10px] font-normal text-zinc-400">
-                        {check.ok ? card.description : check.reason ?? card.description}
-                      </div>
-                    </button>
-                    {showHeatStepper && (
-                      <div className="flex items-center justify-between rounded border border-orange-500/40 bg-orange-950/40 px-2 py-1 text-[10px] font-bold text-orange-200">
-                        <span>
-                          Pay: {check.mcCost - effectiveHeat} M€ + {effectiveHeat} Heat
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            aria-label={`Decrease heat for ${card.name}`}
-                            disabled={effectiveHeat <= minHeat}
-                            onClick={() =>
-                              setPreludeHeatMap((prev) => ({
-                                ...prev,
-                                [pid]: Math.max(minHeat, effectiveHeat - 1),
-                              }))
-                            }
-                            className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 disabled:opacity-40"
-                          >
-                            -
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Increase heat for ${card.name}`}
-                            disabled={effectiveHeat >= maxHeat}
-                            onClick={() =>
-                              setPreludeHeatMap((prev) => ({
-                                ...prev,
-                                [pid]: Math.min(maxHeat, effectiveHeat + 1),
-                              }))
-                            }
-                            className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 disabled:opacity-40"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-      {/* 3. Final Greenery Prompt */}
+      {/* 2. Final Greenery Prompt */}
       {showPromptAndPlay && !prompt && view.phase === 'FINAL_GREENERY_PHASE' && canAct && viewer && (
         <div className="rounded-lg border-2 border-emerald-500/70 bg-emerald-950/35 p-2.5">
           <div className="text-xs font-extrabold text-emerald-200">

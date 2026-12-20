@@ -1,9 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { CardDef, getCardOrThrow } from '@maaars/cards';
-import { getPaymentCapabilities, PlayerCommand, PlayerView } from '@maaars/engine';
+import {
+  canPlayPreludeCard,
+  getPaymentCapabilities,
+  PlayerCommand,
+  PlayerView,
+} from '@maaars/engine';
 import { Trophy } from 'lucide-react';
 import { viewToQueryState } from '../utils/viewHelpers';
-import { CardGrid, CardGridModalShell } from './CardGridOverlay';
+import { CardGrid, CardGridModalShell, useCardGridPressHandlers } from './CardGridOverlay';
 import { CardView } from './CardView';
 
 export const SetupModal: React.FC<{
@@ -14,13 +19,13 @@ export const SetupModal: React.FC<{
   const viewer = view.players.find((p) => p.id === view.viewerId);
   const offer = view.viewerPrivate?.setupOffer;
 
-  const [corpId, setCorpId] = useState<string>(offer?.corporationIds[0] ?? '');
+  const [corpId, setCorpId] = useState<string>('');
   const [preludeIds, setPreludeIds] = useState<string[]>([]);
   const [keepIds, setKeepIds] = useState<string[]>([]);
 
   useEffect(() => {
-    setCorpId(offer?.corporationIds[0] ?? '');
-    setPreludeIds(offer?.preludeIds.slice(0, 2) ?? []);
+    setCorpId('');
+    setPreludeIds([]);
     setKeepIds([]);
   }, [view.viewerId, offer?.corporationIds.join(',')]);
 
@@ -39,13 +44,13 @@ export const SetupModal: React.FC<{
     );
   }
 
-  const corp = getCardOrThrow(corpId);
-  const isBeginner = corp.id === 'beginner_corporation';
-  const startingMc = corp.startingMegaCredits ?? 0;
+  const corp = corpId ? getCardOrThrow(corpId) : null;
+  const isBeginner = corp?.id === 'beginner_corporation';
+  const startingMc = corp ? (corp.startingMegaCredits ?? 0) : null;
   const projectCost = isBeginner ? 0 : keepIds.length * 3;
-  const remainingMc = startingMc - projectCost;
+  const remainingMc = startingMc !== null ? startingMc - projectCost : null;
   const validPreludes = !view.options.prelude || preludeIds.length === 2;
-  const canSubmit = Boolean(corpId) && remainingMc >= 0 && validPreludes;
+  const canSubmit = Boolean(corp) && remainingMc !== null && remainingMc >= 0 && validPreludes;
 
   return (
     <CardGridModalShell
@@ -59,10 +64,14 @@ export const SetupModal: React.FC<{
           <div className="text-[10px] uppercase text-zinc-400">Starting M€ After Buy</div>
           <div
             className={`font-display text-base font-black sm:text-lg ${
-              remainingMc < 0 ? 'text-red-400' : 'text-emerald-300'
+              remainingMc === null
+                ? 'text-zinc-400'
+                : remainingMc < 0
+                  ? 'text-red-400'
+                  : 'text-emerald-300'
             }`}
           >
-            {remainingMc} M€
+            {remainingMc === null ? '—' : `${remainingMc} M€`}
           </div>
         </div>
       }
@@ -72,10 +81,14 @@ export const SetupModal: React.FC<{
             Remaining:{' '}
             <span
               className={`font-display font-black ${
-                remainingMc < 0 ? 'text-red-400' : 'text-emerald-300'
+                remainingMc === null
+                  ? 'text-zinc-400'
+                  : remainingMc < 0
+                    ? 'text-red-400'
+                    : 'text-emerald-300'
               }`}
             >
-              {remainingMc} M€
+              {remainingMc === null ? 'Select a corporation' : `${remainingMc} M€`}
             </span>
           </div>
           <button
@@ -100,7 +113,7 @@ export const SetupModal: React.FC<{
       {/* 1. Corporations */}
       <div className="mx-auto w-full max-w-lg">
         <div className="mb-2 text-xs font-bold uppercase tracking-wider text-zinc-300">
-          1. Select Corporation
+          1. Select Corporation ({corpId ? 1 : 0} / 1)
         </div>
         <CardGrid columns="single">
           {offer.corporationIds.map((id) => (
@@ -180,6 +193,197 @@ export const SetupModal: React.FC<{
           })}
         </CardGrid>
       </div>
+    </CardGridModalShell>
+  );
+};
+
+export const PreludeModal: React.FC<{
+  view: PlayerView;
+  onInspectCard: (card: CardDef) => void;
+  onPeekBoard?: () => void;
+  onCommand: (cmd: PlayerCommand) => void;
+}> = ({ view, onInspectCard, onPeekBoard, onCommand }) => {
+  const viewer = view.players.find((p) => p.id === view.viewerId);
+  const preludeHand = view.viewerPrivate?.preludeHand ?? [];
+  const [preludeHeatMap, setPreludeHeatMap] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    setPreludeHeatMap({});
+  }, [view.phase, view.generation, viewer?.id, preludeHand.join(',')]);
+
+  const { consumeLongPress, makeItemHandlers } = useCardGridPressHandlers(
+    onInspectCard,
+    preludeHand.join(','),
+  );
+
+  if (!viewer || preludeHand.length === 0) return null;
+
+  const queryState = viewToQueryState(view);
+  const heatCaps = getPaymentCapabilities(queryState, viewer.id, { cost: 1 });
+  const showHeatBalance = Boolean(heatCaps.canUseHeat && viewer.stock.heat > 0);
+
+  return (
+    <CardGridModalShell
+      testId="prelude-play-modal"
+      maxWidthClass="max-w-xl"
+      borderAccentClass="border-fuchsia-500/40"
+      titleColorClass="text-fuchsia-300"
+      title={`Prelude Phase · ${viewer.name}`}
+      subtitle={`Tap a Prelude card to play it (${preludeHand.length} remaining) · Hold to inspect`}
+      rightSlot={
+        <div className="flex items-center gap-2">
+          <div className="rounded-lg border border-fuchsia-500/35 bg-zinc-950 px-2.5 py-1 text-right">
+            <div className="text-[9px] uppercase text-zinc-400">Available</div>
+            <div className="font-display text-xs font-black text-emerald-300 sm:text-sm">
+              {viewer.stock.megacredits} M€
+              {showHeatBalance ? ` · ${viewer.stock.heat} Heat` : ''}
+            </div>
+          </div>
+          {onPeekBoard && (
+            <button
+              type="button"
+              data-testid="prelude-peek-board-btn"
+              onClick={onPeekBoard}
+              className="rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-fuchsia-400 hover:text-white"
+            >
+              Board
+            </button>
+          )}
+        </div>
+      }
+    >
+      <CardGrid columns="single">
+        {preludeHand.map((pid) => {
+          const card = getCardOrThrow(pid);
+          const check = canPlayPreludeCard(queryState, viewer.id, card);
+          const caps =
+            check.ok && check.mcCost > 0
+              ? getPaymentCapabilities(queryState, viewer.id, { cost: check.mcCost })
+              : null;
+          const minHeat = caps ? Math.max(0, check.mcCost - viewer.stock.megacredits) : 0;
+          const maxHeat =
+            caps && caps.canUseHeat ? Math.min(check.mcCost, viewer.stock.heat) : 0;
+          const effectiveHeat =
+            caps && caps.canUseHeat
+              ? Math.max(minHeat, Math.min(preludeHeatMap[pid] ?? 0, maxHeat))
+              : 0;
+          const showHeatStepper = Boolean(
+            check.ok && caps && caps.canUseHeat && viewer.stock.heat > 0 && check.mcCost > 0,
+          );
+
+          const playPrelude = () => {
+            onCommand({
+              type: 'PLAY_PRELUDE',
+              playerId: viewer.id,
+              cardId: pid,
+              ...(check.ok && check.mcCost > 0
+                ? {
+                    payment: {
+                      megacredits: check.mcCost - effectiveHeat,
+                      heat: effectiveHeat,
+                      steel: 0,
+                      titanium: 0,
+                      microbes: 0,
+                    },
+                  }
+                : {}),
+            });
+          };
+
+          return (
+            <div key={pid} className="flex flex-col gap-1.5">
+              {check.ok ? (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Play ${card.name}`}
+                  data-prelude-card-id={pid}
+                  {...makeItemHandlers(card, pid)}
+                  onClick={() => {
+                    if (consumeLongPress(pid)) return;
+                    playPrelude();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      playPrelude();
+                    }
+                  }}
+                  className="cursor-pointer rounded-[10px] focus:outline-none focus:ring-2 focus:ring-fuchsia-400"
+                >
+                  <CardView card={card} fluid size="md" showFullImage />
+                </div>
+              ) : (
+                <div
+                  data-prelude-card-id={pid}
+                  {...makeItemHandlers(card, pid)}
+                  onClick={() => {
+                    if (consumeLongPress(pid)) return;
+                    onInspectCard(card);
+                  }}
+                  className="cursor-pointer rounded-[10px] opacity-90"
+                >
+                  <CardView
+                    card={card}
+                    fluid
+                    size="md"
+                    showFullImage
+                    lockedReason={check.reason ?? 'Cannot pay cost'}
+                  />
+                </div>
+              )}
+
+              {showHeatStepper && (
+                <div className="flex items-center justify-between rounded-lg border border-orange-500/40 bg-orange-950/40 px-3 py-1.5 text-xs font-bold text-orange-200">
+                  <span>
+                    Pay: {check.mcCost - effectiveHeat} M€ + {effectiveHeat} Heat
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-label={`Decrease heat for ${card.name}`}
+                      disabled={effectiveHeat <= minHeat}
+                      onClick={() =>
+                        setPreludeHeatMap((prev) => ({
+                          ...prev,
+                          [pid]: Math.max(minHeat, effectiveHeat - 1),
+                        }))
+                      }
+                      className="rounded border border-zinc-700 bg-zinc-800 px-2 py-0.5 disabled:opacity-40"
+                    >
+                      -
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Increase heat for ${card.name}`}
+                      disabled={effectiveHeat >= maxHeat}
+                      onClick={() =>
+                        setPreludeHeatMap((prev) => ({
+                          ...prev,
+                          [pid]: Math.min(maxHeat, effectiveHeat + 1),
+                        }))
+                      }
+                      className="rounded border border-zinc-700 bg-zinc-800 px-2 py-0.5 disabled:opacity-40"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {!check.ok && (
+                <button
+                  type="button"
+                  onClick={playPrelude}
+                  className="w-full rounded-lg border border-amber-500/60 bg-amber-950/55 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-900/65 hover:text-white"
+                >
+                  Cannot play {card.name} — Discard (+15 M€)
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </CardGrid>
     </CardGridModalShell>
   );
 };
