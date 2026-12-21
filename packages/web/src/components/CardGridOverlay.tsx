@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CardDef, getCardOrThrow } from '@maaars/cards';
 import {
   canPlayProjectCard,
+  computeCardVp,
   getPaymentCapabilities,
   PlayerCommand,
   PlayerView,
@@ -12,11 +13,13 @@ import {
   cardActionHasCardChoice,
   isCardMatChoiceAction,
 } from '../utils/cardLayoutGeometry';
+import { computeBoardScoringHighlights } from '../utils/finalScoringHelpers';
 import {
   canActivateCardAction,
   cardHasRepeatableAction,
   getCardActionCostInfo,
   getPlayedCardGroups,
+  PlayedCardGroup,
   viewToQueryState,
 } from '../utils/viewHelpers';
 import { CardView } from './CardView';
@@ -238,9 +241,21 @@ export const PlayedCardGridOverlay: React.FC<{
   if (!targetPlayer) return null;
 
   const isViewingSelf = viewer?.id === targetPlayer.id;
-  const group = getPlayedCardGroups(view, targetPlayer, isViewingSelf).find(
-    (g) => g.id === expandedPlayedGroup.groupId,
-  );
+  const isScoringGroup = expandedPlayedGroup.groupId === 'scoring';
+  const showScoredVp = view.phase === 'GAME_OVER' || isScoringGroup;
+  const queryState = showScoredVp ? viewToQueryState(view) : null;
+  const group: PlayedCardGroup | undefined = isScoringGroup
+    ? {
+        id: 'scoring',
+        label: 'Scoring Cards',
+        landscape: false,
+        cards: computeBoardScoringHighlights(view, targetPlayer.id).scoringCards.map(
+          (s) => s.card,
+        ),
+      }
+    : getPlayedCardGroups(view, targetPlayer, isViewingSelf).find(
+        (g) => g.id === expandedPlayedGroup.groupId,
+      );
   if (!group || group.cards.length === 0) return null;
 
   const handleCardTap = (card: CardDef) => {
@@ -315,6 +330,11 @@ export const PlayedCardGridOverlay: React.FC<{
                 resourceCount={targetPlayer.cardResources[card.id] ?? 0}
                 actionUsed={used}
                 highlightAction={usable}
+                scoredVp={
+                  queryState
+                    ? computeCardVp(queryState, targetPlayer.id, card.id)
+                    : undefined
+                }
                 playerColor={targetPlayer.color}
                 onClick={() => handleCardTap(card)}
               />

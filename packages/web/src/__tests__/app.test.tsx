@@ -2,7 +2,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { CARDS_BY_ID } from '@maaars/cards';
-import { createGame, PLAYER_COLORS, projectForPlayer } from '@maaars/engine';
+import {
+  createGame,
+  getNeighbors,
+  PLAYER_COLORS,
+  projectForPlayer,
+} from '@maaars/engine';
 import { App } from '../App';
 import {
   CardSelectPromptOverlay,
@@ -21,6 +26,7 @@ import { SetupModal } from '../components/PhaseOverlays';
 import { decomposeResourceCubes, PlayerBoardMat } from '../components/PlayerBoardMat';
 import { PlayerMatPager } from '../components/PlayerMatPager';
 import { PlayedCardsArea } from '../components/PlayedCardsArea';
+import { extractTabletopActivities } from '../components/TabletopActivityLayer';
 import { collectActiveCardIds } from '../hooks/usePreloadActiveCardScans';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { BOARD_W } from '../utils/boardGeometry';
@@ -2227,5 +2233,258 @@ describe('@maaars/web tabletop UI', () => {
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
     expect(screen.queryByTestId('played-group-automated')).toBeNull();
     expect(screen.queryByTestId('undo-action-btn')).toBeNull();
+  });
+
+  it('renders diegetic swipeable final scoring without a table, highlighting tiles, links, milestones, awards, TR, and VP cards', () => {
+    const state = createGame({
+      seed: 'ui-final-scoring',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+      options: { prelude: false, corporateEra: true },
+    });
+    state.phase = 'FINAL_GREENERY_PHASE';
+    state.finalGreeneryPlayerIndex = 0;
+    state.activePlayerIndex = 0;
+    state.generation = 10;
+    state.globals = { temperature: 8, oxygen: 14, oceansPlaced: 9 };
+    state.players[0].corporationId = 'credicor';
+    state.players[0].tr = 36;
+    state.players[0].stock.megacredits = 15;
+    state.players[0].stock.plants = 8;
+    state.players[0].passedThisGen = false;
+    state.players[0].tableau = ['birds', 'colonizer_training_camp'];
+    state.players[0].cardResources = { birds: 2 };
+    state.players[0].playedEvents = ['bribed_committee'];
+
+    state.players[1].corporationId = 'helion';
+    state.players[1].tr = 25;
+    state.players[1].stock.megacredits = 4;
+    state.players[1].stock.plants = 0;
+    state.players[1].passedThisGen = true;
+    state.players[1].tableau = ['deep_well_heating'];
+    state.players[1].playedEvents = [];
+
+    const cityHex = state.spaces.find(
+      (s) => s.spaceType === 'land' && getNeighbors(state, s).some((n) => n.spaceType === 'land'),
+    )!;
+    const adjGreenery = getNeighbors(state, cityHex).find((n) => n.spaceType === 'land')!;
+    const bobHex = state.spaces.find(
+      (s) => s.spaceType === 'land' && s.id !== cityHex.id && s.id !== adjGreenery.id,
+    )!;
+    cityHex.tile = { kind: 'city', ownerId: 'p1' };
+    adjGreenery.tile = { kind: 'greenery', ownerId: 'p1' };
+    bobHex.tile = { kind: 'greenery', ownerId: 'p2' };
+
+    state.milestones.find((m) => m.id === 'mayor')!.claimedBy = 'p1';
+    state.awards.find((a) => a.id === 'landlord')!.fundedBy = 'p1';
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(state));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Skip$/i }));
+
+    // Zero HTML table!
+    expect(document.querySelector('table')).toBeNull();
+
+    // Defaults to Rank #1 winner (Alice) with interactive category pills
+    const bar = screen.getByTestId('final-scoring-bar');
+    expect(within(bar).getByText('#1 Winner')).toBeTruthy();
+    expect(within(bar).getByText(/Milestones \+5/)).toBeTruthy();
+    expect(within(bar).getByText(/Awards \+5/)).toBeTruthy();
+    expect(within(bar).getByText(/TR \+36/)).toBeTruthy();
+
+    // Board highlights winning tiles, city-greenery links, milestones, awards, and TR
+    const scoringLayer = screen.getByTestId('board-final-scoring-layer');
+    expect(within(scoringLayer).getByTestId(`score-hex-vp-${adjGreenery.id}`).textContent).toBe(
+      '+1',
+    );
+    expect(within(scoringLayer).getByTestId(`score-hex-vp-${cityHex.id}`).textContent).toBe('+1');
+    expect(within(scoringLayer).getAllByTestId('score-city-greenery-link')).toHaveLength(1);
+    expect(within(scoringLayer).getByTestId('score-highlight-milestone-mayor')).toBeTruthy();
+    expect(within(scoringLayer).getByTestId('score-highlight-award-landlord')).toBeTruthy();
+    expect(within(scoringLayer).getByTestId('score-highlight-tr').textContent).toBe('TR +36');
+
+    // Stacked VP cards show scored VP badges
+    expect(screen.getAllByTestId('card-scored-vp').length).toBeGreaterThanOrEqual(1);
+
+    // Opening Cards pill displays scoring cards (including negative-VP event) in overlay
+    fireEvent.click(screen.getByTestId('score-open-cards-btn'));
+    const overlay = screen.getByTestId('played-card-grid-overlay');
+    expect(within(overlay).getByAltText('Birds')).toBeTruthy();
+    expect(within(overlay).getByAltText('Colonizer Training Camp')).toBeTruthy();
+    expect(within(overlay).getByAltText('Bribed Committee')).toBeTruthy();
+    expect(within(overlay).getAllByTestId('card-scored-vp').length).toBe(3);
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    // Switching to Player 2 via tab/swipe updates both bar and board highlights
+    fireEvent.click(screen.getByTestId('score-player-tab-p2'));
+    expect(within(bar).getByText('#2')).toBeTruthy();
+    expect(within(scoringLayer).getByTestId('score-highlight-tr').textContent).toBe('TR +25');
+    expect(within(scoringLayer).getByTestId(`score-hex-vp-${bobHex.id}`).textContent).toBe('+1');
+    expect(within(scoringLayer).queryByTestId('score-highlight-milestone-mayor')).toBeNull();
+    expect(within(scoringLayer).queryByTestId('score-highlight-award-landlord')).toBeNull();
+  });
+
+  it('extracts and plays non-blocking card draw and opponent play animations', () => {
+    // 1. Unit tests for extractTabletopActivities
+    const baseState = createGame({
+      seed: 'activity-extract-test',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'MarsBot', color: 'red', isBot: true },
+      ],
+      options: { prelude: false, corporateEra: true },
+    });
+    baseState.phase = 'ACTION_PHASE';
+    baseState.players[0].hand = ['research'];
+    baseState.players[1].hand = ['deep_well_heating'];
+    baseState.log = [{ id: 1, generation: 1, message: 'Start' }];
+    baseState.logSeq = 2;
+    const prevView = projectForPlayer(baseState, 'p1');
+
+    // Undo / non-advancing log -> []
+    expect(extractTabletopActivities(prevView, prevView)).toEqual([]);
+    const undoView = projectForPlayer(
+      { ...baseState, log: [{ id: 0, generation: 1, message: 'Earlier' }] },
+      'p1',
+    );
+    expect(extractTabletopActivities(prevView, undoView)).toEqual([]);
+
+    // Forward progress: viewer draws 2 cards, opponent plays project + event + action + milestone
+    const nextState = structuredClone(baseState);
+    nextState.players[0].hand = ['research', 'birds', 'ants'];
+    nextState.log.push(
+      {
+        id: 2,
+        generation: 1,
+        playerId: 'p2',
+        actionKind: 'playCard',
+        cardId: 'deep_well_heating',
+        message: 'MarsBot played Deep Well Heating.',
+      },
+      {
+        id: 3,
+        generation: 1,
+        playerId: 'p2',
+        actionKind: 'playCard',
+        cardId: 'asteroid',
+        message: 'MarsBot played Asteroid.',
+      },
+      {
+        id: 4,
+        generation: 1,
+        playerId: 'p2',
+        actionKind: 'cardAction',
+        cardId: 'birds',
+        message: 'MarsBot activated Birds.',
+      },
+      {
+        id: 5,
+        generation: 1,
+        playerId: 'p2',
+        actionKind: 'milestone',
+        targetId: 'mayor',
+        message: 'MarsBot claimed milestone mayor!',
+      },
+    );
+    const nextView = projectForPlayer(nextState, 'p1');
+    const items = extractTabletopActivities(prevView, nextView);
+    expect(items[0]).toMatchObject({ kind: 'viewerDraw', cardIds: ['birds', 'ants'] });
+    expect(items[1]).toMatchObject({
+      kind: 'cardShowcase',
+      cardId: 'deep_well_heating',
+      verb: 'played',
+      isEvent: false,
+    });
+    expect(items[2]).toMatchObject({
+      kind: 'cardShowcase',
+      cardId: 'asteroid',
+      verb: 'played',
+      isEvent: true,
+    });
+    expect(items[3]).toMatchObject({
+      kind: 'cardShowcase',
+      cardId: 'birds',
+      verb: 'activated',
+    });
+    expect(items[4]).toMatchObject({ kind: 'actionBanner' });
+
+    // Setup / Research phase suppresses viewerDraw animation
+    const setupPrev = projectForPlayer({ ...baseState, phase: 'RESEARCH_PHASE' }, 'p1');
+    const setupNext = projectForPlayer(
+      {
+        ...nextState,
+        phase: 'ACTION_PHASE',
+      },
+      'p1',
+    );
+    expect(extractTabletopActivities(setupPrev, setupNext).some((i) => i.kind === 'viewerDraw')).toBe(
+      false,
+    );
+
+    // 2. Integration test inside <App /> with fake timers: Research card draw + bot play
+    vi.useFakeTimers();
+    try {
+      const appState = createGame({
+        seed: 'activity-ui-app',
+        players: [
+          { id: 'p1', name: 'Alice', color: 'yellow' },
+          { id: 'p2', name: 'MarsBot', color: 'red', isBot: true },
+        ],
+        options: { prelude: false, corporateEra: true },
+      });
+      appState.phase = 'ACTION_PHASE';
+      appState.activePlayerIndex = 0;
+      appState.players[0].corporationId = 'credicor';
+      appState.players[0].stock.megacredits = 20;
+      appState.players[0].hand = ['research'];
+      appState.players[1].corporationId = 'helion';
+      appState.players[1].stock.megacredits = 25;
+      appState.players[1].stock.heat = 8;
+      appState.players[1].hand = ['power_plant'];
+      appState.deck = ['birds', 'ants', 'power_plant', 'solar_power'];
+      localStorage.setItem('maaars:local-save-v1', JSON.stringify(appState));
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+      expect(screen.queryByTestId('tabletop-activity-layer')).toBeNull();
+
+      // Play Research -> triggers 2-card non-blocking draw showcase
+      fireEvent.keyDown(window, { key: 'h' });
+      fireEvent.click(within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Research'));
+      for (let i = 0; i < 11; i++) {
+        fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+      }
+      fireEvent.click(screen.getByTestId('payment-confirm-btn'));
+
+      const layer = screen.getByTestId('tabletop-activity-layer');
+      expect(layer.className).toContain('pointer-events-none');
+      expect(layer.className).not.toContain('inset-0');
+      expect(layer.className).not.toContain('backdrop-blur-sm');
+      expect(within(layer).getByTestId('activity-draw-showcase')).toBeTruthy();
+      expect(within(layer).getAllByTestId('activity-draw-card')).toHaveLength(2);
+
+      act(() => {
+        vi.advanceTimersByTime(1400);
+      });
+      expect(screen.queryByTestId('tabletop-activity-layer')).toBeNull();
+
+      // End turn -> MarsBot acts automatically and animates showcase/banner, then clears
+      fireEvent.click(screen.getByTestId('turn-action-btn'));
+      expect(screen.getByTestId('tabletop-activity-layer')).toBeTruthy();
+      const hasBotAnimation =
+        Boolean(screen.queryByTestId('activity-card-showcase')) ||
+        Boolean(screen.queryByTestId('activity-action-banner'));
+      expect(hasBotAnimation).toBe(true);
+
+      act(() => {
+        vi.advanceTimersByTime(6000);
+      });
+      expect(screen.queryByTestId('tabletop-activity-layer')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

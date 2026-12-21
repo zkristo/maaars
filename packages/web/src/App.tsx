@@ -24,11 +24,11 @@ import { CardLightbox } from './components/CardLightbox';
 import { CardPaymentOverlay } from './components/CardPaymentMapOverlay';
 import { ConfirmDialogModal } from './components/ConfirmDialogModal';
 import { DevModeDrawer } from './components/DevModeDrawer';
+import { FinalScoringBar } from './components/FinalScoringBar';
 import { HandCarouselOverlay } from './components/HandCarouselOverlay';
 import { LauncherScreen } from './components/LauncherScreen';
 import { MarsBoardStage } from './components/MarsBoardStage';
 import {
-  GameOverModal,
   PreludeModal,
   ResearchModal,
   SetupModal,
@@ -36,6 +36,7 @@ import {
 import { PlayerMatChoiceSession, PlayerMatPaymentSession } from './components/PlayerBoardMat';
 import { PlayerMatPager } from './components/PlayerMatPager';
 import { RightContextRail } from './components/RightContextRail';
+import { TabletopActivityLayer } from './components/TabletopActivityLayer';
 import { useBackNavigationStack } from './hooks/useBackNavigationStack';
 import { usePreloadActiveCardScans } from './hooks/usePreloadActiveCardScans';
 import { useTabletopUiStore } from './store/useTabletopUiStore';
@@ -91,6 +92,7 @@ export function App() {
   const [isSwipingPayment, setIsSwipingPayment] = useState(false);
   const [devMode, setDevMode] = useState(false);
   const [preludeModalMinimized, setPreludeModalMinimized] = useState(false);
+  const prevPhaseRef = useRef<string | undefined>(undefined);
 
   const {
     handOpen,
@@ -276,6 +278,18 @@ export function App() {
 
   const view = snapshot?.view ?? null;
   const isPlaying = Boolean(view && snapshot?.status === 'playing');
+
+  useEffect(() => {
+    const prevPhase = prevPhaseRef.current;
+    const nextPhase = view?.phase;
+    prevPhaseRef.current = nextPhase;
+    if (nextPhase === 'GAME_OVER' && prevPhase !== 'GAME_OVER') {
+      const winnerId = view?.finalScores?.[0]?.playerId;
+      if (winnerId) {
+        setInspectedPlayerId(winnerId);
+      }
+    }
+  }, [view?.phase, view?.finalScores, setInspectedPlayerId]);
   const viewer = view?.players.find((p) => p.id === view.viewerId);
   const isPromptForViewer = Boolean(
     view?.pendingPrompt && viewer && view.pendingPrompt.playerId === viewer.id,
@@ -1155,6 +1169,7 @@ export function App() {
           <div className="relative aspect-[1773/1500] w-full shrink-0">
             <MarsBoardStage
               view={view}
+              inspectedPlayerId={inspectedId}
               canAct={canAct}
               devPaintTile={handleDevPaintTile}
               onCommand={handleCommand}
@@ -1199,6 +1214,17 @@ export function App() {
             />
           )}
         </div>
+
+        {view.phase === 'GAME_OVER' && (
+          <FinalScoringBar
+            view={view}
+            inspectedPlayerId={inspectedId}
+            onSelectPlayer={setInspectedPlayerId}
+            onUndo={canUndo ? handleUndo : undefined}
+            undoLabel={undoLabel}
+            onLeaveToMenu={handleLeaveToMenu}
+          />
+        )}
 
         <PlayerMatPager
           view={view}
@@ -1317,6 +1343,9 @@ export function App() {
           onClose={() => setDevDrawerOpen(false)}
         />
       )}
+
+      {/* Non-blocking Draw & Opponent-Play Tabletop Animations */}
+      <TabletopActivityLayer view={view} />
 
       {/* Wheel-of-Fortune 3D Hand Carousel Overlay (smooth swipe-up / swipe-down) */}
       <HandCarouselOverlay
@@ -1442,14 +1471,6 @@ export function App() {
           onUndo={canUndo ? handleUndo : undefined}
           undoLabel={undoLabel}
           onCommand={handleCommand}
-        />
-      )}
-      {view.phase === 'GAME_OVER' && (
-        <GameOverModal
-          view={view}
-          onUndo={canUndo ? handleUndo : undefined}
-          undoLabel={undoLabel}
-          onLeaveToMenu={handleLeaveToMenu}
         />
       )}
 

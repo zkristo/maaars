@@ -229,11 +229,30 @@ export type GamePhase =
   | 'FINAL_GREENERY_PHASE'
   | 'GAME_OVER';
 
+export type GameLogActionKind =
+  | 'playCard'
+  | 'playPrelude'
+  | 'cardAction'
+  | 'standardProject'
+  | 'milestone'
+  | 'award'
+  | 'convertPlants'
+  | 'convertHeat';
+
+export interface GameLogMeta {
+  actionKind?: GameLogActionKind;
+  cardId?: string;
+  targetId?: string;
+}
+
 export interface GameLogEntry {
   id: number;
   generation: number;
   playerId?: string;
   message: string;
+  actionKind?: GameLogActionKind;
+  cardId?: string;
+  targetId?: string;
 }
 
 export interface FinalScoreBreakdown {
@@ -572,11 +591,19 @@ export function createGame(config: CreateGameConfig): GameState {
   };
 }
 
-export function appendLog(state: GameState, message: string, playerId?: string): void {
+export function appendLog(
+  state: GameState,
+  message: string,
+  playerId?: string,
+  meta?: GameLogMeta,
+): void {
   state.log.push({
     id: state.logSeq++,
     generation: state.generation,
     ...(playerId ? { playerId } : {}),
+    ...(meta?.actionKind ? { actionKind: meta.actionKind } : {}),
+    ...(meta?.cardId ? { cardId: meta.cardId } : {}),
+    ...(meta?.targetId ? { targetId: meta.targetId } : {}),
     message,
   });
   if (state.log.length > 250) {

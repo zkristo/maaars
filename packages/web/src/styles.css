@@ -131,3 +131,169 @@ body {
 .tm-cube-toss {
   animation: cube-toss-land 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* 3D card draw reveal and swoop into bottom Hand */
+@keyframes draw-flight {
+  0% {
+    opacity: 0;
+    transform: translate3d(calc(var(--fan-x, 0) * 1px), -36px, 0) scale(0.72) rotate(0deg);
+  }
+  16% {
+    opacity: 1;
+    transform: translate3d(calc(var(--fan-x, 0) * 1px), -6px, 0) scale(1.02)
+      rotate(calc(var(--fan-rot, 0) * 1deg));
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(calc(var(--fan-x, 0) * 1px), 0, 0) scale(1)
+      rotate(calc(var(--fan-rot, 0) * 1deg));
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--fan-x, 0) * 0.25px), 38vh, 0) scale(0.42) rotate(0deg);
+  }
+}
+
+@keyframes draw-flip-inner {
+  0%,
+  12% {
+    transform: rotateY(180deg);
+  }
+  42%,
+  100% {
+    transform: rotateY(0deg);
+  }
+}
+
+.tm-draw-flight {
+  animation: draw-flight 1240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tm-draw-flip-inner {
+  transform-style: preserve-3d;
+  animation: draw-flip-inner 1240ms cubic-bezier(0.2, 0.85, 0.25, 1) both;
+}
+
+/* Opponent/bot card play showcase (with optional Event flip to card back on exit) */
+@keyframes showcase-flight {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -28px, 0) scale(0.86);
+  }
+  16% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  76% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 26vh, 0) scale(0.55);
+  }
+}
+
+@keyframes showcase-event-flip {
+  0%,
+  66% {
+    transform: rotateY(0deg);
+  }
+  88%,
+  100% {
+    transform: rotateY(180deg);
+  }
+}
+
+.tm-showcase-flight {
+  animation: showcase-flight 1120ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tm-showcase-event-flip {
+  transform-style: preserve-3d;
+  animation: showcase-event-flip 1120ms cubic-bezier(0.2, 0.85, 0.25, 1) both;
+}
+
+/* Non-blocking banner pill pop for standard projects, milestones, awards, and opponent draws */
+@keyframes banner-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.92);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.95);
+  }
+}
+
+.tm-banner-pop {
+  animation: banner-pop 860ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Tactile landing pulse when a played card drops onto a stack */
+@keyframes card-stack-land {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -24px, 0) scale(1.1);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(0, 3px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.tm-card-stack-land {
+  animation: card-stack-land 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes event-stack-flip {
+  0% {
+    opacity: 0;
+    transform: perspective(600px) rotateY(115deg) translate3d(0, -18px, 0) scale(1.08);
+  }
+  65% {
+    opacity: 1;
+    transform: perspective(600px) rotateY(-8deg) translate3d(0, 2px, 0) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(600px) rotateY(0deg) translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.tm-event-stack-flip {
+  animation: event-stack-flip 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Expanding pulse ring on newly placed Mars hex tiles */
+@keyframes hex-ripple {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.88);
+    stroke-width: 11px;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+    stroke-width: 2px;
+  }
+}
+
+.tm-hex-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hex-ripple 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+

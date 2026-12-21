@@ -64,7 +64,10 @@ export function startBespokeAction(
       }
       const topId = state.deck.shift();
       if (!topId) {
-        appendLog(state, `${player.name} searched for life, but the deck was empty.`, playerId);
+        appendLog(state, `${player.name} searched for life, but the deck was empty.`, playerId, {
+          actionKind: 'cardAction',
+          cardId: card.id,
+        });
         return { ok: true, steps: [] };
       }
       state.discardPile.push(topId);
@@ -75,12 +78,14 @@ export function startBespokeAction(
           state,
           `${player.name} revealed ${revealed.name} (Microbe!) and added 1 Science resource to Search For Life.`,
           playerId,
+          { actionKind: 'cardAction', cardId: card.id },
         );
       } else {
         appendLog(
           state,
           `${player.name} revealed ${revealed.name} (no Microbe tag) on Search For Life.`,
           playerId,
+          { actionKind: 'cardAction', cardId: card.id },
         );
       }
       return { ok: true, steps: [] };
@@ -116,7 +121,10 @@ export function startBespokeAction(
         return { ok: false, reason: payRes.reason ?? 'Requires 3 M€' };
       }
       player.tr += 1;
-      appendLog(state, `${player.name} used UNMI to gain +1 TR.`, playerId);
+      appendLog(state, `${player.name} used UNMI to gain +1 TR.`, playerId, {
+        actionKind: 'cardAction',
+        cardId: card.id,
+      });
       return { ok: true, steps: [] };
     }
 

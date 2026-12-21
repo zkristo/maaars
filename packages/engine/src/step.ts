@@ -111,7 +111,10 @@ function playCardIntoPlay(
   }
 
   state.effectStack.unshift(...immediateSteps, ...onPlaySteps);
-  appendLog(state, `${player.name} played ${card.name}.`, player.id);
+  appendLog(state, `${player.name} played ${card.name}.`, player.id, {
+    actionKind: card.type === 'prelude' ? 'playPrelude' : 'playCard',
+    cardId: card.id,
+  });
 }
 
 function maybeTriggerFirstAction(state: GameState): void {
@@ -593,7 +596,10 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
             state.discardPile.push(cid);
           }
           player.stock.megacredits += picked.length;
-          appendLog(state, `${player.name} sold ${picked.length} patent(s) for ${picked.length} M€.`, player.id);
+          appendLog(state, `${player.name} sold ${picked.length} patent(s) for ${picked.length} M€.`, player.id, {
+            actionKind: 'standardProject',
+            targetId: 'sell_patents',
+          });
         } else if (prompt.mode === 'roboticWorkforce') {
           const prodOps = getRoboticWorkforceProductionEffects(state, player.id, picked[0]);
           if (!prodOps) {
@@ -662,7 +668,10 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
         } else if (prompt.mode === 'power_infrastructure') {
           player.stock.energy -= amt;
           player.stock.megacredits += amt;
-          appendLog(state, `${player.name} converted ${amt} Energy to ${amt} M€ (Power Infrastructure).`, player.id);
+          appendLog(state, `${player.name} converted ${amt} Energy to ${amt} M€ (Power Infrastructure).`, player.id, {
+            actionKind: 'cardAction',
+            cardId: 'power_infrastructure',
+          });
         }
         break;
       }
@@ -673,7 +682,10 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
         }
         const aw = state.awards.find((a) => a.id === command.awardId)!;
         aw.fundedBy = player.id;
-        appendLog(state, `${player.name} funded ${aw.id} award for free (Vitor).`, player.id);
+        appendLog(state, `${player.name} funded ${aw.id} award for free (Vitor).`, player.id, {
+          actionKind: 'award',
+          targetId: aw.id,
+        });
         break;
       }
     }
@@ -945,6 +957,12 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
       const res = startBespokeAction(state, player.id, card.id, command.payment);
       if (!res.ok) throw new Error(res.reason ?? 'Cannot use action.');
       player.usedActionCardIds.push(card.id);
+      if (card.bespoke === 'robinson_industries') {
+        appendLog(state, `${player.name} activated ${card.name}.`, player.id, {
+          actionKind: 'cardAction',
+          cardId: card.id,
+        });
+      }
       if (res.steps && res.steps.length > 0) state.effectStack.unshift(...res.steps);
     } else {
       if (!card.action) throw new Error('Card has no repeatable action.');
@@ -1025,7 +1043,10 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
             effect,
           })),
         );
-        appendLog(state, `${player.name} activated ${card.name}.`, player.id);
+        appendLog(state, `${player.name} activated ${card.name}.`, player.id, {
+          actionKind: 'cardAction',
+          cardId: card.id,
+        });
       } else {
         player.usedActionCardIds.push(card.id);
         state.effectStack.unshift(
@@ -1035,7 +1056,10 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
             effect,
           })),
         );
-        appendLog(state, `${player.name} activated ${card.name}.`, player.id);
+        appendLog(state, `${player.name} activated ${card.name}.`, player.id, {
+          actionKind: 'cardAction',
+          cardId: card.id,
+        });
       }
     }
   } else if (command.type === 'STANDARD_PROJECT') {
@@ -1083,7 +1107,10 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
         projectId: command.projectId,
         baseCost: sp.cost,
       });
-      appendLog(state, `${player.name} used Standard Project: ${sp.name}.`, player.id);
+      appendLog(state, `${player.name} used Standard Project: ${sp.name}.`, player.id, {
+        actionKind: 'standardProject',
+        targetId: sp.id,
+      });
     }
   } else if (command.type === 'CONVERT_PLANTS') {
     const needed = getGreeneryPlantCost(state, player.id);
@@ -1092,6 +1119,9 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
       throw new Error('No valid spaces for a Greenery tile.');
     }
     player.stock.plants -= needed;
+    appendLog(state, `${player.name} converted ${needed} Plants into a Greenery.`, player.id, {
+      actionKind: 'convertPlants',
+    });
     state.effectStack.unshift({
       playerId: player.id,
       effect: { op: 'placeTile', tile: 'greenery', rule: 'greenery', raiseOxygenIfGreenery: true },
@@ -1101,7 +1131,9 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
     if (state.globals.temperature >= 8) throw new Error('Temperature is already maxed.');
     player.stock.heat -= 8;
     raiseGlobalParam(state, player.id, 'temperature', 1);
-    appendLog(state, `${player.name} spent 8 Heat to raise temperature.`, player.id);
+    appendLog(state, `${player.name} spent 8 Heat to raise temperature.`, player.id, {
+      actionKind: 'convertHeat',
+    });
   } else if (command.type === 'CLAIM_MILESTONE') {
     if (state.options.soloMode) throw new Error('Milestones are disabled in Solo mode.');
     if (state.milestones.filter((m) => m.claimedBy !== null).length >= 3) {
@@ -1114,7 +1146,10 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
     const payRes = validateAndDeductPayment(state, player.id, command.payment, { cost: 8 });
     if (!payRes.ok) throw new Error(payRes.reason);
     ms.claimedBy = player.id;
-    appendLog(state, `${player.name} claimed milestone ${ms.id}!`, player.id);
+    appendLog(state, `${player.name} claimed milestone ${ms.id}!`, player.id, {
+      actionKind: 'milestone',
+      targetId: ms.id,
+    });
   } else if (command.type === 'FUND_AWARD') {
     if (state.options.soloMode) throw new Error('Awards are disabled in Solo mode.');
     const cost = getNextAwardCost(state);
@@ -1124,7 +1159,10 @@ export function step(prevState: GameState, command: PlayerCommand): StepResult {
     const payRes = validateAndDeductPayment(state, player.id, command.payment, { cost });
     if (!payRes.ok) throw new Error(payRes.reason);
     aw.fundedBy = player.id;
-    appendLog(state, `${player.name} funded award ${aw.id} for ${cost} M€!`, player.id);
+    appendLog(state, `${player.name} funded award ${aw.id} for ${cost} M€!`, player.id, {
+      actionKind: 'award',
+      targetId: aw.id,
+    });
   }
 
   if (!state.options.soloMode) {

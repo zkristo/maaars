@@ -6,7 +6,7 @@ import {
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
-import { Trophy, Undo2 } from 'lucide-react';
+import { Undo2 } from 'lucide-react';
 import { viewToQueryState } from '../utils/viewHelpers';
 import { CardGrid, CardGridModalShell, useCardGridPressHandlers } from './CardGridOverlay';
 import { CardView } from './CardView';
@@ -608,99 +608,5 @@ export const ResearchModal: React.FC<{
         })}
       </CardGrid>
     </CardGridModalShell>
-  );
-};
-
-export const GameOverModal: React.FC<{
-  view: PlayerView;
-  onUndo?: () => void;
-  undoLabel?: string | null;
-  onLeaveToMenu: () => void;
-}> = ({ view, onUndo, undoLabel, onLeaveToMenu }) => {
-  if (view.phase !== 'GAME_OVER' || !view.finalScores) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-2 backdrop-blur-sm sm:p-4">
-      <div className="thin-scroll max-h-[94dvh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-2xl border border-amber-400/50 bg-zinc-900 p-4 shadow-2xl sm:p-6">
-        <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
-          <div className="flex items-center gap-3">
-            <Trophy className="h-7 w-7 text-amber-400" />
-            <div>
-              <h2 className="font-display text-xl font-black text-amber-300">
-                Terraforming Complete · Generation {view.generation}
-              </h2>
-              {view.options.soloMode && (
-                <p className="text-sm font-bold text-emerald-300">
-                  Solo Result:{' '}
-                  {view.soloWon
-                    ? 'VICTORY! Mars fully terraformed in time!'
-                    : 'DEFEAT — Global parameters not maxed within generation limit.'}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-zinc-800 text-zinc-400">
-                <th className="py-2">#</th>
-                <th className="py-2">Player</th>
-                <th className="py-2 text-right">TR</th>
-                <th className="py-2 text-right">Milestones</th>
-                <th className="py-2 text-right">Awards</th>
-                <th className="py-2 text-right">Greeneries</th>
-                <th className="py-2 text-right">Cities</th>
-                <th className="py-2 text-right">Cards</th>
-                <th className="py-2 text-right">M€</th>
-                <th className="py-2 text-right text-amber-300">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {view.finalScores.map((s) => (
-                <tr key={s.playerId} className="border-b border-zinc-800/70">
-                  <td className="py-2.5 font-display font-bold text-zinc-300">{s.rank}</td>
-                  <td className="py-2.5 font-bold text-white">{s.name}</td>
-                  <td className="py-2.5 text-right font-mono">{s.tr}</td>
-                  <td className="py-2.5 text-right font-mono">{s.milestones}</td>
-                  <td className="py-2.5 text-right font-mono">{s.awards}</td>
-                  <td className="py-2.5 text-right font-mono">{s.greeneries}</td>
-                  <td className="py-2.5 text-right font-mono">{s.cities}</td>
-                  <td className="py-2.5 text-right font-mono">{s.cards}</td>
-                  <td className="py-2.5 text-right font-mono text-zinc-400">{s.megacredits}</td>
-                  <td className="py-2.5 text-right font-display text-base font-black text-amber-300">
-                    {s.total}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="mt-5 flex items-center justify-end gap-2">
-          {onUndo && (
-            <button
-              type="button"
-              data-testid="modal-undo-btn"
-              aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
-              title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
-              onClick={onUndo}
-              className="flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2 font-display text-xs font-black uppercase text-zinc-200 hover:border-amber-400 hover:text-white"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              <span>Undo</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onLeaveToMenu}
-            className="rounded-lg bg-amber-500 px-5 py-2 font-display text-xs font-black uppercase text-zinc-950 hover:bg-amber-400"
-          >
-            Back to Launchpad
-          </button>
-        </div>
-      </div>
-    </div>
   );
 };

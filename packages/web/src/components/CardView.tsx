@@ -22,6 +22,7 @@ export interface CardViewProps {
   selected?: boolean;
   lockedReason?: string;
   preferSchematic?: boolean;
+  scoredVp?: number;
   onClick?: () => void;
   onInspect?: (card: CardDef) => void;
 }
@@ -258,6 +259,7 @@ export const CardView: React.FC<CardViewProps> = ({
   selected = false,
   lockedReason,
   preferSchematic = false,
+  scoredVp,
   onClick,
   onInspect,
 }) => {
@@ -309,10 +311,14 @@ export const CardView: React.FC<CardViewProps> = ({
       } ${
         selected
           ? 'ring-2 ring-amber-400 shadow-[0_0_18px_rgba(245,158,11,0.45)] -translate-y-1'
-          : highlightAction
-            ? 'ring-2 ring-sky-400/85 shadow-[0_0_14px_rgba(56,189,248,0.35)] hover:-translate-y-0.5'
-            : 'hover:-translate-y-0.5'
-      }`}
+          : scoredVp !== undefined && scoredVp > 0
+            ? 'ring-2 ring-amber-300/90 shadow-[0_0_14px_rgba(251,191,36,0.4)] hover:-translate-y-0.5'
+            : scoredVp !== undefined && scoredVp < 0
+              ? 'ring-2 ring-rose-400/90 shadow-[0_0_14px_rgba(244,63,94,0.38)] hover:-translate-y-0.5'
+              : highlightAction
+                ? 'ring-2 ring-sky-400/85 shadow-[0_0_14px_rgba(56,189,248,0.35)] hover:-translate-y-0.5'
+                : 'hover:-translate-y-0.5'
+      } ${scoredVp === 0 && stacked ? 'opacity-65' : ''}`}
       title={lockedReason ? `${card.name} — ${lockedReason}` : card.name}
     >
       {showSchematic ? (
@@ -342,6 +348,20 @@ export const CardView: React.FC<CardViewProps> = ({
             isFullInspect ? 'object-contain shadow-2xl' : 'object-cover shadow-lg'
           }`}
         />
+      )}
+
+      {/* Final Scoring VP Badge */}
+      {scoredVp !== undefined && scoredVp !== 0 && (
+        <div
+          data-testid="card-scored-vp"
+          className={`pointer-events-none absolute -right-1 -top-1 z-20 rounded-md border px-1.5 py-0.5 font-display text-[10px] font-black leading-none shadow-lg ${
+            scoredVp > 0
+              ? 'border-amber-200 bg-amber-500 text-zinc-950'
+              : 'border-rose-200 bg-rose-700 text-white'
+          }`}
+        >
+          {scoredVp > 0 ? `+${scoredVp} VP` : `${scoredVp} VP`}
+        </div>
       )}
 
       {/* Live Discounted Cost Badge */}
