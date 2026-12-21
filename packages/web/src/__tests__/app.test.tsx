@@ -515,18 +515,11 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.getByTestId('prod-track-heat').textContent).toContain('+10');
 
     fireEvent.click(screen.getByTestId('mat-convert-heat'));
-    expect(screen.getByTestId('conversion-confirm-modal')).toBeTruthy();
-    expect(screen.getByText(/Are you sure you want to spend 8 Heat/i)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(onCommand).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByTestId('mat-convert-heat'));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(screen.queryByTestId('conversion-confirm-modal')).toBeNull();
     expect(onCommand).toHaveBeenCalledWith({ type: 'CONVERT_HEAT', playerId: 'p1' });
 
     fireEvent.click(screen.getByTestId('mat-convert-plants'));
-    expect(screen.getByText(/Are you sure you want to spend 8 Plants/i)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(screen.queryByTestId('conversion-confirm-modal')).toBeNull();
     expect(onCommand).toHaveBeenCalledWith({ type: 'CONVERT_PLANTS', playerId: 'p1' });
   });
 
@@ -640,13 +633,12 @@ describe('@maaars/web tabletop UI', () => {
       vi.useRealTimers();
     }
 
-    // Tapping white Generation cube opens confirmation and dispatches PASS_GENERATION
+    // Tapping white Generation cube dispatches PASS_GENERATION immediately (no confirm dialog)
     fireEvent.click(screen.getByRole('button', { name: 'Pass Generation' }));
-    expect(screen.getByTestId('gen-pass-confirm-modal')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(screen.queryByTestId('gen-pass-confirm-modal')).toBeNull();
     expect(onCommand).toHaveBeenCalledWith({ type: 'PASS_GENERATION', playerId: 'p1' });
 
-    // Pure transparent Standard Projects hitbox zooms cleanly on 1st tap; 2nd tap opens payment or Sell Patents confirm
+    // Pure transparent Standard Projects hitbox zooms cleanly on 1st tap; 2nd tap instant-pays M€-only actions
     onCommand.mockClear();
     const spZoomBtn = screen.getByRole('button', { name: 'Zoom to Standard Projects' });
     const spHitRect = spZoomBtn.querySelector('rect');
@@ -661,18 +653,19 @@ describe('@maaars/web tabletop UI', () => {
 
       const powerPlantBtn = screen.getByRole('button', { name: 'Standard Project: Power Plant' });
       fireEvent.click(powerPlantBtn);
-      expect(onCommand).not.toHaveBeenCalled();
-      expect(useTabletopUiStore.getState().paymentTarget).toEqual({
-        kind: 'standardProject',
+      expect(onCommand).toHaveBeenCalledWith({
+        type: 'STANDARD_PROJECT',
+        playerId: 'p1',
         projectId: 'power_plant',
+        payment: { megacredits: 11, steel: 0, titanium: 0, heat: 0, microbes: 0 },
       });
+      expect(useTabletopUiStore.getState().paymentTarget).toBeNull();
       expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
 
-      // 2nd tap on Sell Patents opens confirm dialog and dispatches STANDARD_PROJECT sell_patents
+      // 2nd tap on Sell Patents dispatches immediately (no confirm dialog)
       fireEvent.click(screen.getByRole('button', { name: 'Zoom to Standard Projects' }));
       fireEvent.click(screen.getByRole('button', { name: 'Standard Project: Sell Patents' }));
-      expect(screen.getByTestId('sell-patents-confirm-modal')).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      expect(screen.queryByTestId('sell-patents-confirm-modal')).toBeNull();
       expect(onCommand).toHaveBeenCalledWith({
         type: 'STANDARD_PROJECT',
         playerId: 'p1',
@@ -788,11 +781,17 @@ describe('@maaars/web tabletop UI', () => {
 
     const view = projectForPlayer(state, 'p1');
     const onInspectCard = vi.fn();
+    const onCommand = vi.fn();
 
     const { container } = render(
       <>
         <PlayedCardsArea view={view} inspectedPlayerId="p1" />
-        <PlayedCardGridOverlay view={view} canAct onInspectCard={onInspectCard} />
+        <PlayedCardGridOverlay
+          view={view}
+          canAct
+          onInspectCard={onInspectCard}
+          onCommand={onCommand}
+        />
       </>,
     );
 
@@ -858,18 +857,18 @@ describe('@maaars/web tabletop UI', () => {
       vi.useRealTimers();
     }
 
-    // Short tap on free usable card (Birds) opens "Are you sure?" confirm modal
+    // Short tap on free usable card (Birds) executes immediately without confirm modal
     fireEvent.click(within(gridOverlay).getByAltText('Birds'));
-    expect(useTabletopUiStore.getState().confirmDialog).toEqual({
-      kind: 'cardAction',
+    expect(useTabletopUiStore.getState().confirmDialog).toBeNull();
+    expect(onCommand).toHaveBeenCalledWith({
+      type: 'USE_CARD_ACTION',
+      playerId: 'p1',
       cardId: 'birds',
     });
 
-    // Short tap on M€-cost Tap card (Aquifer Pumping) switches straight to Player Mat payment mode
-    act(() => {
-      useTabletopUiStore.getState().setConfirmDialog(null);
-    });
-    fireEvent.click(within(gridOverlay).getByAltText('Aquifer Pumping'));
+    // Reopen Tap group: short tap on Steel-payable Tap card (Aquifer Pumping) opens payment tray
+    fireEvent.click(screen.getByTestId('played-group-tap'));
+    fireEvent.click(within(screen.getByTestId('played-card-grid-overlay')).getByAltText('Aquifer Pumping'));
     expect(useTabletopUiStore.getState().paymentTarget).toEqual({
       kind: 'cardAction',
       cardId: 'aquifer_pumping',
@@ -1050,10 +1049,10 @@ describe('@maaars/web tabletop UI', () => {
     expect(within(oppEventsOverlay).getByAltText('Asteroid')).toBeTruthy();
     fireEvent.keyDown(window, { key: 'Escape' });
 
-    // Top card of stack uses red-arrow cube while covered-below card keeps top-peek cube
+    // Both top and covered-below portrait cards in the Action pile place used cubes on the printed red arrow
     const tapStack = within(pileContainer).getByTestId('played-group-tap');
-    expect(tapStack.querySelector('[data-used-placement="top-peek"]')).toBeTruthy();
-    expect(tapStack.querySelector('[data-used-placement="red-arrow"]')).toBeTruthy();
+    expect(tapStack.querySelectorAll('[data-used-placement="top-peek"]')).toHaveLength(0);
+    expect(tapStack.querySelectorAll('[data-used-placement="red-arrow"]')).toHaveLength(2);
 
     // Uncovered CardView positions cube directly on calibrated red arrow coordinates
     const unmi = CARDS_BY_ID.united_nations_mars_initiative;
@@ -1252,15 +1251,13 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.getByTestId('mat-choice-well-plants')).toBeTruthy();
     expect(screen.queryByTestId('mat-choice-well-titanium')).toBeNull();
 
-    // Tapping Steel well opens "Are you sure?" modal and confirming runs USE_CARD_ACTION
+    // Tapping Steel well immediately runs USE_CARD_ACTION (no confirm modal)
     fireEvent.click(screen.getByTestId('mat-choice-well-steel'));
-    const confirmModal = screen.getByTestId('mat-choice-confirm-modal');
-    expect(confirmModal.textContent).toContain('Spend 1 steel to gain 7 M€');
-    fireEvent.click(within(confirmModal).getByRole('button', { name: 'Confirm' }));
+    expect(screen.queryByTestId('mat-choice-confirm-modal')).toBeNull();
     expect(screen.queryByTestId('card-mat-choice-overlay')).toBeNull();
     unmount();
 
-    // 3. Test Robinson Industries lowest production track choice -> mat-choice-prod-steel + confirm -> +1 Steel prod
+    // 3. Test Robinson Industries lowest production track choice -> instant 4 M€ pay -> mat-choice-prod-steel executes immediately
     state.actionsTakenThisTurn = 0;
     state.players[0].production = {
       megacredits: 2,
@@ -1277,21 +1274,16 @@ describe('@maaars/web tabletop UI', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
 
-    // Trigger Robinson Industries via Corp group -> pay 4 M€ -> emits chooseOption -> CardMatChoiceMapOverlay + glowing production tracks
+    // Trigger Robinson Industries via Corp group -> instant-pays 4 M€ -> CardMatChoiceMapOverlay + glowing production tracks
     fireEvent.click(screen.getByTestId('played-group-corp'));
     fireEvent.click(
       within(screen.getByTestId('played-card-grid-overlay')).getByAltText('Robinson Industries'),
     );
-    for (let i = 0; i < 4; i++) {
-      fireEvent.click(screen.getByTestId('payment-well-megacredits'));
-    }
-    fireEvent.click(screen.getByTestId('payment-confirm-btn'));
 
     expect(screen.getByTestId('card-mat-choice-overlay')).toBeTruthy();
     expect(screen.queryByTestId('contextual-sheet')).toBeNull();
     fireEvent.click(screen.getByTestId('mat-choice-prod-steel'));
-    const robConfirm = screen.getByTestId('mat-choice-confirm-modal');
-    fireEvent.click(within(robConfirm).getByRole('button', { name: 'Confirm' }));
+    expect(screen.queryByTestId('mat-choice-confirm-modal')).toBeNull();
     expect(screen.queryByTestId('card-mat-choice-overlay')).toBeNull();
 
     // 4. Test 2-up CardSelectPromptOverlay with single candidate (Extreme-Cold Fungus -> Add 2 microbes to Ants)
@@ -1444,17 +1436,11 @@ describe('@maaars/web tabletop UI', () => {
     fireBack();
     expect(screen.queryByTestId('played-card-grid-overlay')).toBeNull();
 
-    // 4. Played Grid (Tap) -> Electro Catapult (MatChoice) -> Steel Confirm -> Back (closes Confirm) -> Back (restores Played Grid) -> Back
+    // 4. Played Grid (Tap) -> Electro Catapult (MatChoice) -> Back (restores Played Grid) -> Back (closes Played Grid)
     fireEvent.click(screen.getByTestId('played-group-tap'));
     fireEvent.click(
       within(screen.getByTestId('played-card-grid-overlay')).getByAltText('Electro Catapult'),
     );
-    expect(screen.getByTestId('card-mat-choice-overlay')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('mat-choice-well-steel'));
-    expect(screen.getByTestId('mat-choice-confirm-modal')).toBeTruthy();
-
-    fireBack();
-    expect(screen.queryByTestId('mat-choice-confirm-modal')).toBeNull();
     expect(screen.getByTestId('card-mat-choice-overlay')).toBeTruthy();
 
     fireBack();
@@ -1464,17 +1450,9 @@ describe('@maaars/web tabletop UI', () => {
     fireBack();
     expect(screen.queryByTestId('played-card-grid-overlay')).toBeNull();
 
-    // 5. Zoomed Standard Projects -> Payment -> Back (restores Zoomed Standard Projects) -> Back (unzooms board)
+    // 5. Zoomed Standard Projects -> Back unzooms board
     fireEvent.click(screen.getByTestId('standard-projects-zoom-hitbox'));
     expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Standard Project: Power Plant' }));
-    expect(screen.getByTestId('card-payment-overlay')).toBeTruthy();
-    expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
-
-    fireBack();
-    expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
-    expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
-
     fireBack();
     expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
 
@@ -2046,40 +2024,23 @@ describe('@maaars/web tabletop UI', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
 
-    // 1. Milestones: 1st tap zooms in, 2nd tap opens payment (Cancel restores zoomed Milestones)
+    // 1. Milestones: 1st tap zooms in, 2nd tap instant-pays 8 M€ and claims Terraformer
     expect(screen.queryByRole('button', { name: 'Milestone: Terraformer' })).toBeNull();
     fireEvent.click(screen.getByTestId('milestones-zoom-hitbox'));
     expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Milestone: Terraformer' }));
     expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
-    expect(screen.getByTestId('card-payment-overlay')).toBeTruthy();
-    expect(screen.getByTestId('payment-progress').textContent).toBe('0 / 8 M€');
-
-    fireEvent.click(screen.getByTestId('payment-cancel-btn'));
     expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
-    expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
+    expect(screen.getByTestId('ms-icon-terraformer')).toBeTruthy();
 
-    // 2. Reset zoom -> Awards: 1st tap zooms in, 2nd tap opens payment & funds Landlord
-    act(() => {
-      useTabletopUiStore.getState().requestBoardZoomReset();
-    });
-    expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
+    // 2. Awards: 1st tap zooms in, 2nd tap instant-pays 8 M€ and funds Landlord
     expect(screen.queryByRole('button', { name: 'Award: Landlord' })).toBeNull();
 
     fireEvent.click(screen.getByTestId('awards-zoom-hitbox'));
     expect(useTabletopUiStore.getState().boardZoomed).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Award: Landlord' }));
-    expect(screen.getByTestId('card-payment-overlay')).toBeTruthy();
-    expect(screen.getByTestId('payment-progress').textContent).toBe('0 / 8 M€');
-
-    for (let i = 0; i < 8; i++) {
-      fireEvent.click(screen.getByTestId('payment-well-megacredits'));
-    }
-    expect(screen.getByTestId('payment-progress').textContent).toBe('8 / 8 M€');
-    fireEvent.click(screen.getByTestId('payment-confirm-btn'));
-
     expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
     expect(screen.getByTestId('aw-icon-landlord')).toBeTruthy();
   });
@@ -2189,13 +2150,10 @@ describe('@maaars/web tabletop UI', () => {
     // Initially no undo button visible
     expect(screen.queryByTestId('undo-action-btn')).toBeNull();
 
-    // 1. Play Deep Well Heating via Player Mat payment, then revert via floating Undo button
+    // 1. Play Deep Well Heating (0 Steel, M€ covers cost -> instant pay!), then revert via floating Undo button
     fireEvent.keyDown(window, { key: 'h' });
     fireEvent.click(within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Deep Well Heating'));
-    for (let i = 0; i < 13; i++) {
-      fireEvent.click(screen.getByTestId('payment-well-megacredits'));
-    }
-    fireEvent.click(screen.getByTestId('payment-confirm-btn'));
+    expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
     expect(screen.getByTestId('played-group-automated')).toBeTruthy();
 
     const undoBtn = screen.getByTestId('undo-action-btn');
@@ -2224,10 +2182,6 @@ describe('@maaars/web tabletop UI', () => {
     // 3. Ctrl+Z triggers Undo cleanly on desktop
     fireEvent.keyDown(window, { key: 'h' });
     fireEvent.click(within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Deep Well Heating'));
-    for (let i = 0; i < 13; i++) {
-      fireEvent.click(screen.getByTestId('payment-well-megacredits'));
-    }
-    fireEvent.click(screen.getByTestId('payment-confirm-btn'));
     expect(screen.getByTestId('undo-action-btn')).toBeTruthy();
 
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
@@ -2451,13 +2405,10 @@ describe('@maaars/web tabletop UI', () => {
       fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
       expect(screen.queryByTestId('tabletop-activity-layer')).toBeNull();
 
-      // Play Research -> triggers 2-card non-blocking draw showcase
+      // Play Research (instant-pays 11 M€) -> triggers 2-card non-blocking draw showcase
       fireEvent.keyDown(window, { key: 'h' });
       fireEvent.click(within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Research'));
-      for (let i = 0; i < 11; i++) {
-        fireEvent.click(screen.getByTestId('payment-well-megacredits'));
-      }
-      fireEvent.click(screen.getByTestId('payment-confirm-btn'));
+      expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
 
       const layer = screen.getByTestId('tabletop-activity-layer');
       expect(layer.className).toContain('pointer-events-none');
@@ -2486,5 +2437,50 @@ describe('@maaars/web tabletop UI', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('instant-pays M€-only costs for Helion when M€ covers cost, and opens payment tray when Helion needs Heat', () => {
+    // 1. Helion with 15 M€ + 8 Heat playing Power Plant (11 M€): pays 11 M€ instantly, keeps all 8 Heat
+    const richState = createGame({
+      seed: 'helion-instant-mc',
+      players: [{ id: 'p1', name: 'Alice', color: 'yellow' }],
+      options: { prelude: false, corporateEra: true },
+    });
+    richState.phase = 'ACTION_PHASE';
+    richState.players[0].corporationId = 'helion';
+    richState.players[0].stock.megacredits = 15;
+    richState.players[0].stock.heat = 8;
+    richState.players[0].hand = ['research']; // cost 11 M€, no steel/ti
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(richState));
+
+    const { unmount } = render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+    fireEvent.keyDown(window, { key: 'h' });
+    fireEvent.click(within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Research'));
+    expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
+    const afterRich = JSON.parse(localStorage.getItem('maaars:local-save-v1')!);
+    expect(afterRich.players[0].stock.megacredits).toBe(4);
+    expect(afterRich.players[0].stock.heat).toBe(8);
+    expect(afterRich.players[0].tableau).toContain('research');
+    unmount();
+
+    // 2. Helion with 6 M€ + 8 Heat playing Research (11 M€): needs Heat -> opens payment tray
+    const poorState = createGame({
+      seed: 'helion-needs-heat',
+      players: [{ id: 'p1', name: 'Alice', color: 'yellow' }],
+      options: { prelude: false, corporateEra: true },
+    });
+    poorState.phase = 'ACTION_PHASE';
+    poorState.players[0].corporationId = 'helion';
+    poorState.players[0].stock.megacredits = 6;
+    poorState.players[0].stock.heat = 8;
+    poorState.players[0].hand = ['research'];
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(poorState));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+    fireEvent.keyDown(window, { key: 'h' });
+    fireEvent.click(within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Research'));
+    expect(screen.getByTestId('card-payment-overlay')).toBeTruthy();
   });
 });

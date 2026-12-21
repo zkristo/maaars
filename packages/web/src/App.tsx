@@ -42,11 +42,13 @@ import { usePreloadActiveCardScans } from './hooks/usePreloadActiveCardScans';
 import { useTabletopUiStore } from './store/useTabletopUiStore';
 import {
   appendThrownCubes,
+  buildInstantMcPayment,
   computeNextWellAllocation,
   computePaidTotal,
   PaymentWellKey,
   removeWellUnitsFromThrownCubes,
   resolvePaymentContext,
+  shouldInstantPayWithMc,
   ThrownPaymentCube,
   trimPaymentExcess,
   ZERO_PAYMENT,
@@ -62,9 +64,7 @@ import {
   getPreCommitActionOptions,
 } from './utils/cardLayoutGeometry';
 import {
-  buildCardActionCommand,
   canActivateCardAction,
-  getCardActionCostInfo,
   viewToQueryState,
 } from './utils/viewHelpers';
 
@@ -799,11 +799,20 @@ export function App() {
   );
 
   const handleActivateHandCard = (card: CardDef, playable: boolean) => {
-    if (playable) {
-      setPaymentTarget({ kind: 'projectCard', cardId: card.id });
-    } else {
+    if (!playable) {
       setLightboxCard(card);
+      return;
     }
+    if (view) {
+      const target = { kind: 'projectCard' as const, cardId: card.id };
+      const ctx = resolvePaymentContext(view, target);
+      if (ctx && shouldInstantPayWithMc(ctx)) {
+        setHandOpen(false);
+        handleCommand(ctx.buildCommand(buildInstantMcPayment(ctx)));
+        return;
+      }
+    }
+    setPaymentTarget({ kind: 'projectCard', cardId: card.id });
   };
 
   const addOneCube = (well: PaymentWellKey): boolean => {
@@ -949,12 +958,6 @@ export function App() {
       }
     : null;
 
-  const confirmActionCard =
-    confirmDialog?.kind === 'cardAction' ? getCardOrThrow(confirmDialog.cardId) : null;
-  const confirmActionCostInfo = confirmActionCard
-    ? getCardActionCostInfo(confirmActionCard)
-    : null;
-
   let matChoiceSession: PlayerMatChoiceSession | null = null;
   let matChoiceOverlay: {
     card: CardDef;
@@ -986,14 +989,11 @@ export function App() {
         onPickResource: (res) => {
           const idx = idxByRes.get(res);
           if (idx === undefined) return;
-          setConfirmDialog({
-            kind: 'promptOption',
-            promptId: promptMatChoice.id,
+          handleCommand({
+            type: 'RESPOND_PROMPT',
             playerId: viewer.id,
-            cardId: matCard.id,
+            promptId: promptMatChoice.id,
             optionIndex: idx,
-            title: 'Increase Production?',
-            label: `Are you sure you want to ${promptMatChoice.options[idx].label.toLowerCase()}?`,
           });
         },
       };
@@ -1017,14 +1017,11 @@ export function App() {
         onPickResource: (res) => {
           const idx = idxByRes.get(res);
           if (idx === undefined) return;
-          setConfirmDialog({
-            kind: 'promptOption',
-            promptId: promptMatChoice.id,
+          handleCommand({
+            type: 'RESPOND_PROMPT',
             playerId: viewer.id,
-            cardId: matCard.id,
+            promptId: promptMatChoice.id,
             optionIndex: idx,
-            title: 'Activate Electro Catapult?',
-            label: `Are you sure you want to ${promptMatChoice.options[idx].label.replace(/\.$/, '')}?`,
           });
         },
       };
@@ -1047,11 +1044,12 @@ export function App() {
       onPickResource: (res) => {
         const chosen = optByRes.get(res);
         if (!chosen) return;
-        setConfirmDialog({
-          kind: 'cardActionOption',
+        setMatChoiceActionCardId(null);
+        handleCommand({
+          type: 'USE_CARD_ACTION',
+          playerId: viewer.id,
           cardId: preCommitMatChoiceCard.id,
           optionIndex: chosen.sourceOptionIndex,
-          label: `Are you sure you want to ${chosen.label.replace(/\.$/, '')}?`,
         });
       },
     };
@@ -1377,7 +1375,12 @@ export function App() {
       )}
 
       {/* Reusable 2-Up Scrollable Grid for Played Card Groups */}
-      <PlayedCardGridOverlay view={view} canAct={canAct} onInspectCard={setLightboxCard} />
+      <PlayedCardGridOverlay
+        view={view}
+        canAct={canAct}
+        onInspectCard={setLightboxCard}
+        onCommand={handleCommand}
+      />
 
       {/* Diegetic 2-Up Scrollable Grid for `selectCard` Prompts */}
       {promptSelectCardOverlay && (
@@ -1471,69 +1474,6 @@ export function App() {
           onUndo={canUndo ? handleUndo : undefined}
           undoLabel={undoLabel}
           onCommand={handleCommand}
-        />
-      )}
-
-      {/* Card Action Confirmation Modal */}
-      {confirmActionCard && confirmActionCostInfo && (
-        <ConfirmDialogModal
-          testId="card-action-confirm-modal"
-          title={`Use ${confirmActionCard.name}?`}
-          confirmTone="sky"
-          message={
-            confirmActionCostInfo.nonMcCostSummary
-              ? `Are you sure you want to spend ${confirmActionCostInfo.nonMcCostSummary} to activate ${confirmActionCard.name}? (${confirmActionCard.description})`
-              : `Are you sure you want to activate ${confirmActionCard.name}? (${confirmActionCard.description})`
-          }
-          onCancel={() => setConfirmDialog(null)}
-          onConfirm={() => {
-            const cmd = buildCardActionCommand(view, confirmActionCard);
-            setConfirmDialog(null);
-            setExpandedPlayedGroup(null);
-            if (cmd) handleCommand(cmd);
-          }}
-        />
-      )}
-
-      {/* Mat / Pre-Commit Option Action Confirmation Modal */}
-      {confirmDialog?.kind === 'cardActionOption' && viewer && (
-        <ConfirmDialogModal
-          testId="mat-choice-confirm-modal"
-          title={`Use ${getCardOrThrow(confirmDialog.cardId).name}?`}
-          confirmTone="amber"
-          message={confirmDialog.label}
-          onCancel={() => setConfirmDialog(null)}
-          onConfirm={() => {
-            const { cardId, optionIndex } = confirmDialog;
-            setConfirmDialog(null);
-            setMatChoiceActionCardId(null);
-            handleCommand({
-              type: 'USE_CARD_ACTION',
-              playerId: viewer.id,
-              cardId,
-              optionIndex,
-            });
-          }}
-        />
-      )}
-
-      {confirmDialog?.kind === 'promptOption' && (
-        <ConfirmDialogModal
-          testId="mat-choice-confirm-modal"
-          title={confirmDialog.title}
-          confirmTone="amber"
-          message={confirmDialog.label}
-          onCancel={() => setConfirmDialog(null)}
-          onConfirm={() => {
-            const { promptId, playerId, optionIndex } = confirmDialog;
-            setConfirmDialog(null);
-            handleCommand({
-              type: 'RESPOND_PROMPT',
-              playerId,
-              promptId,
-              optionIndex,
-            });
-          }}
         />
       )}
 

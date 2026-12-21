@@ -10,7 +10,6 @@ import {
   PlayerView,
 } from '@maaars/engine';
 import { useHoldRepeatAction } from '../hooks/useHoldRepeatAction';
-import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { PaymentWellKey } from '../utils/paymentHelpers';
 import { MAT_PROD_CUBE_PX } from '../utils/physicalProportions';
 import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
@@ -20,7 +19,6 @@ import {
   PlayerCube,
   ResourceCubeCluster,
 } from './BoardCubes';
-import { ConfirmDialogModal } from './ConfirmDialogModal';
 import { PLAYER_COLOR_HEX, ResourceBadge } from './ResourceIcons';
 
 export { decomposeResourceCubes };
@@ -344,8 +342,6 @@ export const PlayerBoardMat: React.FC<{
 }) => {
   const [bgStage, setBgStage] = useState<'wsrv' | 'direct' | 'metal'>('wsrv');
 
-  const confirmDialog = useTabletopUiStore((s) => s.confirmDialog);
-  const setConfirmDialog = useTabletopUiStore((s) => s.setConfirmDialog);
   const { getHandlers: getWellHoldHandlers } = useHoldRepeatAction<PaymentWellKey>({
     onStep: (well) => paymentSession?.onAddOneCube(well) ?? false,
     resetKey: Boolean(paymentSession),
@@ -392,13 +388,6 @@ export const PlayerBoardMat: React.FC<{
     bgStage === 'wsrv'
       ? buildWsrvAssetUrl(TABLETOP_ASSET_URLS.playerBoard, 1400, 88)
       : TABLETOP_ASSET_URLS.playerBoard;
-
-  const conversionDialogKind =
-    confirmDialog?.kind === 'convertPlants' && confirmDialog.playerId === inspected.id
-      ? 'plants'
-      : confirmDialog?.kind === 'convertHeat' && confirmDialog.playerId === inspected.id
-        ? 'heat'
-        : null;
 
   return (
     <section
@@ -459,8 +448,8 @@ export const PlayerBoardMat: React.FC<{
           paymentSession={paymentSession}
           matChoiceSession={matChoiceSession}
           onRequestConversion={(kind) =>
-            setConfirmDialog({
-              kind: kind === 'heat' ? 'convertHeat' : 'convertPlants',
+            onCommand?.({
+              type: kind === 'heat' ? 'CONVERT_HEAT' : 'CONVERT_PLANTS',
               playerId: inspected.id,
             })
           }
@@ -573,10 +562,7 @@ export const PlayerBoardMat: React.FC<{
                         }
                         onClick={() => {
                           if (canConvertPlants) {
-                            setConfirmDialog({
-                              kind: 'convertPlants',
-                              playerId: inspected.id,
-                            });
+                            onCommand?.({ type: 'CONVERT_PLANTS', playerId: inspected.id });
                           }
                         }}
                         className={`absolute inset-0 z-10 h-full w-full bg-transparent ${
@@ -597,10 +583,7 @@ export const PlayerBoardMat: React.FC<{
                         }
                         onClick={() => {
                           if (canConvertHeat) {
-                            setConfirmDialog({
-                              kind: 'convertHeat',
-                              playerId: inspected.id,
-                            });
+                            onCommand?.({ type: 'CONVERT_HEAT', playerId: inspected.id });
                           }
                         }}
                         className={`absolute inset-0 z-10 h-full w-full bg-transparent ${
@@ -725,28 +708,6 @@ export const PlayerBoardMat: React.FC<{
             );
           })}
         </div>
-      )}
-
-      {/* Confirmation Dialog for Full-Well Plant / Heat Conversion */}
-      {conversionDialogKind && (
-        <ConfirmDialogModal
-          testId="conversion-confirm-modal"
-          title={
-            conversionDialogKind === 'heat' ? 'Increase Temperature?' : 'Place Greenery?'
-          }
-          message={
-            conversionDialogKind === 'heat'
-              ? 'Are you sure you want to spend 8 Heat to raise Temperature (+2°C)?'
-              : `Are you sure you want to spend ${plantCost} Plants to place a Greenery tile?`
-          }
-          onCancel={() => setConfirmDialog(null)}
-          onConfirm={() => {
-            const cmdType =
-              conversionDialogKind === 'heat' ? 'CONVERT_HEAT' : 'CONVERT_PLANTS';
-            setConfirmDialog(null);
-            onCommand?.({ type: cmdType, playerId: inspected.id });
-          }}
-        />
       )}
     </section>
   );

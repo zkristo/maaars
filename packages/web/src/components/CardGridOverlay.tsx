@@ -15,6 +15,12 @@ import {
 } from '../utils/cardLayoutGeometry';
 import { computeBoardScoringHighlights } from '../utils/finalScoringHelpers';
 import {
+  buildInstantMcPayment,
+  resolvePaymentContext,
+  shouldInstantPayWithMc,
+} from '../utils/paymentHelpers';
+import {
+  buildCardActionCommand,
   canActivateCardAction,
   cardHasRepeatableAction,
   getCardActionCostInfo,
@@ -221,13 +227,13 @@ export const PlayedCardGridOverlay: React.FC<{
   view: PlayerView;
   canAct: boolean;
   onInspectCard: (card: CardDef) => void;
-}> = ({ view, canAct, onInspectCard }) => {
+  onCommand?: (cmd: PlayerCommand) => void;
+}> = ({ view, canAct, onInspectCard, onCommand }) => {
   const expandedPlayedGroup = useTabletopUiStore((s) => s.expandedPlayedGroup);
   const setExpandedPlayedGroup = useTabletopUiStore((s) => s.setExpandedPlayedGroup);
   const setPaymentTarget = useTabletopUiStore((s) => s.setPaymentTarget);
   const setActionChoiceCardId = useTabletopUiStore((s) => s.setActionChoiceCardId);
   const setMatChoiceActionCardId = useTabletopUiStore((s) => s.setMatChoiceActionCardId);
-  const setConfirmDialog = useTabletopUiStore((s) => s.setConfirmDialog);
 
   const { consumeLongPress, makeItemHandlers } = useCardGridPressHandlers(
     onInspectCard,
@@ -282,9 +288,18 @@ export const PlayedCardGridOverlay: React.FC<{
 
     const costInfo = getCardActionCostInfo(card);
     if (costInfo.mcCost > 0) {
-      setPaymentTarget({ kind: 'cardAction', cardId: card.id });
-    } else {
-      setConfirmDialog({ kind: 'cardAction', cardId: card.id });
+      const target = { kind: 'cardAction' as const, cardId: card.id };
+      const ctx = resolvePaymentContext(view, target);
+      if (ctx && shouldInstantPayWithMc(ctx) && onCommand) {
+        setExpandedPlayedGroup(null);
+        onCommand(ctx.buildCommand(buildInstantMcPayment(ctx)));
+      } else {
+        setPaymentTarget(target);
+      }
+    } else if (onCommand) {
+      const cmd = buildCardActionCommand(view, card);
+      setExpandedPlayedGroup(null);
+      if (cmd) onCommand(cmd);
     }
   };
 
@@ -418,25 +433,24 @@ export const CardSelectPromptOverlay: React.FC<{
       const chosen = getCardOrThrow(pickedCards[0]);
       const check = canPlayProjectCard(queryState, viewer.id, chosen);
       if (check.effectiveCost > 0) {
-        const reserveHeat = chosen.id === 'local_heat_trapping' ? 5 : 0;
-        const caps = getPaymentCapabilities(queryState, viewer.id, {
-          cost: check.effectiveCost,
-          tags: chosen.tags,
-          reserveHeat,
-        });
-        const hasAltResource =
-          (caps.canUseSteel && viewer.stock.steel > 0) ||
-          (caps.canUseTitanium && viewer.stock.titanium > 0) ||
-          (caps.canUseHeat && Math.max(0, viewer.stock.heat - reserveHeat) > 0) ||
-          (caps.microbeValue > 0 && caps.availableMicrobes > 0);
-        if (hasAltResource) {
-          setPaymentTarget({
-            kind: 'promptCardPlay',
-            promptId: prompt.id,
-            cardId: chosen.id,
-          });
+        const target = {
+          kind: 'promptCardPlay' as const,
+          promptId: prompt.id,
+          cardId: chosen.id,
+        };
+        const ctx = resolvePaymentContext(view, target);
+        if (ctx && !shouldInstantPayWithMc(ctx)) {
+          setPaymentTarget(target);
           return;
         }
+        onCommand({
+          type: 'RESPOND_PROMPT',
+          playerId: viewer.id,
+          promptId: prompt.id,
+          cardIds: pickedCards,
+          payment: ctx ? buildInstantMcPayment(ctx) : undefined,
+        });
+        return;
       }
     }
 

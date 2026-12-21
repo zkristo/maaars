@@ -49,6 +49,30 @@ export interface ResolvedPaymentContext {
 }
 
 /**
+ * Returns true when a payment can be submitted immediately with M€ alone:
+ * no non-heat alternative currency (steel, titanium, or payment microbes) is eligible
+ * with available stock, and M€ stock covers the full cost.
+ * Helion's Heat does not block instant M€ payment because Heat has dual purpose
+ * (raising temperature as well as spending) while M€ only buys things.
+ */
+export function shouldInstantPayWithMc(ctx: ResolvedPaymentContext): boolean {
+  if (ctx.cost <= 0) return true;
+  const hasNonHeatAlt =
+    ctx.maxAmounts.steel > 0 ||
+    ctx.maxAmounts.titanium > 0 ||
+    (ctx.caps.microbeValue > 0 && ctx.caps.availableMicrobes > 0);
+  if (hasNonHeatAlt) return false;
+  return ctx.maxAmounts.megacredits >= ctx.cost;
+}
+
+/**
+ * Build a pure-M€ PaymentSpec covering the resolved payment cost.
+ */
+export function buildInstantMcPayment(ctx: ResolvedPaymentContext): PaymentSpec {
+  return { ...ZERO_PAYMENT, megacredits: ctx.cost };
+}
+
+/**
  * Compute total M€ value covered by the current payment cube allocation.
  */
 export function computePaidTotal(

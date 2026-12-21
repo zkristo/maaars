@@ -58,6 +58,11 @@ import {
   TABLETOP_ASSET_URLS,
 } from '../utils/tabletopAssets';
 import { computeBoardScoringHighlights } from '../utils/finalScoringHelpers';
+import {
+  buildInstantMcPayment,
+  resolvePaymentContext,
+  shouldInstantPayWithMc,
+} from '../utils/paymentHelpers';
 import { viewToQueryState } from '../utils/viewHelpers';
 import {
   BOARD_PLAYER_CUBE_SIZE,
@@ -65,7 +70,6 @@ import {
   renderPlayerCubeSvg,
   renderWhiteGlobalCubeSvg,
 } from './BoardCubes';
-import { ConfirmDialogModal } from './ConfirmDialogModal';
 import { renderCapitalTileSvg, renderSpecialTileSvg } from './SpecialBoardTiles';
 
 export const MarsBoardStage: React.FC<{
@@ -116,8 +120,6 @@ export const MarsBoardStage: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.id, lastLogId, tileSignature]);
 
-  const confirmDialog = useTabletopUiStore((s) => s.confirmDialog);
-  const setConfirmDialog = useTabletopUiStore((s) => s.setConfirmDialog);
   const setPaymentTarget = useTabletopUiStore((s) => s.setPaymentTarget);
 
   const {
@@ -802,19 +804,26 @@ export const MarsBoardStage: React.FC<{
                 aria-label={`Standard Project: ${sp.name}`}
                 onClick={() => {
                   if (!legal || !viewer || ignoreNextClickRef.current) return;
+                  resetCamera();
                   if (isSellPatents) {
-                    setConfirmDialog({ kind: 'sellPatents', playerId: viewer.id });
+                    onCommand({
+                      type: 'STANDARD_PROJECT',
+                      playerId: viewer.id,
+                      projectId: 'sell_patents',
+                    });
+                    return;
+                  }
+                  const target = { kind: 'standardProject' as const, projectId: sp.id };
+                  const ctx = resolvePaymentContext(view, target);
+                  if (ctx && shouldInstantPayWithMc(ctx)) {
+                    onCommand(ctx.buildCommand(buildInstantMcPayment(ctx)));
                   } else {
-                    resetCamera();
-                    setPaymentTarget(
-                      { kind: 'standardProject', projectId: sp.id },
-                      {
-                        returnTo: {
-                          kind: 'boardZoom',
-                          camera: STANDARD_PROJECTS_CAMERA,
-                        },
+                    setPaymentTarget(target, {
+                      returnTo: {
+                        kind: 'boardZoom',
+                        camera: STANDARD_PROJECTS_CAMERA,
                       },
-                    );
+                    });
                   }
                 }}
                 className={legal ? 'cursor-pointer' : 'cursor-default'}
@@ -931,15 +940,18 @@ export const MarsBoardStage: React.FC<{
                     onClick={() => {
                       if (!claimable || !viewer || ignoreNextClickRef.current) return;
                       resetCamera();
-                      setPaymentTarget(
-                        { kind: 'milestone', milestoneId: def.id },
-                        {
+                      const target = { kind: 'milestone' as const, milestoneId: def.id };
+                      const ctx = resolvePaymentContext(view, target);
+                      if (ctx && shouldInstantPayWithMc(ctx)) {
+                        onCommand(ctx.buildCommand(buildInstantMcPayment(ctx)));
+                      } else {
+                        setPaymentTarget(target, {
                           returnTo: {
                             kind: 'boardZoom',
                             camera: MILESTONES_CAMERA,
                           },
-                        },
-                      );
+                        });
+                      }
                     }}
                     className={claimable ? 'cursor-pointer' : 'cursor-default'}
                   >
@@ -1062,15 +1074,18 @@ export const MarsBoardStage: React.FC<{
                         return;
                       }
                       resetCamera();
-                      setPaymentTarget(
-                        { kind: 'award', awardId: def.id },
-                        {
+                      const target = { kind: 'award' as const, awardId: def.id };
+                      const ctx = resolvePaymentContext(view, target);
+                      if (ctx && shouldInstantPayWithMc(ctx)) {
+                        onCommand(ctx.buildCommand(buildInstantMcPayment(ctx)));
+                      } else {
+                        setPaymentTarget(target, {
                           returnTo: {
                             kind: 'boardZoom',
                             camera: AWARDS_CAMERA,
                           },
-                        },
-                      );
+                        });
+                      }
                     }}
                     className={canFund ? 'cursor-pointer' : 'cursor-default'}
                   >
@@ -1112,9 +1127,9 @@ export const MarsBoardStage: React.FC<{
             ? () => {
                 if (ignoreNextClickRef.current || !viewer) return;
                 if (canPassGen) {
-                  setConfirmDialog({ kind: 'genAction', action: 'pass', playerId: viewer.id });
+                  onCommand({ type: 'PASS_GENERATION', playerId: viewer.id });
                 } else if (canEndTurn) {
-                  setConfirmDialog({ kind: 'genAction', action: 'end', playerId: viewer.id });
+                  onCommand({ type: 'END_TURN', playerId: viewer.id });
                 }
               }
             : undefined
@@ -1494,47 +1509,6 @@ export const MarsBoardStage: React.FC<{
           </div>
         </div>
       )}
-
-      {confirmDialog?.kind === 'genAction' &&
-        viewer &&
-        confirmDialog.playerId === viewer.id && (
-          <ConfirmDialogModal
-            testId="gen-pass-confirm-modal"
-            title={confirmDialog.action === 'pass' ? 'Pass Generation?' : 'End Turn?'}
-            message={
-              confirmDialog.action === 'pass'
-                ? 'Are you sure you want to pass for the rest of this generation?'
-                : 'Are you sure you want to end your turn?'
-            }
-            onCancel={() => setConfirmDialog(null)}
-            onConfirm={() => {
-              const cmdType =
-                confirmDialog.action === 'pass' ? 'PASS_GENERATION' : 'END_TURN';
-              setConfirmDialog(null);
-              onCommand({ type: cmdType, playerId: viewer.id });
-            }}
-          />
-        )}
-
-      {confirmDialog?.kind === 'sellPatents' &&
-        viewer &&
-        confirmDialog.playerId === viewer.id && (
-          <ConfirmDialogModal
-            testId="sell-patents-confirm-modal"
-            title="Sell Patents?"
-            message="Are you sure you want to use Sell Patents to discard cards from hand for 1 M€ each?"
-            onCancel={() => setConfirmDialog(null)}
-            onConfirm={() => {
-              setConfirmDialog(null);
-              resetCamera();
-              onCommand({
-                type: 'STANDARD_PROJECT',
-                playerId: viewer.id,
-                projectId: 'sell_patents',
-              });
-            }}
-          />
-        )}
     </main>
   );
 };

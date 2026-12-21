@@ -286,9 +286,9 @@ export const CardView: React.FC<CardViewProps> = ({
   const imgLoading = isFullInspect || size === 'carousel' ? 'eager' : 'lazy';
   const hasDiscount =
     effectiveCost !== undefined && card.cost !== undefined && effectiveCost !== card.cost;
-  const hasLeftActionOverlay = Boolean(actionUsed);
 
   const isTopPeekOnly = Boolean(stacked && coveredBelow);
+  const useTopPeekForAction = Boolean(isTopPeekOnly && isLandscape);
   const redArrowPos = getCardRedArrowPos(card);
   const playerCubeCqw = isLandscape
     ? CARD_LANDSCAPE_CUBE_CQW.player
@@ -297,7 +297,7 @@ export const CardView: React.FC<CardViewProps> = ({
   const resourceStyle: React.CSSProperties = isTopPeekOnly
     ? {
         top: '3.5%',
-        left: hasLeftActionOverlay ? (isLandscape ? '15%' : '20%') : '4.5%',
+        left: useTopPeekForAction && actionUsed ? '15%' : '4.5%',
         right: '4.5%',
       }
     : { bottom: '4%', left: '5%', right: '5%' };
@@ -398,9 +398,9 @@ export const CardView: React.FC<CardViewProps> = ({
 
           {actionUsed && (
             <div
-              data-used-placement={isTopPeekOnly ? 'top-peek' : 'red-arrow'}
+              data-used-placement={useTopPeekForAction ? 'top-peek' : 'red-arrow'}
               style={
-                isTopPeekOnly
+                useTopPeekForAction
                   ? { left: '4.5%', top: '3.5%' }
                   : {
                       left: `${redArrowPos.leftPct}%`,
