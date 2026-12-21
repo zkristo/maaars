@@ -5,6 +5,7 @@ import {
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
+import { Undo2 } from 'lucide-react';
 import {
   buildCardActionCommand,
   canActivateCardAction,
@@ -18,6 +19,8 @@ export const RightContextRail: React.FC<{
   canAct: boolean;
   mode?: 'full' | 'sheet' | 'actionsOnly';
   onInspectCard: (card: CardDef) => void;
+  onUndo?: () => void;
+  undoLabel?: string | null;
   onCommand: (cmd: PlayerCommand) => void;
 }> = ({
   view,
@@ -25,6 +28,8 @@ export const RightContextRail: React.FC<{
   canAct,
   mode = 'full',
   onInspectCard,
+  onUndo,
+  undoLabel,
   onCommand,
 }) => {
   const showPromptAndPlay = mode === 'full' || mode === 'sheet';
@@ -80,7 +85,22 @@ export const RightContextRail: React.FC<{
       {/* 1. Active Pending Prompt */}
       {showPromptAndPlay && prompt && viewer && (
         <div className="rounded-lg border-2 border-amber-400 bg-amber-950/35 p-2.5 shadow-lg">
-          <div className="text-xs font-extrabold text-amber-200">{prompt.title}</div>
+          <div className="flex items-start justify-between gap-2">
+            <div className="text-xs font-extrabold text-amber-200">{prompt.title}</div>
+            {onUndo && (
+              <button
+                type="button"
+                data-testid="prompt-undo-btn"
+                aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
+                title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
+                onClick={onUndo}
+                className="flex shrink-0 items-center gap-1 rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 font-display text-[10px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
+              >
+                <Undo2 className="h-3 w-3" />
+                <span>Undo</span>
+              </button>
+            )}
+          </div>
 
           {prompt.kind === 'selectSpace' && (
             <p className="mt-1 text-[11px] text-amber-100/85">
@@ -337,8 +357,23 @@ export const RightContextRail: React.FC<{
       {/* 2. Final Greenery Prompt */}
       {showPromptAndPlay && !prompt && view.phase === 'FINAL_GREENERY_PHASE' && canAct && viewer && (
         <div className="rounded-lg border-2 border-emerald-500/70 bg-emerald-950/35 p-2.5">
-          <div className="text-xs font-extrabold text-emerald-200">
-            Final Greenery Conversions
+          <div className="flex items-start justify-between gap-2">
+            <div className="text-xs font-extrabold text-emerald-200">
+              Final Greenery Conversions
+            </div>
+            {onUndo && (
+              <button
+                type="button"
+                data-testid="prompt-undo-btn"
+                aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
+                title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
+                onClick={onUndo}
+                className="flex shrink-0 items-center gap-1 rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 font-display text-[10px] font-bold uppercase tracking-wide text-zinc-200 hover:border-emerald-400 hover:text-white"
+              >
+                <Undo2 className="h-3 w-3" />
+                <span>Undo</span>
+              </button>
+            )}
           </div>
           <p className="mt-1 text-[11px] text-zinc-300">
             Convert remaining plants into greeneries (no O₂ / TR gain).

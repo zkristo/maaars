@@ -6,7 +6,7 @@ import {
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
-import { X } from 'lucide-react';
+import { Undo2, X } from 'lucide-react';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import {
   cardActionHasCardChoice,
@@ -330,8 +330,10 @@ export const CardSelectPromptOverlay: React.FC<{
   view: PlayerView;
   prompt: Extract<NonNullable<PlayerView['pendingPrompt']>, { kind: 'selectCard' }>;
   onInspectCard: (card: CardDef) => void;
+  onUndo?: () => void;
+  undoLabel?: string | null;
   onCommand: (cmd: PlayerCommand) => void;
-}> = ({ view, prompt, onInspectCard, onCommand }) => {
+}> = ({ view, prompt, onInspectCard, onUndo, undoLabel, onCommand }) => {
   const [pickedCards, setPickedCards] = useState<string[]>([]);
   const [heatToSpend, setHeatToSpend] = useState<number>(0);
   const setPaymentTarget = useTabletopUiStore((s) => s.setPaymentTarget);
@@ -447,6 +449,21 @@ export const CardSelectPromptOverlay: React.FC<{
           ? prompt.minSelect
           : `${prompt.minSelect}–${prompt.maxSelect}`
       }${prompt.buyCost ? ` (${prompt.buyCost} M€ each)` : ''} · Hold card to inspect`}
+      rightSlot={
+        onUndo ? (
+          <button
+            type="button"
+            data-testid="modal-undo-btn"
+            aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
+            title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
+            onClick={onUndo}
+            className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+            <span>Undo</span>
+          </button>
+        ) : undefined
+      }
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold text-zinc-400">

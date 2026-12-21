@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { CardDef } from '@maaars/cards';
 import { PlayerColor } from '@maaars/engine';
-import { X } from 'lucide-react';
+import { Undo2, X } from 'lucide-react';
 import { getCardChoiceHotzones } from '../utils/cardLayoutGeometry';
 import { CardView } from './CardView';
 
@@ -26,6 +26,8 @@ export const CardChoiceOverlay: React.FC<{
   actionUsed?: boolean;
   playerColor?: PlayerColor;
   onCancel?: () => void;
+  onUndo?: () => void;
+  undoLabel?: string | null;
 }> = ({
   card,
   title,
@@ -35,6 +37,8 @@ export const CardChoiceOverlay: React.FC<{
   actionUsed = false,
   playerColor = 'yellow',
   onCancel,
+  onUndo,
+  undoLabel,
 }) => {
   useEffect(() => {
     if (!onCancel) return;
@@ -75,7 +79,7 @@ export const CardChoiceOverlay: React.FC<{
             </div>
             <div className="truncate text-[11px] text-zinc-300">{subtitle}</div>
           </div>
-          {onCancel && (
+          {onCancel ? (
             <button
               type="button"
               data-testid="card-choice-cancel-btn"
@@ -85,7 +89,19 @@ export const CardChoiceOverlay: React.FC<{
             >
               <X className="h-4 w-4" />
             </button>
-          )}
+          ) : onUndo ? (
+            <button
+              type="button"
+              data-testid="modal-undo-btn"
+              aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
+              title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
+              onClick={onUndo}
+              className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              <span>Undo</span>
+            </button>
+          ) : null}
         </div>
 
         <div
@@ -156,6 +172,8 @@ export const CardMatChoiceMapOverlay: React.FC<{
   actionUsed?: boolean;
   playerColor?: PlayerColor;
   onCancel?: () => void;
+  onUndo?: () => void;
+  undoLabel?: string | null;
 }> = ({
   card,
   title,
@@ -164,6 +182,8 @@ export const CardMatChoiceMapOverlay: React.FC<{
   actionUsed = false,
   playerColor = 'yellow',
   onCancel,
+  onUndo,
+  undoLabel,
 }) => {
   const isLandscape = card.type === 'corporation' || card.type === 'prelude';
 
@@ -204,7 +224,7 @@ export const CardMatChoiceMapOverlay: React.FC<{
             {title}
           </div>
           <p className="text-[11px] leading-snug text-zinc-200">{subtitle}</p>
-          {onCancel && (
+          {onCancel ? (
             <button
               type="button"
               data-testid="mat-choice-cancel-btn"
@@ -213,7 +233,19 @@ export const CardMatChoiceMapOverlay: React.FC<{
             >
               Cancel
             </button>
-          )}
+          ) : onUndo ? (
+            <button
+              type="button"
+              data-testid="modal-undo-btn"
+              aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
+              title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
+              onClick={onUndo}
+              className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 py-1 text-[11px] font-bold text-zinc-200 hover:border-amber-400 hover:text-white"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              <span>Undo</span>
+            </button>
+          ) : null}
         </div>
       </div>
     </div>

@@ -2153,4 +2153,79 @@ describe('@maaars/web tabletop UI', () => {
     fireEvent.touchEnd(tapGroup, { changedTouches: [{ clientX: 82, clientY: 565 }] });
     expect(handOverlay.getAttribute('data-hand-open')).toBe('true');
   });
+
+  it('supports dedicated Undo button, mandatory prompt Undo, and Ctrl+Z shortcut without changing Back navigation', () => {
+    const state = createGame({
+      seed: 'ui-undo-flow',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.activePlayerIndex = 0;
+    state.players[0].corporationId = 'credicor';
+    state.players[0].stock = {
+      megacredits: 25,
+      steel: 0,
+      titanium: 0,
+      plants: 0,
+      energy: 0,
+      heat: 8,
+    };
+    state.players[0].hand = ['deep_well_heating'];
+    state.players[0].tableau = ['extreme_cold_fungus', 'ants'];
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(state));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+
+    // Initially no undo button visible
+    expect(screen.queryByTestId('undo-action-btn')).toBeNull();
+
+    // 1. Play Deep Well Heating via Player Mat payment, then revert via floating Undo button
+    fireEvent.keyDown(window, { key: 'h' });
+    fireEvent.click(within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Deep Well Heating'));
+    for (let i = 0; i < 13; i++) {
+      fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+    }
+    fireEvent.click(screen.getByTestId('payment-confirm-btn'));
+    expect(screen.getByTestId('played-group-automated')).toBeTruthy();
+
+    const undoBtn = screen.getByTestId('undo-action-btn');
+    expect(undoBtn.getAttribute('aria-label')).toBe('Undo Play Deep Well Heating');
+    fireEvent.click(undoBtn);
+    expect(screen.queryByTestId('played-group-automated')).toBeNull();
+    expect(screen.queryByTestId('undo-action-btn')).toBeNull();
+    const afterPlayUndo = JSON.parse(localStorage.getItem('maaars:local-save-v1')!);
+    expect(afterPlayUndo.players[0].stock.megacredits).toBe(25);
+    expect(afterPlayUndo.players[0].hand).toContain('deep_well_heating');
+
+    // 2. Mandatory selectCard prompt exposes modal Undo button to cancel back cleanly
+    fireEvent.click(screen.getByTestId('played-group-tap'));
+    fireEvent.click(
+      within(screen.getByTestId('played-card-grid-overlay')).getByAltText('Extreme-Cold Fungus'),
+    );
+    fireEvent.click(screen.getByTestId('card-choice-zone-1'));
+    expect(screen.getByTestId('card-select-prompt-overlay')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('modal-undo-btn'));
+    expect(screen.queryByTestId('card-select-prompt-overlay')).toBeNull();
+    expect(screen.queryByTestId('undo-action-btn')).toBeNull();
+    const afterPromptUndo = JSON.parse(localStorage.getItem('maaars:local-save-v1')!);
+    expect(afterPromptUndo.players[0].usedActionCardIds).not.toContain('extreme_cold_fungus');
+
+    // 3. Ctrl+Z triggers Undo cleanly on desktop
+    fireEvent.keyDown(window, { key: 'h' });
+    fireEvent.click(within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Deep Well Heating'));
+    for (let i = 0; i < 13; i++) {
+      fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+    }
+    fireEvent.click(screen.getByTestId('payment-confirm-btn'));
+    expect(screen.getByTestId('undo-action-btn')).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(screen.queryByTestId('played-group-automated')).toBeNull();
+    expect(screen.queryByTestId('undo-action-btn')).toBeNull();
+  });
 });

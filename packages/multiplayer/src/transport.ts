@@ -15,6 +15,7 @@ import {
   RoomLobbyState,
   ServerMessage,
 } from './protocol';
+import { describeCommandLabel, MAX_LOCAL_UNDO, UndoEntry } from './undo';
 
 const LOCAL_SAVE_KEY = 'maaars:local-save-v1';
 
@@ -24,6 +25,7 @@ export interface GameTransport {
   getSnapshot(): GameSessionSnapshot;
   subscribe(listener: SnapshotListener): () => void;
   sendCommand(command: PlayerCommand): void;
+  undo(): void;
   clearError(): void;
   disconnect(): void;
 }
@@ -65,6 +67,7 @@ export class LocalTransport implements GameTransport {
   private preferredViewerId: string | null = null;
   private listeners = new Set<SnapshotListener>();
   private error: string | null = null;
+  private undoStack: UndoEntry[] = [];
 
   constructor(initialState: GameState, options?: { sandbox?: boolean }) {
     this.sandbox = options?.sandbox ?? false;
@@ -182,6 +185,7 @@ export class LocalTransport implements GameTransport {
 
   replaceState(nextState: GameState): void {
     const cloned = JSON.parse(JSON.stringify(nextState)) as GameState;
+    this.undoStack = [];
     this.state = cloned;
     this.error = null;
     if (
@@ -195,12 +199,25 @@ export class LocalTransport implements GameTransport {
   }
 
   mutateState(updater: (draft: GameState) => void): void {
+    const before = structuredClone(this.state);
     const draft = JSON.parse(JSON.stringify(this.state)) as GameState;
     updater(draft);
+    this.pushUndo({
+      state: before,
+      actorId: this.resolveViewerId(),
+      label: 'Dev edit',
+    });
     this.state = draft;
     this.error = null;
     this.persistLocal();
     this.emit();
+  }
+
+  private pushUndo(entry: UndoEntry): void {
+    this.undoStack.push(entry);
+    if (this.undoStack.length > MAX_LOCAL_UNDO) {
+      this.undoStack.shift();
+    }
   }
 
   exportJson(): string {
@@ -219,6 +236,8 @@ export class LocalTransport implements GameTransport {
       lobby: null,
       view: projectForPlayer(this.state, viewerId),
       error: this.error,
+      canUndo: this.undoStack.length > 0,
+      undoLabel: this.undoStack[this.undoStack.length - 1]?.label ?? null,
     };
   }
 
@@ -236,7 +255,13 @@ export class LocalTransport implements GameTransport {
   sendCommand(command: PlayerCommand): void {
     try {
       this.error = null;
+      const before = structuredClone(this.state);
       const next = step(this.state, command).state;
+      this.pushUndo({
+        state: before,
+        actorId: command.playerId,
+        label: describeCommandLabel(command),
+      });
       this.state = this.drainBots(next);
       this.persistLocal();
       this.emit();
@@ -244,6 +269,15 @@ export class LocalTransport implements GameTransport {
       this.error = err instanceof Error ? err.message : 'Invalid command.';
       this.emit();
     }
+  }
+
+  undo(): void {
+    const entry = this.undoStack.pop();
+    if (!entry) return;
+    this.error = null;
+    this.state = entry.state;
+    this.persistLocal();
+    this.emit();
   }
 
   clearError(): void {
@@ -274,6 +308,8 @@ export class PartyTransport implements GameTransport {
       lobby: null,
       view: null,
       error: null,
+      canUndo: false,
+      undoLabel: null,
     };
 
     const tokenKey = `maaars:room:${cleanCode}:token`;
@@ -321,6 +357,8 @@ export class PartyTransport implements GameTransport {
             status: 'playing',
             view: msg.view,
             error: null,
+            canUndo: Boolean(msg.canUndo),
+            undoLabel: msg.undoLabel ?? null,
           };
           break;
         }
@@ -381,6 +419,10 @@ export class PartyTransport implements GameTransport {
 
   sendCommand(command: PlayerCommand): void {
     this.sendRaw({ type: 'COMMAND', command });
+  }
+
+  undo(): void {
+    this.sendRaw({ type: 'UNDO' });
   }
 
   clearError(): void {

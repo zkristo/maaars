@@ -49,6 +49,9 @@ export type ClientMessage =
     }
   | {
       type: 'REQUEST_SYNC';
+    }
+  | {
+      type: 'UNDO';
     };
 
 export type ServerMessage =
@@ -65,6 +68,8 @@ export type ServerMessage =
   | {
       type: 'GAME_VIEW';
       view: PlayerView;
+      canUndo?: boolean;
+      undoLabel?: string | null;
     }
   | {
       type: 'ERROR';
@@ -82,4 +87,6 @@ export interface GameSessionSnapshot {
   lobby: RoomLobbyState | null;
   view: PlayerView | null;
   error: string | null;
+  canUndo: boolean;
+  undoLabel: string | null;
 }

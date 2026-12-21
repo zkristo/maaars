@@ -8,6 +8,12 @@ import {
   step,
 } from '@maaars/engine';
 import { ClientMessage, RoomLobbyState, ServerMessage } from './protocol';
+import {
+  commandRevealedHiddenInfo,
+  describeCommandLabel,
+  MAX_ONLINE_UNDO,
+  UndoEntry,
+} from './undo';
 
 interface StoredRoomData {
   lobby: RoomLobbyState;
@@ -22,6 +28,7 @@ function makeToken(): string {
 export default class MaaarsPartyServer implements Party.Server {
   private data: StoredRoomData | null = null;
   private connToPlayer = new Map<string, string | null>();
+  private undoStack: UndoEntry[] = [];
 
   constructor(readonly room: Party.Room) {}
 
@@ -64,6 +71,17 @@ export default class MaaarsPartyServer implements Party.Server {
     conn.send(JSON.stringify(msg));
   }
 
+  private getUndoMeta(playerId: string | null): {
+    canUndo: boolean;
+    undoLabel: string | null;
+  } {
+    const top = this.undoStack[this.undoStack.length - 1];
+    if (playerId && top && top.actorId === playerId) {
+      return { canUndo: true, undoLabel: top.label };
+    }
+    return { canUndo: false, undoLabel: null };
+  }
+
   private broadcastRoomAndViews(): void {
     if (!this.data) return;
     for (const conn of this.room.getConnections()) {
@@ -73,6 +91,7 @@ export default class MaaarsPartyServer implements Party.Server {
         this.send(conn, {
           type: 'GAME_VIEW',
           view: projectForPlayer(this.data.gameState, playerId),
+          ...this.getUndoMeta(playerId),
         });
       }
     }
@@ -117,7 +136,11 @@ export default class MaaarsPartyServer implements Party.Server {
     this.connToPlayer.set(conn.id, null);
     this.send(conn, { type: 'ROOM_STATE', lobby: data.lobby });
     if (data.gameState) {
-      this.send(conn, { type: 'GAME_VIEW', view: projectForPlayer(data.gameState, null) });
+      this.send(conn, {
+        type: 'GAME_VIEW',
+        view: projectForPlayer(data.gameState, null),
+        ...this.getUndoMeta(null),
+      });
     }
   }
 
@@ -181,6 +204,7 @@ export default class MaaarsPartyServer implements Party.Server {
               this.send(sender, {
                 type: 'GAME_VIEW',
                 view: projectForPlayer(data.gameState, null),
+                ...this.getUndoMeta(null),
               });
             }
             return;
@@ -283,6 +307,7 @@ export default class MaaarsPartyServer implements Party.Server {
             options: data.lobby.options,
           });
           data.lobby.status = 'playing';
+          this.undoStack = [];
           data.gameState = this.drainBots(state);
           await this.persist();
           this.broadcastRoomAndViews();
@@ -296,8 +321,41 @@ export default class MaaarsPartyServer implements Party.Server {
           if (msg.command.playerId !== senderPid) {
             throw new Error(`Unauthorized: seat ${senderPid} cannot act as ${msg.command.playerId}.`);
           }
-          const next = step(data.gameState, msg.command).state;
-          data.gameState = this.drainBots(next);
+          const before = structuredClone(data.gameState);
+          const afterCmd = step(data.gameState, msg.command).state;
+          const afterBots = this.drainBots(afterCmd);
+          if (commandRevealedHiddenInfo(before, afterBots)) {
+            this.undoStack = [];
+          } else {
+            const top = this.undoStack[this.undoStack.length - 1];
+            if (top && top.actorId !== senderPid) {
+              this.undoStack = [];
+            }
+            this.undoStack.push({
+              state: before,
+              actorId: senderPid,
+              label: describeCommandLabel(msg.command),
+            });
+            if (this.undoStack.length > MAX_ONLINE_UNDO) {
+              this.undoStack.shift();
+            }
+          }
+          data.gameState = afterBots;
+          await this.persist();
+          this.broadcastRoomAndViews();
+          return;
+        }
+
+        case 'UNDO': {
+          if (!data.gameState) throw new Error('Game has not started yet.');
+          const senderPid = this.connToPlayer.get(sender.id);
+          if (!senderPid) throw new Error('Spectators cannot undo.');
+          const top = this.undoStack[this.undoStack.length - 1];
+          if (!top || top.actorId !== senderPid) {
+            throw new Error('Nothing to undo.');
+          }
+          this.undoStack.pop();
+          data.gameState = top.state;
           await this.persist();
           this.broadcastRoomAndViews();
           return;
@@ -310,6 +368,7 @@ export default class MaaarsPartyServer implements Party.Server {
             this.send(sender, {
               type: 'GAME_VIEW',
               view: projectForPlayer(data.gameState, senderPid),
+              ...this.getUndoMeta(senderPid),
             });
           }
           return;

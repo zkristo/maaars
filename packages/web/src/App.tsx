@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Undo2 } from 'lucide-react';
 import { CardDef, getCardOrThrow, Resource } from '@maaars/cards';
 import {
   canPlayProjectCard,
@@ -250,6 +251,28 @@ export function App() {
   const handleCommand = (cmd: PlayerCommand) => {
     activeTransport?.sendCommand(cmd);
   };
+
+  const canUndo = Boolean(snapshot?.canUndo && !snapshot?.isSpectator);
+  const undoLabel = snapshot?.undoLabel ?? null;
+
+  const handleUndo = () => {
+    if (!activeTransport || !canUndo) return;
+    setPaymentTarget(null);
+    setActionChoiceCardId(null);
+    setMatChoiceActionCardId(null);
+    setConfirmDialog(null);
+    setExpandedPlayedGroup(null);
+    setLightboxCard(null);
+    setHandOpen(false);
+    activeTransport.undo();
+    const restoredViewerId = activeTransport.getSnapshot().view?.viewerId;
+    if (restoredViewerId) {
+      setInspectedPlayerId(restoredViewerId);
+    }
+  };
+
+  const undoShortcutRef = useRef({ canUndo, handleUndo });
+  undoShortcutRef.current = { canUndo, handleUndo };
 
   const view = snapshot?.view ?? null;
   const isPlaying = Boolean(view && snapshot?.status === 'playing');
@@ -555,7 +578,7 @@ export function App() {
       const target = e.target as Element | null;
       if (
         target?.closest(
-          '[data-testid="contextual-sheet"], [data-testid="turn-action-btn"], [role="dialog"], input, select, textarea',
+          '[data-testid="contextual-sheet"], [data-testid="turn-action-btn"], [data-testid="undo-action-btn"], [data-testid="dev-drawer-toggle-btn"], [data-testid="prelude-reopen-btn"], [role="dialog"], input, select, textarea',
         )
       ) {
         swipeStateRef.current = null;
@@ -679,15 +702,27 @@ export function App() {
     };
   }, [isPlaying, setHandOpen]);
 
-  // Desktop keyboard shortcuts: 'h' toggles Hand carousel; Shift+D toggles Dev Sandbox drawer
+  // Desktop keyboard shortcuts: Ctrl/Cmd+Z undoes last action; 'h' toggles Hand carousel; Shift+D toggles Dev Sandbox drawer
   useEffect(() => {
     if (!isPlaying) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target instanceof Element ? e.target : null;
       if (target?.closest('input, select, textarea, [contenteditable="true"]')) {
         return;
       }
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        (e.key === 'z' || e.key === 'Z')
+      ) {
+        if (undoShortcutRef.current.canUndo) {
+          e.preventDefault();
+          undoShortcutRef.current.handleUndo();
+        }
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (localTransport && e.shiftKey && (e.key === 'd' || e.key === 'D')) {
         e.preventDefault();
         setDevMode(true);
@@ -912,6 +947,8 @@ export function App() {
     title: string;
     subtitle: string;
     onCancel?: () => void;
+    onUndo?: () => void;
+    undoLabel?: string | null;
   } | null = null;
 
   if (viewer && promptMatChoice && promptMatChoice.sourceCardId) {
@@ -926,6 +963,8 @@ export function App() {
         card: matCard,
         title: matCard.name,
         subtitle: 'Tap a glowing brown production track below to increase it 1 step.',
+        onUndo: canUndo ? handleUndo : undefined,
+        undoLabel,
       };
       matChoiceSession = {
         mode: 'productionTrack',
@@ -955,6 +994,8 @@ export function App() {
         card: matCard,
         title: matCard.name,
         subtitle: 'Tap Plants or Steel well below to spend 1 cube for 7 M€.',
+        onUndo: canUndo ? handleUndo : undefined,
+        undoLabel,
       };
       matChoiceSession = {
         mode: 'stockWell',
@@ -1013,6 +1054,8 @@ export function App() {
       onSelect: () => void;
     }>;
     onCancel?: () => void;
+    onUndo?: () => void;
+    undoLabel?: string | null;
   } | null = null;
 
   if (viewer && promptCardChoice && promptCardChoice.sourceCardId) {
@@ -1021,6 +1064,8 @@ export function App() {
       card: choiceCard,
       title: choiceCard.name,
       subtitle: promptCardChoice.title,
+      onUndo: canUndo ? handleUndo : undefined,
+      undoLabel,
       options: promptCardChoice.options.map((opt, idx) => ({
         sourceOptionIndex: opt.sourceOptionIndex ?? idx,
         label: opt.label,
@@ -1141,6 +1186,8 @@ export function App() {
                 actionUsed={viewer.usedActionCardIds.includes(matChoiceOverlay.card.id)}
                 playerColor={viewer.color}
                 onCancel={matChoiceOverlay.onCancel}
+                onUndo={matChoiceOverlay.onUndo}
+                undoLabel={matChoiceOverlay.undoLabel}
               />
             )}
           </div>
@@ -1206,27 +1253,58 @@ export function App() {
         </button>
       )}
 
-      {/* Floating Dev Sandbox Toggle Pill (shown only in local Dev Sandbox) */}
-      {devMode &&
-        localTransport &&
-        !handOpen &&
-        !resolvedPayment &&
-        !expandedPlayedGroup &&
-        !actionChoiceCard &&
-        !preCommitMatChoiceCard &&
-        !promptMatChoice &&
-        !promptCardChoice &&
-        !promptSelectCard && (
-          <button
-            type="button"
-            data-testid="dev-drawer-toggle-btn"
+      {/* Floating Bottom-Left Pills (DEV + Undo) */}
+      {(() => {
+        const showBottomPills =
+          !handOpen &&
+          !resolvedPayment &&
+          !expandedPlayedGroup &&
+          !actionChoiceCard &&
+          !preCommitMatChoiceCard &&
+          !promptMatChoice &&
+          !promptCardChoice &&
+          !promptSelectCard;
+        const showDevBtn = Boolean(devMode && localTransport && showBottomPills);
+        const showFloatingUndo = Boolean(
+          canUndo &&
+            showBottomPills &&
+            !showPreludeModal &&
+            view.phase !== 'SETUP_CHOICE' &&
+            view.phase !== 'RESEARCH_PHASE' &&
+            view.phase !== 'GAME_OVER',
+        );
+        if (!showDevBtn && !showFloatingUndo) return null;
+        return (
+          <div
             style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}
-            onClick={() => setDevDrawerOpen(true)}
-            className="fixed left-3 z-20 rounded-full border border-emerald-400/80 bg-zinc-950/90 px-3 py-1.5 font-display text-xs font-black uppercase tracking-wider text-emerald-300 shadow-2xl backdrop-blur-md transition hover:border-emerald-300 hover:bg-emerald-950"
+            className="fixed left-3 z-20 flex items-center gap-2"
           >
-            DEV
-          </button>
-        )}
+            {showDevBtn && (
+              <button
+                type="button"
+                data-testid="dev-drawer-toggle-btn"
+                onClick={() => setDevDrawerOpen(true)}
+                className="rounded-full border border-emerald-400/80 bg-zinc-950/90 px-3 py-1.5 font-display text-xs font-black uppercase tracking-wider text-emerald-300 shadow-2xl backdrop-blur-md transition hover:border-emerald-300 hover:bg-emerald-950"
+              >
+                DEV
+              </button>
+            )}
+            {showFloatingUndo && (
+              <button
+                type="button"
+                data-testid="undo-action-btn"
+                aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
+                title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
+                onClick={handleUndo}
+                className="flex items-center gap-1 rounded-full border border-zinc-500/80 bg-zinc-950/90 px-3 py-1.5 font-display text-xs font-black uppercase tracking-wide text-zinc-100 shadow-2xl backdrop-blur-md transition hover:border-amber-400 hover:text-amber-200"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+                <span>Undo</span>
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Dev Sandbox Drawer */}
       {devMode && devDrawerOpen && localTransport && (
@@ -1278,6 +1356,8 @@ export function App() {
           view={view}
           prompt={promptSelectCardOverlay}
           onInspectCard={setLightboxCard}
+          onUndo={canUndo ? handleUndo : undefined}
+          undoLabel={undoLabel}
           onCommand={handleCommand}
         />
       )}
@@ -1293,6 +1373,8 @@ export function App() {
           actionUsed={viewer.usedActionCardIds.includes(cardChoiceOverlayProps.card.id)}
           playerColor={viewer.color}
           onCancel={cardChoiceOverlayProps.onCancel}
+          onUndo={cardChoiceOverlayProps.onUndo}
+          undoLabel={cardChoiceOverlayProps.undoLabel}
         />
       )}
 
@@ -1322,6 +1404,8 @@ export function App() {
             canAct={canAct}
             mode="sheet"
             onInspectCard={setLightboxCard}
+            onUndo={canUndo ? handleUndo : undefined}
+            undoLabel={undoLabel}
             onCommand={handleCommand}
           />
         </div>
@@ -1336,6 +1420,8 @@ export function App() {
           view={view}
           onInspectCard={setLightboxCard}
           onPeekBoard={() => setPreludeModalMinimized(true)}
+          onUndo={canUndo ? handleUndo : undefined}
+          undoLabel={undoLabel}
           onCommand={handleCommand}
         />
       )}
@@ -1350,10 +1436,21 @@ export function App() {
         </button>
       )}
       {view.phase === 'RESEARCH_PHASE' && (
-        <ResearchModal view={view} onInspectCard={setLightboxCard} onCommand={handleCommand} />
+        <ResearchModal
+          view={view}
+          onInspectCard={setLightboxCard}
+          onUndo={canUndo ? handleUndo : undefined}
+          undoLabel={undoLabel}
+          onCommand={handleCommand}
+        />
       )}
       {view.phase === 'GAME_OVER' && (
-        <GameOverModal view={view} onLeaveToMenu={handleLeaveToMenu} />
+        <GameOverModal
+          view={view}
+          onUndo={canUndo ? handleUndo : undefined}
+          undoLabel={undoLabel}
+          onLeaveToMenu={handleLeaveToMenu}
+        />
       )}
 
       {/* Card Action Confirmation Modal */}
