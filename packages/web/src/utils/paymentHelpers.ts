@@ -21,6 +21,7 @@ import type { PaymentTarget } from '../store/useTabletopUiStore';
 import { canActivateCardAction, getCardActionCostInfo, viewToQueryState } from './viewHelpers';
 
 export type PaymentWellKey = 'megacredits' | 'steel' | 'titanium' | 'heat';
+export type PaymentCubeSourceKey = PaymentWellKey | 'microbes';
 
 export const ZERO_PAYMENT: PaymentSpec = {
   megacredits: 0,
@@ -115,7 +116,7 @@ export function trimPaymentExcess(
 
 export interface ThrownPaymentCube {
   id: string;
-  well: PaymentWellKey;
+  well: PaymentCubeSourceKey;
   tier: 'gold' | 'silver' | 'copper';
   units: 10 | 5 | 1;
   xPct: number;
@@ -178,7 +179,7 @@ function sampleNonOverlappingLanding(
  */
 export function appendThrownCubes(
   existing: ThrownPaymentCube[],
-  well: PaymentWellKey,
+  well: PaymentCubeSourceKey,
   addedUnits: number,
 ): ThrownPaymentCube[] {
   const safeAdded = Math.max(0, Math.floor(addedUnits));
@@ -222,7 +223,7 @@ export function appendThrownCubes(
  */
 export function removeWellUnitsFromThrownCubes(
   cubes: ThrownPaymentCube[],
-  well: PaymentWellKey,
+  well: PaymentCubeSourceKey,
   unitsToRemove: number,
 ): ThrownPaymentCube[] {
   let rem = Math.max(0, Math.floor(unitsToRemove));

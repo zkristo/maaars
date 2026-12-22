@@ -55,26 +55,7 @@ export const SetupModal: React.FC<{
   return (
     <CardGridModalShell
       title={`Corporation & Initial Research · ${viewer.name}`}
-      subtitle={`Choose 1 Corporation${
-        view.options.prelude ? ', 2 Preludes,' : ''
-      } and Project cards to keep (3 M€ each).`}
       maxWidthClass="max-w-5xl"
-      rightSlot={
-        <div className="rounded-lg border border-amber-500/40 bg-zinc-950 px-3 py-1 text-right">
-          <div className="text-[10px] uppercase text-zinc-400">Starting M€ After Buy</div>
-          <div
-            className={`font-display text-base font-black sm:text-lg ${
-              remainingMc === null
-                ? 'text-zinc-400'
-                : remainingMc < 0
-                  ? 'text-red-400'
-                  : 'text-emerald-300'
-            }`}
-          >
-            {remainingMc === null ? '—' : `${remainingMc} M€`}
-          </div>
-        </div>
-      }
       footer={
         <div className="flex items-center justify-between gap-2">
           <div className="text-xs font-bold text-zinc-300">
@@ -88,7 +69,7 @@ export const SetupModal: React.FC<{
                     : 'text-emerald-300'
               }`}
             >
-              {remainingMc === null ? 'Select a corporation' : `${remainingMc} M€`}
+              {remainingMc === null ? '—' : `${remainingMc} M€`}
             </span>
           </div>
           <button
@@ -221,8 +202,6 @@ export const PreludeModal: React.FC<{
   if (!viewer || preludeHand.length === 0) return null;
 
   const queryState = viewToQueryState(view);
-  const heatCaps = getPaymentCapabilities(queryState, viewer.id, { cost: 1 });
-  const showHeatBalance = Boolean(heatCaps.canUseHeat && viewer.stock.heat > 0);
 
   return (
     <CardGridModalShell
@@ -231,16 +210,8 @@ export const PreludeModal: React.FC<{
       borderAccentClass="border-fuchsia-500/40"
       titleColorClass="text-fuchsia-300"
       title={`Prelude Phase · ${viewer.name}`}
-      subtitle={`Tap a Prelude card to play it (${preludeHand.length} remaining) · Hold to inspect`}
       rightSlot={
         <div className="flex items-center gap-2">
-          <div className="rounded-lg border border-fuchsia-500/35 bg-zinc-950 px-2.5 py-1 text-right">
-            <div className="text-[9px] uppercase text-zinc-400">Available</div>
-            <div className="font-display text-xs font-black text-emerald-300 sm:text-sm">
-              {viewer.stock.megacredits} M€
-              {showHeatBalance ? ` · ${viewer.stock.heat} Heat` : ''}
-            </div>
-          </div>
           {onUndo && (
             <button
               type="button"
@@ -510,26 +481,20 @@ export const ResearchModal: React.FC<{
   return (
     <CardGridModalShell
       title={`Generation ${view.generation} · Buy Research Cards (${viewer.name})`}
-      subtitle={`Select cards to buy into your hand for 3 M€ each (You have ${viewer.stock.megacredits} M€${caps.canUseHeat ? `, ${viewer.stock.heat} Heat` : ''}).`}
       rightSlot={
-        <div className="flex items-center gap-2">
-          <div className="font-display text-sm font-black text-emerald-300">
-            Selected: {buyIds.length} ({totalCost} M€)
-          </div>
-          {onUndo && (
-            <button
-              type="button"
-              data-testid="modal-undo-btn"
-              aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
-              title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
-              onClick={onUndo}
-              className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              <span>Undo</span>
-            </button>
-          )}
-        </div>
+        onUndo ? (
+          <button
+            type="button"
+            data-testid="modal-undo-btn"
+            aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
+            title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
+            onClick={onUndo}
+            className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+            <span>Undo</span>
+          </button>
+        ) : undefined
       }
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">

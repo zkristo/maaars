@@ -107,6 +107,7 @@ const FallbackMetalPlayerBoard: React.FC<{
   compact: boolean;
   paymentSession?: PlayerMatPaymentSession | null;
   matChoiceSession?: PlayerMatChoiceSession | null;
+  isConversionSuppressed?: () => boolean;
   onRequestConversion: (kind: 'plants' | 'heat') => void;
 }> = ({
   view,
@@ -117,6 +118,7 @@ const FallbackMetalPlayerBoard: React.FC<{
   compact,
   paymentSession,
   matChoiceSession,
+  isConversionSuppressed,
   onRequestConversion,
 }) => {
   const inspected = view.players.find((p) => p.id === inspectedId) ?? view.players[0];
@@ -202,8 +204,8 @@ const FallbackMetalPlayerBoard: React.FC<{
                     </div>
                   ))}
                 </div>
-                {paymentSession && !matChoiceSession && (
-                  <div className="pointer-events-none absolute inset-0 z-10 rounded bg-black/55" />
+                {(paymentSession || matChoiceSession?.mode === 'stockWell') && (
+                  <div className="pointer-events-none absolute inset-0 z-10 rounded bg-black/65" />
                 )}
                 {matChoiceSession?.mode === 'productionTrack' &&
                   (matChoiceSession.eligibleResources.includes(key) ? (
@@ -212,12 +214,12 @@ const FallbackMetalPlayerBoard: React.FC<{
                       data-testid={`mat-choice-prod-${key}`}
                       aria-label={`Increase ${label} production`}
                       onClick={() => matChoiceSession.onPickResource(key)}
-                      className="absolute inset-0 z-20 cursor-pointer rounded bg-amber-400/15 ring-2 ring-inset ring-amber-300 transition hover:bg-amber-400/30"
+                      className="absolute inset-0 z-20 cursor-pointer rounded bg-transparent transition hover:bg-white/5 active:bg-white/10"
                     />
                   ) : (
                     <div
                       data-testid={`mat-choice-prod-dim-${key}`}
-                      className="pointer-events-none absolute inset-0 z-10 rounded bg-black/50"
+                      className="pointer-events-none absolute inset-0 z-10 rounded bg-black/68"
                     />
                   ))}
               </div>
@@ -237,16 +239,16 @@ const FallbackMetalPlayerBoard: React.FC<{
                       data-testid={`payment-well-${key}`}
                       aria-label={`Pay 1 ${label}`}
                       {...getWellHoldHandlers(key)}
-                      className={`absolute inset-0 z-10 h-full w-full cursor-pointer rounded-md bg-transparent transition ${
+                      className={`absolute inset-0 z-10 h-full w-full cursor-pointer rounded-md transition ${
                         remainingStock > 0 && remainingNeed > 0
-                          ? 'ring-2 ring-inset ring-amber-300 bg-amber-400/18 shadow-[0_0_16px_rgba(251,191,36,0.5)] hover:bg-amber-400/25 active:bg-amber-400/35'
-                          : 'ring-1 ring-inset ring-amber-400/40 bg-black/35'
+                          ? 'bg-transparent hover:bg-white/5 active:bg-white/10'
+                          : 'bg-black/65'
                       }`}
                     />
                   ) : (
                     <div
                       data-testid={`payment-well-dim-${key}`}
-                      className="pointer-events-none absolute inset-0 z-10 rounded-md bg-black/60"
+                      className="pointer-events-none absolute inset-0 z-10 rounded-md bg-black/68"
                     />
                   )
                 ) : matChoiceSession ? (
@@ -257,10 +259,10 @@ const FallbackMetalPlayerBoard: React.FC<{
                       data-testid={`mat-choice-well-${key}`}
                       aria-label={`Choose ${label} well`}
                       onClick={() => matChoiceSession.onPickResource(key)}
-                      className="absolute inset-0 z-20 h-full w-full cursor-pointer rounded-md bg-amber-400/15 ring-2 ring-inset ring-amber-300 transition hover:bg-amber-400/30"
+                      className="absolute inset-0 z-20 h-full w-full cursor-pointer rounded-md bg-transparent transition hover:bg-white/5 active:bg-white/10"
                     />
                   ) : (
-                    <div className="pointer-events-none absolute inset-0 z-10 bg-black/45" />
+                    <div className="pointer-events-none absolute inset-0 z-10 rounded-md bg-black/68" />
                   )
                 ) : (
                   <>
@@ -270,7 +272,9 @@ const FallbackMetalPlayerBoard: React.FC<{
                         data-testid="mat-convert-plants"
                         aria-label="Convert Plants to Greenery"
                         onClick={() => {
-                          if (canConvertPlants) onRequestConversion('plants');
+                          if (canConvertPlants && !isConversionSuppressed?.()) {
+                            onRequestConversion('plants');
+                          }
                         }}
                         className={`absolute inset-0 bg-transparent ${
                           canConvertPlants ? 'cursor-pointer' : 'cursor-default'
@@ -283,7 +287,9 @@ const FallbackMetalPlayerBoard: React.FC<{
                         data-testid="mat-convert-heat"
                         aria-label="Convert 8 Heat to raise Temperature"
                         onClick={() => {
-                          if (canConvertHeat) onRequestConversion('heat');
+                          if (canConvertHeat && !isConversionSuppressed?.()) {
+                            onRequestConversion('heat');
+                          }
                         }}
                         className={`absolute inset-0 bg-transparent ${
                           canConvertHeat ? 'cursor-pointer' : 'cursor-default'
@@ -291,15 +297,6 @@ const FallbackMetalPlayerBoard: React.FC<{
                       />
                     )}
                   </>
-                )}
-
-                {paymentSession && allocated > 0 && isPayWell && (
-                  <span
-                    data-testid={`payment-well-used-${key}`}
-                    className="pointer-events-none absolute right-1 top-1 z-20 rounded bg-amber-500 px-1 py-0.5 font-mono text-[9px] font-black text-zinc-950 shadow"
-                  >
-                    -{allocated}
-                  </span>
                 )}
               </div>
 
@@ -327,6 +324,7 @@ export const PlayerBoardMat: React.FC<{
   bare?: boolean;
   paymentSession?: PlayerMatPaymentSession | null;
   matChoiceSession?: PlayerMatChoiceSession | null;
+  isConversionSuppressed?: () => boolean;
   onInspectCard?: (card: CardDef) => void;
   onCommand?: (cmd: PlayerCommand) => void;
 }> = ({
@@ -337,6 +335,7 @@ export const PlayerBoardMat: React.FC<{
   bare = false,
   paymentSession = null,
   matChoiceSession = null,
+  isConversionSuppressed,
   onInspectCard,
   onCommand,
 }) => {
@@ -447,6 +446,7 @@ export const PlayerBoardMat: React.FC<{
           compact={compact}
           paymentSession={paymentSession}
           matChoiceSession={matChoiceSession}
+          isConversionSuppressed={isConversionSuppressed}
           onRequestConversion={(kind) =>
             onCommand?.({
               type: kind === 'heat' ? 'CONVERT_HEAT' : 'CONVERT_PLANTS',
@@ -470,12 +470,12 @@ export const PlayerBoardMat: React.FC<{
             className="block h-full w-full select-none object-cover"
           />
 
-          {/* Darken non-payable middle production tracks while paying */}
-          {paymentSession && !matChoiceSession && (
+          {/* Darken non-payable middle production tracks while paying or picking stock wells */}
+          {(paymentSession || matChoiceSession?.mode === 'stockWell') && (
             <div
               data-testid="payment-mat-prod-scrim"
               style={{ left: '0%', top: '34%', width: '100%', height: '37%' }}
-              className="pointer-events-none absolute z-10 bg-black/55"
+              className="pointer-events-none absolute z-10 bg-black/65"
             />
           )}
 
@@ -520,16 +520,16 @@ export const PlayerBoardMat: React.FC<{
                       data-testid={`payment-well-${key}`}
                       aria-label={`Pay 1 ${label}`}
                       {...getWellHoldHandlers(key)}
-                      className={`absolute inset-0 z-10 h-full w-full cursor-pointer rounded-md bg-transparent transition ${
+                      className={`absolute inset-0 z-10 h-full w-full cursor-pointer rounded-md transition ${
                         remainingStock > 0 && remainingNeed > 0
-                          ? 'ring-2 ring-inset ring-amber-300 bg-amber-400/18 shadow-[0_0_16px_rgba(251,191,36,0.5)] hover:bg-amber-400/25 active:bg-amber-400/35'
-                          : 'ring-1 ring-inset ring-amber-400/40 bg-black/35'
+                          ? 'bg-transparent hover:bg-white/5 active:bg-white/10'
+                          : 'bg-black/65'
                       }`}
                     />
                   ) : (
                     <div
                       data-testid={`payment-well-dim-${key}`}
-                      className="pointer-events-none absolute inset-0 z-10 rounded-md bg-black/60"
+                      className="pointer-events-none absolute inset-0 z-10 rounded-md bg-black/68"
                     />
                   )
                 ) : matChoiceSession ? (
@@ -540,12 +540,12 @@ export const PlayerBoardMat: React.FC<{
                       data-testid={`mat-choice-well-${key}`}
                       aria-label={`Choose ${label} well`}
                       onClick={() => matChoiceSession.onPickResource(key)}
-                      className="absolute inset-0 z-20 h-full w-full cursor-pointer rounded-md bg-amber-400/15 ring-2 ring-inset ring-amber-300 transition hover:bg-amber-400/30"
+                      className="absolute inset-0 z-20 h-full w-full cursor-pointer rounded-md bg-transparent transition hover:bg-white/5 active:bg-white/10"
                     />
                   ) : (
                     <div
                       data-testid={`mat-choice-well-dim-${key}`}
-                      className="pointer-events-none absolute inset-0 z-10 rounded-md bg-black/45"
+                      className="pointer-events-none absolute inset-0 z-10 rounded-md bg-black/68"
                     />
                   )
                 ) : (
@@ -561,7 +561,7 @@ export const PlayerBoardMat: React.FC<{
                             : `${plantCost} Plants → Greenery`
                         }
                         onClick={() => {
-                          if (canConvertPlants) {
+                          if (canConvertPlants && !isConversionSuppressed?.()) {
                             onCommand?.({ type: 'CONVERT_PLANTS', playerId: inspected.id });
                           }
                         }}
@@ -582,7 +582,7 @@ export const PlayerBoardMat: React.FC<{
                             : '8 Heat → +2°C Temperature'
                         }
                         onClick={() => {
-                          if (canConvertHeat) {
+                          if (canConvertHeat && !isConversionSuppressed?.()) {
                             onCommand?.({ type: 'CONVERT_HEAT', playerId: inspected.id });
                           }
                         }}
@@ -592,15 +592,6 @@ export const PlayerBoardMat: React.FC<{
                       />
                     )}
                   </>
-                )}
-
-                {paymentSession && allocated > 0 && isPayWell && (
-                  <span
-                    data-testid={`payment-well-used-${key}`}
-                    className="pointer-events-none absolute right-[3%] top-[4%] z-20 rounded bg-amber-500 px-1.5 py-0.5 font-mono text-[10px] font-black text-zinc-950 shadow"
-                  >
-                    -{allocated}
-                  </span>
                 )}
 
                 {key === 'energy' && (
@@ -649,7 +640,7 @@ export const PlayerBoardMat: React.FC<{
                         width: `${(trackRect.w / PLAYER_BOARD_W) * 100}%`,
                         height: `${(trackRect.h / PLAYER_BOARD_H) * 100}%`,
                       }}
-                      className="pointer-events-auto absolute z-20 cursor-pointer rounded-md bg-amber-400/18 ring-2 ring-inset ring-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.55)] transition hover:bg-amber-400/30"
+                      className="pointer-events-auto absolute z-20 cursor-pointer rounded-md bg-transparent transition hover:bg-white/5 active:bg-white/10"
                     />
                   ) : (
                     <div
@@ -660,7 +651,7 @@ export const PlayerBoardMat: React.FC<{
                         width: `${(trackRect.w / PLAYER_BOARD_W) * 100}%`,
                         height: `${(trackRect.h / PLAYER_BOARD_H) * 100}%`,
                       }}
-                      className="pointer-events-none absolute z-10 rounded-md bg-black/50"
+                      className="pointer-events-none absolute z-10 rounded-md bg-black/68"
                     />
                   )
                 )}

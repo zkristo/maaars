@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 
 export interface HoldRepeatOptions<TArg> {
-  onStep: (arg: TArg) => boolean | void;
+  onStep: (arg: TArg, meta: { isHoldTick: boolean }) => boolean | void;
   resetKey?: unknown;
   holdDelayMs?: number;
   initialIntervalMs?: number;
@@ -79,7 +79,7 @@ export function useHoldRepeatAction<TArg>({
         if (!cur) return;
         cur.holdStarted = true;
         cur.ticks += 1;
-        const shouldContinue = onStepRef.current(cur.arg);
+        const shouldContinue = onStepRef.current(cur.arg, { isHoldTick: true });
         if (shouldContinue === false || pressRef.current !== cur) {
           cur.timer = null;
           return;
@@ -209,7 +209,7 @@ export function useHoldRepeatAction<TArg>({
           suppressNextClickRef.current = false;
           return;
         }
-        onStepRef.current(resolveArg(e));
+        onStepRef.current(resolveArg(e), { isHoldTick: false });
       },
       onContextMenu: (e: React.MouseEvent) => {
         e.preventDefault();

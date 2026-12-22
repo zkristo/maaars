@@ -4,7 +4,6 @@ import {
   evaluateAwardValue,
   evaluateMilestoneValue,
   getEffectiveStandardProjectCost,
-  getNeighbors,
   getNextAwardCost,
   getPaymentCapabilities,
   getValidSpaces,
@@ -79,7 +78,6 @@ export const MarsBoardStage: React.FC<{
   devPaintTile?: ((spaceId: string) => void) | null;
   onCommand: (cmd: PlayerCommand) => void;
 }> = ({ view, inspectedPlayerId, canAct, devPaintTile = null, onCommand }) => {
-  const [hoveredHex, setHoveredHex] = useState<HexState | null>(null);
   const [bgStage, setBgStage] = useState<'wsrv' | 'direct' | 'vector'>('wsrv');
   const [newTileIds, setNewTileIds] = useState<Set<string>>(() => new Set());
   const prevBoardRef = useRef<{
@@ -228,7 +226,6 @@ export const MarsBoardStage: React.FC<{
         return;
       }
     }
-    setHoveredHex((prev) => (prev?.id === hex.id ? null : hex));
   };
 
   const renderTileImage = (
@@ -472,10 +469,6 @@ export const MarsBoardStage: React.FC<{
     );
   };
 
-  const hoveredAdjOceans = hoveredHex
-    ? getNeighbors(queryState, hoveredHex).filter((n) => n.tile?.kind === 'ocean').length
-    : 0;
-
   // Group players sharing the same TR slot so markers stagger cleanly without overlapping
   const playersByTr = new Map<number, typeof view.players>();
   for (const p of view.players) {
@@ -523,13 +516,10 @@ export const MarsBoardStage: React.FC<{
       {/* 1. Phobos Space Haven (c02) */}
       {phobos && (() => {
         const isTarget = validSet.has(phobos.id);
-        const isHovered = hoveredHex?.id === phobos.id;
         return (
           <g
             key={phobos.id}
             onClick={interactive ? () => handleHexActivate(phobos) : undefined}
-            onMouseEnter={interactive ? () => setHoveredHex(phobos) : undefined}
-            onMouseLeave={interactive ? () => setHoveredHex(null) : undefined}
             className={interactive ? 'cursor-pointer' : undefined}
             style={interactive ? undefined : { pointerEvents: 'none' }}
           >
@@ -540,23 +530,25 @@ export const MarsBoardStage: React.FC<{
               fill={
                 isTarget
                   ? 'rgba(250, 204, 21, 0.28)'
-                  : isHovered
-                    ? 'rgba(255, 255, 255, 0.14)'
+                  : selectSpacePrompt
+                    ? 'rgba(0, 0, 0, 0.44)'
                     : 'transparent'
               }
               stroke={
                 isTarget
                   ? '#fde047'
-                  : isHovered
-                    ? '#ffffff'
-                    : bgStage === 'vector'
-                      ? '#94a3b8'
-                      : 'transparent'
+                  : bgStage === 'vector'
+                    ? '#94a3b8'
+                    : 'transparent'
               }
               strokeWidth={isTarget ? 5 : 2.5}
             />
             {phobos.tile && (
-              <g opacity={tileOpacityForHex(phobos.id)}>
+              <g
+                opacity={
+                  selectSpacePrompt && !isTarget ? 0.45 : tileOpacityForHex(phobos.id)
+                }
+              >
                 {renderTileOverlay(phobos, 289.5, 236, 66, 66, idPrefix)}
               </g>
             )}
@@ -578,13 +570,10 @@ export const MarsBoardStage: React.FC<{
       {/* 2. Ganymede Colony (c01) */}
       {ganymede && (() => {
         const isTarget = validSet.has(ganymede.id);
-        const isHovered = hoveredHex?.id === ganymede.id;
         return (
           <g
             key={ganymede.id}
             onClick={interactive ? () => handleHexActivate(ganymede) : undefined}
-            onMouseEnter={interactive ? () => setHoveredHex(ganymede) : undefined}
-            onMouseLeave={interactive ? () => setHoveredHex(null) : undefined}
             className={interactive ? 'cursor-pointer' : undefined}
             style={interactive ? undefined : { pointerEvents: 'none' }}
           >
@@ -593,23 +582,25 @@ export const MarsBoardStage: React.FC<{
               fill={
                 isTarget
                   ? 'rgba(250, 204, 21, 0.28)'
-                  : isHovered
-                    ? 'rgba(255, 255, 255, 0.14)'
+                  : selectSpacePrompt
+                    ? 'rgba(0, 0, 0, 0.44)'
                     : 'transparent'
               }
               stroke={
                 isTarget
                   ? '#fde047'
-                  : isHovered
-                    ? '#ffffff'
-                    : bgStage === 'vector'
-                      ? '#94a3b8'
-                      : 'transparent'
+                  : bgStage === 'vector'
+                    ? '#94a3b8'
+                    : 'transparent'
               }
               strokeWidth={isTarget ? 5 : 2.5}
             />
             {ganymede.tile && (
-              <g opacity={tileOpacityForHex(ganymede.id)}>
+              <g
+                opacity={
+                  selectSpacePrompt && !isTarget ? 0.45 : tileOpacityForHex(ganymede.id)
+                }
+              >
                 {renderTileOverlay(ganymede, 257, 619, 68, 68, idPrefix)}
               </g>
             )}
@@ -632,20 +623,17 @@ export const MarsBoardStage: React.FC<{
         const cy = MARS_CY + (hex.row - 4) * HEX_DY;
         const cx = MARS_CX + (hex.col - (cnt - 1) / 2) * HEX_DX;
         const isTarget = validSet.has(hex.id);
-        const isHovered = hoveredHex?.id === hex.id;
 
         return (
           <g
             key={hex.id}
             data-hex-id={interactive ? hex.id : undefined}
-            onMouseEnter={interactive ? () => setHoveredHex(hex) : undefined}
-            onMouseLeave={interactive ? () => setHoveredHex(null) : undefined}
             onClick={interactive ? () => handleHexActivate(hex) : undefined}
             className={interactive ? 'cursor-pointer' : undefined}
             style={interactive ? undefined : { pointerEvents: 'none' }}
           >
             {hex.tile ? (
-              <g opacity={tileOpacityForHex(hex.id)}>
+              <g opacity={selectSpacePrompt && !isTarget ? 0.45 : tileOpacityForHex(hex.id)}>
                 {renderTileOverlay(hex, cx, cy, HEX_RX, HEX_RY, idPrefix)}
               </g>
             ) : (
@@ -654,20 +642,18 @@ export const MarsBoardStage: React.FC<{
                 fill={
                   isTarget
                     ? 'rgba(250, 204, 21, 0.28)'
-                    : isHovered
-                      ? 'rgba(255, 255, 255, 0.14)'
+                    : selectSpacePrompt
+                      ? 'rgba(0, 0, 0, 0.44)'
                       : 'transparent'
                 }
                 stroke={
                   isTarget
                     ? '#fde047'
-                    : isHovered
-                      ? 'rgba(255,255,255,0.8)'
-                      : bgStage === 'vector'
-                        ? hex.spaceType === 'ocean'
-                          ? '#38bdf8'
-                          : 'rgba(255,255,255,0.28)'
-                        : 'transparent'
+                    : bgStage === 'vector'
+                      ? hex.spaceType === 'ocean'
+                        ? '#38bdf8'
+                        : 'rgba(255,255,255,0.28)'
+                      : 'transparent'
                 }
                 strokeWidth={isTarget ? 5.5 : 2.5}
               />
@@ -1177,7 +1163,47 @@ export const MarsBoardStage: React.FC<{
         });
       })}
 
-      {/* 11. Diegetic Final Scoring Highlights Layer (GAME_OVER) */}
+      {/* 11. Physical Tile Token Preview During selectSpace (Zero Text) */}
+      {interactive && selectSpacePrompt && viewer && (
+        <g data-testid="select-space-tile-token" style={{ pointerEvents: 'none' }}>
+          {selectSpacePrompt.tileKind === 'claim'
+            ? renderPlayerCubeSvg(
+                92,
+                104,
+                BOARD_PLAYER_CUBE_SIZE,
+                viewer.color,
+                `${idPrefix}claim-preview`,
+                undefined,
+                undefined,
+                idPrefix,
+              )
+            : renderTileOverlay(
+                {
+                  id: 'preview-token',
+                  row: 0,
+                  col: 0,
+                  q: 0,
+                  r: 0,
+                  spaceType: 'land',
+                  bonuses: [],
+                  volcanic: false,
+                  noctis: false,
+                  claimedBy: null,
+                  tile: {
+                    kind: selectSpacePrompt.tileKind as NonNullable<HexState['tile']>['kind'],
+                    ownerId: selectSpacePrompt.tileKind === 'ocean' ? 'neutral' : viewer.id,
+                  },
+                },
+                92,
+                104,
+                52,
+                52,
+                `${idPrefix}token-`,
+              )}
+        </g>
+      )}
+
+      {/* 12. Diegetic Final Scoring Highlights Layer (GAME_OVER) */}
       {interactive && boardScoring && inspectedPlayer && (
         <g data-testid="board-final-scoring-layer" style={{ pointerEvents: 'none' }}>
           {/* Dashed golden links from owned cities to adjacent scoring greeneries */}
@@ -1448,27 +1474,6 @@ export const MarsBoardStage: React.FC<{
           }
           className="pointer-events-none absolute h-px w-px opacity-0"
         />
-      )}
-
-      {/* Floating Top-Left HUD (Prompt Status or Hovered Hex Inspector) */}
-      {(selectSpacePrompt || hoveredHex) && (
-        <div className="pointer-events-none absolute left-2 top-2 z-20 max-w-[68%] rounded-lg border border-zinc-700/80 bg-zinc-950/88 px-2.5 py-1.5 text-xs shadow-xl backdrop-blur-md">
-          {selectSpacePrompt && (
-            <div className="animate-pulse font-display text-[11px] font-black uppercase tracking-wide text-amber-300 sm:text-xs">
-              {selectSpacePrompt.title}
-            </div>
-          )}
-          {hoveredHex && (
-            <div className="font-mono text-[10.5px] text-zinc-200 sm:text-[11px]">
-              <strong className="text-amber-200">
-                {hoveredHex.label ?? `Hex (${hoveredHex.row + 1},${hoveredHex.col + 1})`}
-              </strong>
-              {hoveredHex.bonuses.length > 0 ? ` · Bonus: ${hoveredHex.bonuses.join('+')}` : ''}
-              {hoveredAdjOceans > 0 ? ` · +${hoveredAdjOceans * 2} M€ adj. ocean` : ''}
-              {hoveredHex.tile ? ` · Tile: ${hoveredHex.tile.kind}` : ''}
-            </div>
-          )}
-        </div>
       )}
 
       {/* Main Board SVG Container (Original 1773x1500 Coordinate System) */}
