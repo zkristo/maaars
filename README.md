@@ -11,7 +11,7 @@
 | [`packages/cards`](./packages/cards) | Zod schema, `card.schema.json`, and 268-card JSON catalog (`Base` + `Corporate Era` + `Prelude` + `Tharsis` board + Standard Projects) |
 | [`packages/engine`](./packages/engine) | Pure, deterministic game engine with zero-closure serializable `PendingPrompt` / `effectStack` / `reactionQueue` state and `projectForPlayer` redaction |
 | [`packages/multiplayer`](./packages/multiplayer) | Authoritative **PartyKit** room server (`MaaarsPartyServer`), `PartyTransport`, and offline/saveable `LocalTransport` (Solo, vs MarsBots, Pass & Play) |
-| [`packages/web`](./packages/web) | `100vw × 100vh` single-viewport tabletop UI (`React` + `Vite` + `Tailwind CSS`), Hadronikle card scans with schematic frame fallback, and 268-card explorer |
+| [`packages/web`](./packages/web) | `100vw × 100vh` single-viewport tabletop UI (`React` + `Vite` + `Tailwind CSS`), Hadronikle card scans with schematic frame fallback |
 
 ## Card & Trigger Taxonomy (268 Cards)
 
@@ -31,6 +31,7 @@ Requires **Node.js 22+**.
 ```bash
 npm install
 npm run dev              # Start Vite dev server for @maaars/web
+                         # Dev sandbox: add ?dev=1 to the URL (or press Shift+D in a local game)
 npm test                 # Run Vitest suites across all 4 workspaces
 npm run typecheck        # Typecheck cards, engine, multiplayer, and web
 npm run build            # Typecheck + build static bundle to packages/web/dist

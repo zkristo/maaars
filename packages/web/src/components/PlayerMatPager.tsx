@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CardDef } from '@maaars/cards';
 import { PlayerCommand, PlayerView } from '@maaars/engine';
 import { PlayedCardsArea, PlayedCorpPreludeStack } from './PlayedCardsArea';
 import {
@@ -40,7 +39,6 @@ export const PlayerMatPager: React.FC<{
   isConversionSuppressed?: () => boolean;
   disableSwipe?: boolean;
   onChangeInspectedPlayerId: (id: string) => void;
-  onInspectCard: (card: CardDef) => void;
   onCommand: (cmd: PlayerCommand) => void;
 }> = ({
   view,
@@ -53,7 +51,6 @@ export const PlayerMatPager: React.FC<{
   isConversionSuppressed,
   disableSwipe = false,
   onChangeInspectedPlayerId,
-  onInspectCard,
   onCommand,
 }) => {
   const [dragOffsetX, setDragOffsetX] = useState(0);
@@ -290,11 +287,9 @@ export const PlayerMatPager: React.FC<{
                   view={view}
                   inspectedPlayerId={player.id}
                   canAct={canAct}
-                  bare
                   paymentSession={player.id === view.viewerId ? paymentSession : null}
                   matChoiceSession={player.id === view.viewerId ? matChoiceSession : null}
                   isConversionSuppressed={isConversionSuppressed}
-                  onInspectCard={onInspectCard}
                   onCommand={onCommand}
                 />
                 {dimAll && (

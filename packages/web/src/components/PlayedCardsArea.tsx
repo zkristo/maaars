@@ -9,16 +9,6 @@ import { CardView } from './CardView';
 
 const MAX_STACK_PREVIEW = 3;
 
-const GROUP_SHORT_LABELS: Record<PlayedCardGroup['id'], string> = {
-  corp: 'Corp',
-  tap: 'Tap',
-  trigger: 'Triggers',
-  continuous: 'Effects',
-  automated: 'Green',
-  events: 'Events',
-  scoring: 'VP',
-};
-
 function getLastLogId(view: PlayerView): number {
   return view.log.length > 0 ? view.log[view.log.length - 1].id : 0;
 }
@@ -235,25 +225,15 @@ const PlayedGroupStack: React.FC<{
 
   const stackContent = (
     <>
-      <div className="flex w-full items-center justify-between gap-1 px-0.5 text-[9px] font-display font-bold uppercase tracking-wider text-zinc-400 group-hover:text-amber-300">
-        <span className="truncate">{GROUP_SHORT_LABELS[group.id]}</span>
-        <span className="flex shrink-0 items-center gap-1">
-          {isGameOver && groupVp !== 0 && (
-            <span
-              className={`rounded px-1 font-mono text-[8.5px] font-black leading-tight ${
-                groupVp > 0
-                  ? 'bg-amber-500/90 text-zinc-950'
-                  : 'bg-rose-700/90 text-white'
-              }`}
-            >
-              {groupVp > 0 ? `+${groupVp} VP` : `${groupVp} VP`}
-            </span>
-          )}
-          <span className="font-mono text-[9px] text-zinc-500 group-hover:text-amber-300">
-            {totalCount}
-          </span>
+      {isGameOver && groupVp !== 0 && (
+        <span
+          className={`rounded px-1 font-mono text-[8.5px] font-black leading-tight ${
+            groupVp > 0 ? 'bg-amber-500/90 text-zinc-950' : 'bg-rose-700/90 text-white'
+          }`}
+        >
+          {groupVp > 0 ? `+${groupVp} VP` : `${groupVp} VP`}
         </span>
-      </div>
+      )}
 
       <div
         data-testid={isEvents ? 'played-events-back-pile' : undefined}
@@ -325,7 +305,7 @@ const PlayedGroupStack: React.FC<{
       data-testid={`played-group-${group.id}`}
       aria-label={`Open ${group.label} (${totalCount})`}
       onClick={() => onOpen(group.id)}
-      className={`group flex ${fullWidth ? 'w-full' : ''} shrink-0 flex-col items-start gap-1 text-left focus:outline-none`}
+      className={`flex ${fullWidth ? 'w-full' : ''} shrink-0 flex-col items-start gap-1 text-left focus:outline-none`}
     >
       {stackContent}
     </button>

@@ -20,7 +20,6 @@ export interface CardHotzoneChoiceOption {
 export const CardChoiceOverlay: React.FC<{
   card: CardDef;
   title: string;
-  subtitle?: string;
   options: CardHotzoneChoiceOption[];
   resourceCount?: number;
   actionUsed?: boolean;
@@ -148,7 +147,6 @@ export const CardChoiceOverlay: React.FC<{
 export const CardMatChoiceMapOverlay: React.FC<{
   card: CardDef;
   title: string;
-  subtitle: string;
   resourceCount?: number;
   actionUsed?: boolean;
   playerColor?: PlayerColor;
