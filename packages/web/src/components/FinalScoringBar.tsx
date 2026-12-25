@@ -1,8 +1,6 @@
 import React, { useRef } from 'react';
 import { computeFinalScores, PlayerView } from '@maaars/engine';
 import { Trophy, Undo2 } from 'lucide-react';
-import { useTabletopUiStore } from '../store/useTabletopUiStore';
-import { computeBoardScoringHighlights } from '../utils/finalScoringHelpers';
 import { viewToQueryState } from '../utils/viewHelpers';
 import { PLAYER_COLOR_HEX } from './ResourceIcons';
 
@@ -15,17 +13,12 @@ export const FinalScoringBar: React.FC<{
   onLeaveToMenu: () => void;
 }> = ({ view, inspectedPlayerId, onSelectPlayer, onUndo, undoLabel, onLeaveToMenu }) => {
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
-  const setExpandedPlayedGroup = useTabletopUiStore((s) => s.setExpandedPlayedGroup);
 
   const allScores = view.finalScores ?? computeFinalScores(viewToQueryState(view));
   const rawIdx = view.players.findIndex((p) => p.id === inspectedPlayerId);
   const activeIdx = rawIdx >= 0 ? rawIdx : 0;
   const inspected = view.players[activeIdx];
   if (!inspected) return null;
-
-  const highlights = computeBoardScoringHighlights(view, inspected.id);
-  const score = highlights.score;
-  if (!score) return null;
 
   const cycleBy = (delta: number) => {
     const nextIdx = activeIdx + delta;
@@ -61,9 +54,8 @@ export const FinalScoringBar: React.FC<{
         if (e.button === 0) swipeStartRef.current = { x: e.clientX, y: e.clientY };
       }}
       onMouseUp={(e) => handleSwipeEnd(e.clientX, e.clientY)}
-      className="z-20 flex w-full shrink-0 flex-col gap-1.5 border-y border-amber-500/45 bg-zinc-950/98 px-2 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.75)]"
+      className="z-20 w-full shrink-0 border-y border-amber-500/45 bg-zinc-950/98 px-2 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.75)]"
     >
-      {/* Row 1: Player Tabs (seat order matches PlayerMatPager) + Actions */}
       <div className="flex items-center justify-between gap-2">
         <div className="thin-scroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
           {view.players.map((p) => {
@@ -96,6 +88,11 @@ export const FinalScoringBar: React.FC<{
               </button>
             );
           })}
+          {view.options.soloMode && (
+            <span className="shrink-0 font-display text-[10px] font-black uppercase tracking-wide text-amber-300">
+              {view.soloWon ? 'Solo Victory' : 'Solo Defeat'}
+            </span>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
@@ -120,35 +117,6 @@ export const FinalScoringBar: React.FC<{
             Back to Launchpad
           </button>
         </div>
-      </div>
-
-      {/* Row 2: Active Player Total + Scoring Cards */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <div className="flex shrink-0 items-baseline gap-1.5 rounded-lg border border-amber-400/50 bg-amber-950/35 px-2 py-0.5">
-          <span className="font-display text-[10px] font-black uppercase tracking-wide text-amber-300">
-            {view.options.soloMode
-              ? view.soloWon
-                ? 'Solo Victory'
-                : 'Solo Defeat'
-              : score.rank === 1
-                ? '#1 Winner'
-                : `#${score.rank}`}
-          </span>
-          <span className="font-display text-xs font-black text-white">{score.total} VP</span>
-          <span className="font-mono text-[10px] text-zinc-400">{score.megacredits} M€</span>
-        </div>
-
-        <button
-          type="button"
-          data-testid="score-open-cards-btn"
-          disabled={highlights.scoringCards.length === 0}
-          onClick={() =>
-            setExpandedPlayedGroup({ playerId: inspected.id, groupId: 'scoring' })
-          }
-          className="rounded-md border border-amber-400/70 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200 hover:bg-amber-950/50 disabled:opacity-50"
-        >
-          Cards {score.cards >= 0 ? `+${score.cards}` : score.cards}
-        </button>
       </div>
     </section>
   );

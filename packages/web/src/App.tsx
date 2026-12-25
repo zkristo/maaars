@@ -34,6 +34,7 @@ import {
   SetupModal,
 } from './components/PhaseOverlays';
 import { PlayerMatChoiceSession, PlayerMatPaymentSession } from './components/PlayerBoardMat';
+import { ProjectCardBackFace } from './components/PlayedCardsArea';
 import { PlayerMatPager } from './components/PlayerMatPager';
 import { RightContextRail } from './components/RightContextRail';
 import { TabletopActivityLayer } from './components/TabletopActivityLayer';
@@ -90,7 +91,7 @@ export function App() {
   const [paymentSwipeY, setPaymentSwipeY] = useState(0);
   const [isSwipingPayment, setIsSwipingPayment] = useState(false);
   const [devMode, setDevMode] = useState(false);
-  const [preludeModalMinimized, setPreludeModalMinimized] = useState(false);
+  const [offerHidden, setOfferHidden] = useState(false);
   const prevPhaseRef = useRef<string | undefined>(undefined);
 
   const {
@@ -284,11 +285,6 @@ export function App() {
   const isPromptForViewer = Boolean(
     view?.pendingPrompt && viewer && view.pendingPrompt.playerId === viewer.id,
   );
-  useBackNavigationStack({
-    isPlaying,
-    viewerId: viewer?.id,
-    hasMandatoryPrompt: Boolean(isPromptForViewer && view?.pendingPrompt),
-  });
   usePreloadActiveCardScans(view);
 
   const pendingPromptId = view?.pendingPrompt?.id;
@@ -521,9 +517,19 @@ export function App() {
       ? promptSelectCard
       : null;
 
+  // A new set of cards on offer is always shown face up first
+  const offerKey = [
+    view?.viewerId,
+    view?.phase,
+    view?.generation,
+    view?.pendingPrompt?.id,
+    view?.viewerPrivate?.draftHand.join(','),
+    view?.viewerPrivate?.researchOffer.join(','),
+    view?.viewerPrivate?.preludeHand.length,
+  ].join('|');
   useEffect(() => {
-    setPreludeModalMinimized(false);
-  }, [view?.phase, view?.activePlayerIndex, view?.viewerPrivate?.preludeHand.length]);
+    setOfferHidden(false);
+  }, [offerKey]);
 
   const hasPlayablePreludeModal = Boolean(
     view &&
@@ -533,7 +539,19 @@ export function App() {
       viewer &&
       (view.viewerPrivate?.preludeHand.length ?? 0) > 0,
   );
-  const showPreludeModal = hasPlayablePreludeModal && !preludeModalMinimized;
+  const hasCardOffer = Boolean(
+    hasPlayablePreludeModal ||
+      promptSelectCardOverlay ||
+      view?.phase === 'SETUP_CHOICE' ||
+      view?.phase === 'RESEARCH_PHASE',
+  );
+  const cardOfferOpen = hasCardOffer && !offerHidden;
+  useBackNavigationStack({
+    isPlaying,
+    viewerId: viewer?.id,
+    hasMandatoryPrompt: Boolean(isPromptForViewer && view?.pendingPrompt),
+    onRestoreOffer: hasCardOffer && offerHidden ? () => setOfferHidden(false) : undefined,
+  });
 
   const showContextualSheet = Boolean(
     view &&
@@ -554,12 +572,9 @@ export function App() {
       preCommitMatChoiceCard ||
       promptMatChoice ||
       promptCardChoice ||
-      promptSelectCardOverlay ||
+      cardOfferOpen ||
       paymentTarget ||
       expandedPlayedGroup ||
-      showPreludeModal ||
-      view?.phase === 'SETUP_CHOICE' ||
-      view?.phase === 'RESEARCH_PHASE' ||
       view?.phase === 'GAME_OVER',
   );
   blockedGlobalSwipeRef.current = hasBlockingOverlay;
@@ -582,7 +597,7 @@ export function App() {
       const target = e.target as Element | null;
       if (
         target?.closest(
-          '[data-testid="contextual-sheet"], [data-testid="turn-action-btn"], [data-testid="undo-action-btn"], [data-testid="dev-drawer-toggle-btn"], [data-testid="prelude-reopen-btn"], [role="dialog"], input, select, textarea',
+          '[data-testid="contextual-sheet"], [data-testid="turn-action-btn"], [data-testid="undo-action-btn"], [data-testid="dev-drawer-toggle-btn"], [data-testid="offer-reopen-btn"], [role="dialog"], input, select, textarea',
         )
       ) {
         swipeStateRef.current = null;
@@ -1235,7 +1250,7 @@ export function App() {
               devDrawerOpen ||
               actionChoiceCard ||
               promptCardChoice ||
-              promptSelectCard,
+              cardOfferOpen,
           )}
           onChangeInspectedPlayerId={setInspectedPlayerId}
           onCommand={handleCommand}
@@ -1284,14 +1299,12 @@ export function App() {
           !preCommitMatChoiceCard &&
           !promptMatChoice &&
           !promptCardChoice &&
-          !promptSelectCard;
+          !cardOfferOpen;
         const showDevBtn = Boolean(devMode && localTransport && showBottomPills);
         const showFloatingUndo = Boolean(
           canUndo &&
             showBottomPills &&
-            !showPreludeModal &&
-            view.phase !== 'SETUP_CHOICE' &&
-            view.phase !== 'RESEARCH_PHASE' &&
+            !cardOfferOpen &&
             view.phase !== 'GAME_OVER',
         );
         if (!showDevBtn && !showFloatingUndo) return null;
@@ -1384,6 +1397,8 @@ export function App() {
         <CardSelectPromptOverlay
           view={view}
           prompt={promptSelectCardOverlay}
+          hidden={offerHidden}
+          onHide={() => setOfferHidden(true)}
           onInspectCard={setLightboxCard}
           onUndo={canUndo ? handleUndo : undefined}
           undoLabel={undoLabel}
@@ -1438,31 +1453,50 @@ export function App() {
 
       {/* Phase Modals */}
       {view.phase === 'SETUP_CHOICE' && (
-        <SetupModal view={view} onInspectCard={setLightboxCard} onCommand={handleCommand} />
+        <SetupModal
+          view={view}
+          hidden={offerHidden}
+          onHide={() => setOfferHidden(true)}
+          onInspectCard={setLightboxCard}
+          onCommand={handleCommand}
+        />
       )}
-      {showPreludeModal && (
+      {hasPlayablePreludeModal && (
         <PreludeModal
           view={view}
           onInspectCard={setLightboxCard}
-          onPeekBoard={() => setPreludeModalMinimized(true)}
+          hidden={offerHidden}
+          onHide={() => setOfferHidden(true)}
           onUndo={canUndo ? handleUndo : undefined}
           undoLabel={undoLabel}
           onCommand={handleCommand}
         />
       )}
-      {hasPlayablePreludeModal && preludeModalMinimized && (
+      {hasCardOffer && offerHidden && !handOpen && (
         <button
           type="button"
-          data-testid="prelude-reopen-btn"
-          onClick={() => setPreludeModalMinimized(false)}
-          className="fixed bottom-4 left-1/2 z-30 -translate-x-1/2 rounded-full border border-fuchsia-400/70 bg-fuchsia-950/95 px-4 py-2 font-display text-xs font-black uppercase tracking-wide text-fuchsia-100 shadow-[0_8px_24px_rgba(0,0,0,0.75)] hover:bg-fuchsia-900"
+          data-testid="offer-reopen-btn"
+          aria-label="Pick the offered cards back up"
+          onClick={() => setOfferHidden(false)}
+          style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}
+          className="fixed left-1/2 z-30 h-[92px] w-[110px] -translate-x-1/2"
         >
-          Play Preludes ({view.viewerPrivate!.preludeHand.length})
+          {[-1, 0, 1].map((n) => (
+            <span
+              key={n}
+              style={{ transform: `translateX(${n * 20}px) rotate(${n * 9}deg)` }}
+              className="absolute left-[23px] top-0 h-[90px] w-[64px] overflow-hidden rounded-[6px] border border-zinc-600 bg-[#050608] shadow-[0_8px_20px_rgba(0,0,0,0.85)]"
+            >
+              <ProjectCardBackFace />
+            </span>
+          ))}
         </button>
       )}
       {view.phase === 'RESEARCH_PHASE' && (
         <ResearchModal
           view={view}
+          hidden={offerHidden}
+          onHide={() => setOfferHidden(true)}
           onInspectCard={setLightboxCard}
           onUndo={canUndo ? handleUndo : undefined}
           undoLabel={undoLabel}

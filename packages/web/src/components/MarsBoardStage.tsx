@@ -141,16 +141,8 @@ export const MarsBoardStage: React.FC<{
       : (view.viewerId ?? view.players[0]?.id ?? '');
   const inspectedPlayer =
     view.players.find((p) => p.id === activeInspectedId) ?? viewer ?? view.players[0];
-  const isGameOver = view.phase === 'GAME_OVER';
-  const boardScoring = isGameOver
-    ? computeBoardScoringHighlights(view, activeInspectedId)
-    : null;
-  const tileOpacityForHex = (hexId: string): number => {
-    if (!boardScoring) return 1;
-    if (boardScoring.hexHighlights[hexId]) return 1;
-    if (boardScoring.supportingHexIds.has(hexId)) return 0.86;
-    return 0.28;
-  };
+  const boardScoring =
+    view.phase === 'GAME_OVER' ? computeBoardScoringHighlights(view, activeInspectedId) : null;
 
   const canEndTurn = Boolean(
     canAct &&
@@ -546,7 +538,7 @@ export const MarsBoardStage: React.FC<{
             {phobos.tile && (
               <g
                 opacity={
-                  selectSpacePrompt && !isTarget ? 0.45 : tileOpacityForHex(phobos.id)
+                  selectSpacePrompt && !isTarget ? 0.45 : 1
                 }
               >
                 {renderTileOverlay(phobos, 289.5, 236, 66, 66, idPrefix)}
@@ -598,7 +590,7 @@ export const MarsBoardStage: React.FC<{
             {ganymede.tile && (
               <g
                 opacity={
-                  selectSpacePrompt && !isTarget ? 0.45 : tileOpacityForHex(ganymede.id)
+                  selectSpacePrompt && !isTarget ? 0.45 : 1
                 }
               >
                 {renderTileOverlay(ganymede, 257, 619, 68, 68, idPrefix)}
@@ -633,7 +625,7 @@ export const MarsBoardStage: React.FC<{
             style={interactive ? undefined : { pointerEvents: 'none' }}
           >
             {hex.tile ? (
-              <g opacity={selectSpacePrompt && !isTarget ? 0.45 : tileOpacityForHex(hex.id)}>
+              <g opacity={selectSpacePrompt && !isTarget ? 0.45 : 1}>
                 {renderTileOverlay(hex, cx, cy, HEX_RX, HEX_RY, idPrefix)}
               </g>
             ) : (
@@ -1203,260 +1195,83 @@ export const MarsBoardStage: React.FC<{
         </g>
       )}
 
-      {/* 12. Diegetic Final Scoring Highlights Layer (GAME_OVER) */}
-      {interactive && boardScoring && inspectedPlayer && (
-        <g data-testid="board-final-scoring-layer" style={{ pointerEvents: 'none' }}>
-          {/* Dashed golden links from owned cities to adjacent scoring greeneries */}
-          {boardScoring.cityLinks.map((link, idx) => {
-            const fromHex = view.spaces.find((s) => s.id === link.fromId);
-            const toHex = view.spaces.find((s) => s.id === link.toId);
-            if (!fromHex || !toHex) return null;
-            const p1 = getHexCenter(fromHex);
-            const p2 = getHexCenter(toHex);
-            return (
-              <line
-                key={`link-${link.fromId}-${link.toId}-${idx}`}
-                data-testid="score-city-greenery-link"
-                x1={p1.cx}
-                y1={p1.cy}
-                x2={p2.cx}
-                y2={p2.cy}
-                stroke="#fde047"
-                strokeWidth={4.5}
-                strokeDasharray="8 6"
-                strokeLinecap="round"
-                opacity={0.92}
+      {/* 12. Final scoring: only the inspected player's pieces stay lit, the rest of the board goes dark */}
+      {boardScoring && inspectedPlayer && (
+        <g
+          data-testid={interactive ? 'board-final-scoring-layer' : undefined}
+          style={{ pointerEvents: 'none' }}
+        >
+          <mask id={`${idPrefix}final-scoring-mask`} maskUnits="userSpaceOnUse" x={0} y={0} width={BOARD_W} height={BOARD_H}>
+            <rect x={0} y={0} width={BOARD_W} height={BOARD_H} fill="white" />
+            {boardScoring.ownedHexIds.map((hexId) => {
+              const hex = view.spaces.find((s) => s.id === hexId);
+              if (!hex) return null;
+              const { cx, cy } = getHexCenter(hex);
+              const isColony = hexId === 'c01' || hexId === 'c02';
+              return (
+                <polygon
+                  key={hexId}
+                  data-testid={interactive ? `score-lit-hex-${hexId}` : undefined}
+                  points={hexPolygonPoints(
+                    cx,
+                    cy,
+                    isColony ? 68 : HEX_RX,
+                    isColony ? 68 : HEX_RY,
+                  )}
+                  fill="black"
+                />
+              );
+            })}
+            {MILESTONE_SLOTS.filter(({ id }) =>
+              boardScoring.wonMilestones.some((m) => m.id === id),
+            ).map(({ id, x }) => (
+              <rect
+                key={id}
+                data-testid={interactive ? `score-lit-milestone-${id}` : undefined}
+                x={x}
+                y={1340}
+                width={143}
+                height={84}
+                rx={6}
+                fill="black"
               />
-            );
-          })}
-
-          {/* Glowing outlines & floating VP medallions on owned tiles */}
-          {Object.entries(boardScoring.hexHighlights).map(([hexId, info]) => {
-            const hex = view.spaces.find((s) => s.id === hexId);
-            if (!hex) return null;
-            const { cx, cy } = getHexCenter(hex);
-            const strokeColor = info.role === 'ownedGreenery' ? '#34d399' : '#fde047';
-            const badgeText =
-              info.role === 'ownedGreenery'
-                ? `+${info.boardVp}`
-                : info.role === 'ownedCity'
-                  ? info.cardVp > 0
-                    ? `+${info.boardVp} ★+${info.cardVp}`
-                    : `+${info.boardVp}`
-                  : info.cardVp !== 0
-                    ? `★${info.cardVp > 0 ? `+${info.cardVp}` : info.cardVp}`
-                    : null;
-            const badgeW = badgeText ? Math.max(40, badgeText.length * 14 + 14) : 0;
-
-            return (
-              <g key={`score-hex-${hexId}`}>
-                {hexId === 'c02' ? (
-                  <circle
-                    cx={cx}
-                    cy={cy}
-                    r={68}
-                    fill="none"
-                    stroke={strokeColor}
-                    strokeWidth={6}
-                  />
-                ) : (
-                  <polygon
-                    points={hexPolygonPoints(
-                      cx,
-                      cy,
-                      hexId === 'c01' ? 68 : HEX_RX - 1,
-                      hexId === 'c01' ? 68 : HEX_RY - 1,
-                    )}
-                    fill="none"
-                    stroke={strokeColor}
-                    strokeWidth={6}
-                    strokeLinejoin="round"
-                  />
-                )}
-                {badgeText && (
-                  <g data-testid={`score-hex-vp-${hexId}`}>
-                    <rect
-                      x={cx + 24 - badgeW / 2}
-                      y={cy - 44}
-                      width={badgeW}
-                      height={32}
-                      rx={10}
-                      fill="#09090b"
-                      fillOpacity={0.95}
-                      stroke={strokeColor}
-                      strokeWidth={3}
-                    />
-                    <text
-                      x={cx + 24}
-                      y={cy - 21}
-                      textAnchor="middle"
-                      fontSize="21"
-                      fontWeight="900"
-                      fill={strokeColor}
-                    >
-                      {badgeText}
-                    </text>
-                  </g>
-                )}
-              </g>
-            );
-          })}
-
-          {/* Milestones panel highlights & dimming (non-solo) */}
-          {!view.options.soloMode &&
-            MILESTONE_SLOTS.map(({ id, x }) => {
-              const won = boardScoring.wonMilestones.find((m) => m.id === id);
-              if (!won) {
-                return (
-                  <rect
-                    key={`score-ms-dim-${id}`}
-                    x={x}
-                    y={1340}
-                    width={143}
-                    height={84}
-                    rx={6}
-                    fill="rgba(4,3,8,0.5)"
-                  />
-                );
-              }
+            ))}
+            {AWARD_SLOTS.filter(({ id }) =>
+              boardScoring.wonAwards.some((a) => a.id === id),
+            ).map(({ id, x }) => (
+              <rect
+                key={id}
+                data-testid={interactive ? `score-lit-award-${id}` : undefined}
+                x={x}
+                y={1340}
+                width={146}
+                height={84}
+                rx={6}
+                fill="black"
+              />
+            ))}
+            {(() => {
+              const pos = getTrTrackPos((((inspectedPlayer.tr - 1) % 100) + 100) % 100 + 1);
               return (
-                <g
-                  key={`score-ms-won-${id}`}
-                  data-testid={`score-highlight-milestone-${id}`}
-                >
-                  <rect
-                    x={x - 3}
-                    y={1336}
-                    width={149}
-                    height={92}
-                    rx={9}
-                    fill="none"
-                    stroke="#fde047"
-                    strokeWidth={6}
-                  />
-                  <rect
-                    x={x + 86}
-                    y={1322}
-                    width={58}
-                    height={32}
-                    rx={9}
-                    fill="#f59e0b"
-                    stroke="#fef08a"
-                    strokeWidth={2.5}
-                  />
-                  <text
-                    x={x + 115}
-                    y={1346}
-                    textAnchor="middle"
-                    fontSize="22"
-                    fontWeight="900"
-                    fill="#09090b"
-                  >
-                    +5
-                  </text>
-                </g>
-              );
-            })}
-
-          {/* Awards panel highlights & dimming (non-solo) */}
-          {!view.options.soloMode &&
-            AWARD_SLOTS.map(({ id, x }) => {
-              const won = boardScoring.wonAwards.find((a) => a.id === id);
-              if (!won) {
-                return (
-                  <rect
-                    key={`score-aw-dim-${id}`}
-                    x={x}
-                    y={1340}
-                    width={146}
-                    height={84}
-                    rx={6}
-                    fill="rgba(4,3,8,0.5)"
-                  />
-                );
-              }
-              const isFirst = won.place === 1;
-              const strokeColor = isFirst ? '#fde047' : '#e2e8f0';
-              const badgeBg = isFirst ? '#f59e0b' : '#cbd5e1';
-              const label = isFirst ? '1st · +5' : '2nd · +2';
-              return (
-                <g key={`score-aw-won-${id}`} data-testid={`score-highlight-award-${id}`}>
-                  <rect
-                    x={x - 3}
-                    y={1336}
-                    width={152}
-                    height={92}
-                    rx={9}
-                    fill="none"
-                    stroke={strokeColor}
-                    strokeWidth={6}
-                  />
-                  <rect
-                    x={x + 56}
-                    y={1322}
-                    width={96}
-                    height={32}
-                    rx={9}
-                    fill={badgeBg}
-                    stroke={strokeColor}
-                    strokeWidth={2.5}
-                  />
-                  <text
-                    x={x + 104}
-                    y={1346}
-                    textAnchor="middle"
-                    fontSize="19"
-                    fontWeight="900"
-                    fill="#09090b"
-                  >
-                    {label}
-                  </text>
-                </g>
-              );
-            })}
-
-          {/* Perimeter TR marker glowing halo + clamped callout badge */}
-          {(() => {
-            const slot = (((inspectedPlayer.tr - 1) % 100) + 100) % 100 + 1;
-            const trPos = getTrTrackPos(slot);
-            const badgeX = Math.max(95, Math.min(BOARD_W - 95, trPos.x));
-            const badgeY = Math.max(55, Math.min(BOARD_H - 55, trPos.y));
-            const label = `TR +${inspectedPlayer.tr}`;
-            const pillW = Math.max(108, label.length * 14 + 26);
-            return (
-              <g data-testid="score-highlight-tr">
                 <circle
-                  cx={trPos.x}
-                  cy={trPos.y}
-                  r={30}
-                  fill="none"
-                  stroke="#fde047"
-                  strokeWidth={6}
+                  data-testid={interactive ? 'score-lit-tr' : undefined}
+                  cx={pos.x}
+                  cy={pos.y}
+                  r={32}
+                  fill="black"
                 />
-                <rect
-                  x={badgeX - pillW / 2}
-                  y={badgeY - 22}
-                  width={pillW}
-                  height={40}
-                  rx={12}
-                  fill="#09090b"
-                  fillOpacity={0.95}
-                  stroke="#fde047"
-                  strokeWidth={3.5}
-                />
-                <text
-                  x={badgeX}
-                  y={badgeY + 6}
-                  textAnchor="middle"
-                  fontSize="24"
-                  fontWeight="900"
-                  fill="#fde047"
-                >
-                  {label}
-                </text>
-              </g>
-            );
-          })()}
+              );
+            })()}
+          </mask>
+          <rect
+            x={0}
+            y={0}
+            width={BOARD_W}
+            height={BOARD_H}
+            fill="black"
+            fillOpacity={0.74}
+            mask={`url(#${idPrefix}final-scoring-mask)`}
+          />
         </g>
       )}
     </>

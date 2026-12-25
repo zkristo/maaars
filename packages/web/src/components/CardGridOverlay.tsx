@@ -7,13 +7,12 @@ import {
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
-import { Undo2, X } from 'lucide-react';
+import { EyeOff, Undo2, X } from 'lucide-react';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import {
   cardActionHasCardChoice,
   isCardMatChoiceAction,
 } from '../utils/cardLayoutGeometry';
-import { computeBoardScoringHighlights } from '../utils/finalScoringHelpers';
 import {
   buildInstantMcPayment,
   resolvePaymentContext,
@@ -51,6 +50,19 @@ export const CardGrid: React.FC<{
   </div>
 );
 
+export const HideOfferButton: React.FC<{ onHide: () => void }> = ({ onHide }) => (
+  <button
+    type="button"
+    data-testid="offer-hide-btn"
+    aria-label="Hide cards and look at the table"
+    onClick={onHide}
+    className="flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
+  >
+    <EyeOff className="h-3.5 w-3.5" />
+    <span>Hide</span>
+  </button>
+);
+
 export const CardGridModalShell: React.FC<{
   testId?: string;
   title: string;
@@ -61,6 +73,9 @@ export const CardGridModalShell: React.FC<{
   borderAccentClass?: string;
   titleColorClass?: string;
   onClose?: () => void;
+  /** Puts the offered cards down so the player can look around the table. */
+  onHide?: () => void;
+  hidden?: boolean;
   children: React.ReactNode;
 }> = ({
   testId,
@@ -72,6 +87,8 @@ export const CardGridModalShell: React.FC<{
   borderAccentClass = 'border-amber-500/40',
   titleColorClass = 'text-amber-300',
   onClose,
+  onHide,
+  hidden = false,
   children,
 }) => {
   useEffect(() => {
@@ -86,6 +103,8 @@ export const CardGridModalShell: React.FC<{
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
+  if (hidden) return null;
+
   return (
     <div
       data-testid={testId}
@@ -93,7 +112,7 @@ export const CardGridModalShell: React.FC<{
       aria-modal="true"
       aria-label={title}
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4"
-      onClick={onClose}
+      onClick={onClose ?? onHide}
     >
       <div
         className={`flex max-h-[94dvh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl border ${borderAccentClass} bg-zinc-900/98 shadow-2xl`}
@@ -112,6 +131,7 @@ export const CardGridModalShell: React.FC<{
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {rightSlot}
+            {onHide && <HideOfferButton onHide={onHide} />}
             {onClose && (
               <button
                 type="button"
@@ -247,21 +267,13 @@ export const PlayedCardGridOverlay: React.FC<{
   if (!targetPlayer) return null;
 
   const isViewingSelf = viewer?.id === targetPlayer.id;
-  const isScoringGroup = expandedPlayedGroup.groupId === 'scoring';
-  const showScoredVp = view.phase === 'GAME_OVER' || isScoringGroup;
+  const showScoredVp = view.phase === 'GAME_OVER';
   const queryState = showScoredVp ? viewToQueryState(view) : null;
-  const group: PlayedCardGroup | undefined = isScoringGroup
-    ? {
-        id: 'scoring',
-        label: 'Scoring Cards',
-        landscape: false,
-        cards: computeBoardScoringHighlights(view, targetPlayer.id).scoringCards.map(
-          (s) => s.card,
-        ),
-      }
-    : getPlayedCardGroups(view, targetPlayer, isViewingSelf).find(
-        (g) => g.id === expandedPlayedGroup.groupId,
-      );
+  const group: PlayedCardGroup | undefined = getPlayedCardGroups(
+    view,
+    targetPlayer,
+    isViewingSelf,
+  ).find((g) => g.id === expandedPlayedGroup.groupId);
   if (!group || group.cards.length === 0) return null;
 
   const handleCardTap = (card: CardDef) => {
@@ -354,10 +366,12 @@ export const CardSelectPromptOverlay: React.FC<{
   view: PlayerView;
   prompt: Extract<NonNullable<PlayerView['pendingPrompt']>, { kind: 'selectCard' }>;
   onInspectCard: (card: CardDef) => void;
+  hidden?: boolean;
+  onHide?: () => void;
   onUndo?: () => void;
   undoLabel?: string | null;
   onCommand: (cmd: PlayerCommand) => void;
-}> = ({ view, prompt, onInspectCard, onUndo, undoLabel, onCommand }) => {
+}> = ({ view, prompt, onInspectCard, hidden, onHide, onUndo, undoLabel, onCommand }) => {
   const [pickedCards, setPickedCards] = useState<string[]>([]);
   const [heatToSpend, setHeatToSpend] = useState<number>(0);
   const setPaymentTarget = useTabletopUiStore((s) => s.setPaymentTarget);
@@ -465,6 +479,8 @@ export const CardSelectPromptOverlay: React.FC<{
   return (
     <CardGridModalShell
       testId="card-select-prompt-overlay"
+      hidden={hidden}
+      onHide={onHide}
       maxWidthClass={allLandscape ? 'max-w-xl' : 'max-w-4xl'}
       title={prompt.title}
       subtitle={`Select ${

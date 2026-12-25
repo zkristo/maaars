@@ -242,9 +242,9 @@ describe('@maaars/web tabletop UI', () => {
     expect(preludeImgs.every((img) => img.src.includes('&w=1200&'))).toBe(true);
 
     // Peek at the board to test tabletop gestures and reopen button
-    fireEvent.click(screen.getByTestId('prelude-peek-board-btn'));
+    fireEvent.click(screen.getByTestId('offer-hide-btn'));
     expect(screen.queryByTestId('prelude-play-modal')).toBeNull();
-    expect(screen.getByTestId('prelude-reopen-btn')).toBeTruthy();
+    expect(screen.getByTestId('offer-reopen-btn')).toBeTruthy();
 
     // Corner dots, bottom bar, peeking strip, and Mission Log are gone
     expect(screen.queryByTestId('tabletop-corner-menu-btn')).toBeNull();
@@ -1844,6 +1844,8 @@ describe('@maaars/web tabletop UI', () => {
     const { unmount } = render(
       <SetupModal
         view={setupView}
+        hidden={false}
+        onHide={vi.fn()}
         onInspectCard={vi.fn()}
         onCommand={vi.fn()}
       />,
@@ -2252,7 +2254,7 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.queryByTestId('undo-action-btn')).toBeNull();
   });
 
-  it('renders diegetic swipeable final scoring without a table, highlighting tiles, links, milestones, awards, TR, and VP cards', () => {
+  it('renders diegetic swipeable final scoring by lighting only the inspected player pieces on a darkened board', () => {
     const state = createGame({
       seed: 'ui-final-scoring',
       players: [
@@ -2305,41 +2307,73 @@ describe('@maaars/web tabletop UI', () => {
     // Zero HTML table!
     expect(document.querySelector('table')).toBeNull();
 
-    // Defaults to Rank #1 winner (Alice); category points live on the board, not in the bar
+    // Bar is a single row of player totals
     const bar = screen.getByTestId('final-scoring-bar');
-    expect(within(bar).getByText('#1 Winner')).toBeTruthy();
-    expect(within(bar).queryByText(/Milestones|Awards|Greeneries|Cities|TR/)).toBeNull();
+    expect(within(bar).queryByText(/Winner|Cards|TR/)).toBeNull();
 
-    // Board highlights winning tiles, city-greenery links, milestones, awards, and TR
-    const scoringLayer = screen.getByTestId('board-final-scoring-layer');
-    expect(within(scoringLayer).getByTestId(`score-hex-vp-${adjGreenery.id}`).textContent).toBe(
-      '+1',
-    );
-    expect(within(scoringLayer).getByTestId(`score-hex-vp-${cityHex.id}`).textContent).toBe('+1');
-    expect(within(scoringLayer).getAllByTestId('score-city-greenery-link')).toHaveLength(1);
-    expect(within(scoringLayer).getByTestId('score-highlight-milestone-mayor')).toBeTruthy();
-    expect(within(scoringLayer).getByTestId('score-highlight-award-landlord')).toBeTruthy();
-    expect(within(scoringLayer).getByTestId('score-highlight-tr').textContent).toBe('TR +36');
+    // Only Alice's pieces are lit; no badges or links are drawn over the board
+    const layer = screen.getByTestId('board-final-scoring-layer');
+    const litHexes = () =>
+      Array.from(layer.querySelectorAll('[data-testid^="score-lit-hex-"]'), (el) =>
+        el.getAttribute('data-testid')!.replace('score-lit-hex-', ''),
+      ).sort();
+    expect(litHexes()).toEqual([adjGreenery.id, cityHex.id].sort());
+    expect(within(layer).getByTestId('score-lit-milestone-mayor')).toBeTruthy();
+    expect(within(layer).getByTestId('score-lit-award-landlord')).toBeTruthy();
+    expect(within(layer).getByTestId('score-lit-tr')).toBeTruthy();
+    expect(layer.querySelector('text, line')).toBeNull();
 
-    // Stacked VP cards show scored VP badges
+    // Cards keep their scored VP badges
     expect(screen.getAllByTestId('card-scored-vp').length).toBeGreaterThanOrEqual(1);
 
-    // Opening Cards pill displays scoring cards (including negative-VP event) in overlay
-    fireEvent.click(screen.getByTestId('score-open-cards-btn'));
-    const overlay = screen.getByTestId('played-card-grid-overlay');
-    expect(within(overlay).getByAltText('Birds')).toBeTruthy();
-    expect(within(overlay).getByAltText('Colonizer Training Camp')).toBeTruthy();
-    expect(within(overlay).getByAltText('Bribed Committee')).toBeTruthy();
-    expect(within(overlay).getAllByTestId('card-scored-vp').length).toBe(3);
-    fireEvent.keyDown(window, { key: 'Escape' });
-
-    // Switching to Player 2 via tab/swipe updates both bar and board highlights
+    // Switching to Bob lights his pieces instead
     fireEvent.click(screen.getByTestId('score-player-tab-p2'));
-    expect(within(bar).getByText('#2')).toBeTruthy();
-    expect(within(scoringLayer).getByTestId('score-highlight-tr').textContent).toBe('TR +25');
-    expect(within(scoringLayer).getByTestId(`score-hex-vp-${bobHex.id}`).textContent).toBe('+1');
-    expect(within(scoringLayer).queryByTestId('score-highlight-milestone-mayor')).toBeNull();
-    expect(within(scoringLayer).queryByTestId('score-highlight-award-landlord')).toBeNull();
+    expect(litHexes()).toEqual([bobHex.id]);
+    expect(within(layer).queryByTestId('score-lit-milestone-mayor')).toBeNull();
+    expect(within(layer).queryByTestId('score-lit-award-landlord')).toBeNull();
+  });
+
+  it('lets the player put down the cards on offer, look around, and pick them up with the selection kept', () => {
+    const state = createGame({
+      seed: 'ui-hide-offer',
+      players: [
+        { id: 'p1', name: 'Alice', color: 'yellow' },
+        { id: 'p2', name: 'Bob', color: 'red' },
+      ],
+      options: { prelude: false, corporateEra: true, draftVariant: false },
+    });
+    state.phase = 'RESEARCH_PHASE';
+    state.generation = 2;
+    for (const p of state.players) {
+      p.corporationId = 'credicor';
+      p.stock.megacredits = 30;
+    }
+    state.players[0].hand = ['deep_well_heating'];
+    state.players[0].researchOffer = ['birds', 'research', 'asteroid', 'comet'];
+    state.players[1].researchOffer = ['trees', 'grass', 'farming', 'insects'];
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(state));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+
+    fireEvent.click(screen.getByAltText('Birds'));
+    const selected = () => document.querySelectorAll('[role="dialog"] .ring-amber-400').length;
+    const selectedBefore = selected();
+    expect(selectedBefore).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByTestId('offer-hide-btn'));
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    // The hand and the other player's mat are reachable while the offer is down
+    fireEvent.keyDown(window, { key: 'h' });
+    expect(
+      within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Deep Well Heating'),
+    ).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'h' });
+
+    fireEvent.click(screen.getByTestId('offer-reopen-btn'));
+    expect(selected()).toBe(selectedBefore);
+    expect(screen.queryByTestId('offer-reopen-btn')).toBeNull();
   });
 
   it('extracts and plays non-blocking card draw and opponent play animations', () => {

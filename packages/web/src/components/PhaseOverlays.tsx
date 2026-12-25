@@ -8,14 +8,21 @@ import {
 } from '@maaars/engine';
 import { Undo2 } from 'lucide-react';
 import { viewToQueryState } from '../utils/viewHelpers';
-import { CardGrid, CardGridModalShell, useCardGridPressHandlers } from './CardGridOverlay';
+import {
+  CardGrid,
+  CardGridModalShell,
+  HideOfferButton,
+  useCardGridPressHandlers,
+} from './CardGridOverlay';
 import { CardView } from './CardView';
 
 export const SetupModal: React.FC<{
   view: PlayerView;
+  hidden: boolean;
+  onHide: () => void;
   onInspectCard: (card: CardDef) => void;
   onCommand: (cmd: PlayerCommand) => void;
-}> = ({ view, onInspectCard, onCommand }) => {
+}> = ({ view, hidden, onHide, onInspectCard, onCommand }) => {
   const viewer = view.players.find((p) => p.id === view.viewerId);
   const offer = view.viewerPrivate?.setupOffer;
 
@@ -30,6 +37,7 @@ export const SetupModal: React.FC<{
   }, [view.viewerId, offer?.corporationIds.join(',')]);
 
   if (!viewer || !offer || viewer.setupSubmitted) {
+    if (hidden) return null;
     return (
       <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
         <div className="rounded-xl border border-zinc-700 bg-zinc-900 p-6 text-center shadow-2xl">
@@ -39,6 +47,9 @@ export const SetupModal: React.FC<{
           <p className="mt-2 text-sm text-zinc-400">
             {view.players.filter((p) => p.setupSubmitted).length} / {view.players.length} players ready.
           </p>
+          <div className="mt-4 flex justify-center">
+            <HideOfferButton onHide={onHide} />
+          </div>
         </div>
       </div>
     );
@@ -54,6 +65,8 @@ export const SetupModal: React.FC<{
 
   return (
     <CardGridModalShell
+      hidden={hidden}
+      onHide={onHide}
       title={`Corporation & Initial Research · ${viewer.name}`}
       maxWidthClass="max-w-5xl"
       footer={
@@ -180,12 +193,13 @@ export const SetupModal: React.FC<{
 
 export const PreludeModal: React.FC<{
   view: PlayerView;
+  hidden: boolean;
+  onHide: () => void;
   onInspectCard: (card: CardDef) => void;
-  onPeekBoard?: () => void;
   onUndo?: () => void;
   undoLabel?: string | null;
   onCommand: (cmd: PlayerCommand) => void;
-}> = ({ view, onInspectCard, onPeekBoard, onUndo, undoLabel, onCommand }) => {
+}> = ({ view, hidden, onHide, onInspectCard, onUndo, undoLabel, onCommand }) => {
   const viewer = view.players.find((p) => p.id === view.viewerId);
   const preludeHand = view.viewerPrivate?.preludeHand ?? [];
   const [preludeHeatMap, setPreludeHeatMap] = useState<Record<string, number>>({});
@@ -205,6 +219,8 @@ export const PreludeModal: React.FC<{
 
   return (
     <CardGridModalShell
+      hidden={hidden}
+      onHide={onHide}
       testId="prelude-play-modal"
       maxWidthClass="max-w-xl"
       borderAccentClass="border-fuchsia-500/40"
@@ -223,16 +239,6 @@ export const PreludeModal: React.FC<{
             >
               <Undo2 className="h-3.5 w-3.5" />
               <span>Undo</span>
-            </button>
-          )}
-          {onPeekBoard && (
-            <button
-              type="button"
-              data-testid="prelude-peek-board-btn"
-              onClick={onPeekBoard}
-              className="rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-fuchsia-400 hover:text-white"
-            >
-              Board
             </button>
           )}
         </div>
@@ -376,11 +382,13 @@ export const PreludeModal: React.FC<{
 
 export const ResearchModal: React.FC<{
   view: PlayerView;
+  hidden: boolean;
+  onHide: () => void;
   onInspectCard: (card: CardDef) => void;
   onUndo?: () => void;
   undoLabel?: string | null;
   onCommand: (cmd: PlayerCommand) => void;
-}> = ({ view, onInspectCard, onUndo, undoLabel, onCommand }) => {
+}> = ({ view, hidden, onHide, onInspectCard, onUndo, undoLabel, onCommand }) => {
   const viewer = view.players.find((p) => p.id === view.viewerId);
   const draftHand = view.viewerPrivate?.draftHand ?? [];
   const offer = view.viewerPrivate?.researchOffer ?? [];
@@ -401,25 +409,29 @@ export const ResearchModal: React.FC<{
   const waitingBuy = !isDrafting && viewer.researchSubmitted;
 
   if (waitingDraft || waitingBuy) {
+    if (hidden) return null;
     return (
       <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
         <div className="rounded-xl border border-zinc-700 bg-zinc-900 p-6 text-center shadow-2xl">
           <div className="font-display text-base font-bold text-amber-300">
             Waiting for Other Players ({waitingDraft ? 'Drafting' : 'Research Buy'})...
           </div>
-          {onUndo && (
-            <button
-              type="button"
-              data-testid="modal-undo-btn"
-              aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
-              title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
-              onClick={onUndo}
-              className="mx-auto mt-4 flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 font-display text-xs font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              <span>Undo</span>
-            </button>
-          )}
+          <div className="mt-4 flex justify-center gap-2">
+            {onUndo && (
+              <button
+                type="button"
+                data-testid="modal-undo-btn"
+                aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
+                title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
+                onClick={onUndo}
+                className="flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+                <span>Undo</span>
+              </button>
+            )}
+            <HideOfferButton onHide={onHide} />
+          </div>
         </div>
       </div>
     );
@@ -428,6 +440,8 @@ export const ResearchModal: React.FC<{
   if (isDrafting) {
     return (
       <CardGridModalShell
+        hidden={hidden}
+        onHide={onHide}
         title={`Generation ${view.generation} · Research Draft (${viewer.name})`}
         subtitle={`Pick 1 card to keep; pass remaining ${draftHand.length - 1} to the ${
           view.generation % 2 === 0 ? 'left' : 'right'
@@ -480,6 +494,8 @@ export const ResearchModal: React.FC<{
 
   return (
     <CardGridModalShell
+      hidden={hidden}
+      onHide={onHide}
       title={`Generation ${view.generation} · Buy Research Cards (${viewer.name})`}
       rightSlot={
         onUndo ? (
