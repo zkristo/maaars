@@ -124,7 +124,7 @@ export const CardPaymentOverlay: React.FC<{
           : 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease',
         touchAction: 'none',
       }}
-      className="fixed inset-x-0 bottom-0 z-[36] flex h-[228px] sm:h-[260px] items-center justify-center gap-3 pb-2 pb-safe"
+      className="fixed inset-x-0 bottom-0 z-[36] flex h-[228px] sm:h-[260px] items-center justify-center gap-3 pb-2"
     >
       {microbeCard && (
         <div

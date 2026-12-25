@@ -104,7 +104,7 @@ export const DevModeDrawer: React.FC<{
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-emerald-400/50 bg-zinc-950/98 text-zinc-100 shadow-2xl"
+        className="flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-emerald-400/50 bg-zinc-950/98 text-zinc-100 shadow-2xl"
       >
         <div className="flex items-center justify-between gap-2 border-b border-zinc-800 px-4 py-3">
           <div className="flex items-center gap-2">

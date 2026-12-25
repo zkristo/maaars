@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import { CardDef } from '@maaars/cards';
 import { PlayerColor } from '@maaars/engine';
-import { Undo2 } from 'lucide-react';
 import { getCardChoiceHotzones } from '../utils/cardLayoutGeometry';
 import { CardView } from './CardView';
 
@@ -25,8 +24,6 @@ export const CardChoiceOverlay: React.FC<{
   actionUsed?: boolean;
   playerColor?: PlayerColor;
   onCancel?: () => void;
-  onUndo?: () => void;
-  undoLabel?: string | null;
 }> = ({
   card,
   title,
@@ -35,8 +32,6 @@ export const CardChoiceOverlay: React.FC<{
   actionUsed = false,
   playerColor = 'yellow',
   onCancel,
-  onUndo,
-  undoLabel,
 }) => {
   useEffect(() => {
     if (!onCancel) return;
@@ -119,23 +114,6 @@ export const CardChoiceOverlay: React.FC<{
         })}
       </div>
 
-      {!onCancel && onUndo && (
-        <button
-          type="button"
-          data-testid="modal-undo-btn"
-          aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
-          title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
-          style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}
-          onClick={(e) => {
-            e.stopPropagation();
-            onUndo();
-          }}
-          className="fixed left-3 z-50 flex items-center gap-1 rounded-full border border-zinc-500/80 bg-zinc-950/90 px-3 py-1.5 font-display text-xs font-black uppercase tracking-wide text-zinc-100 shadow-2xl backdrop-blur-md hover:border-amber-400 hover:text-amber-200"
-        >
-          <Undo2 className="h-3.5 w-3.5" />
-          <span>Undo</span>
-        </button>
-      )}
     </div>
   );
 };
@@ -151,8 +129,6 @@ export const CardMatChoiceMapOverlay: React.FC<{
   actionUsed?: boolean;
   playerColor?: PlayerColor;
   onCancel?: () => void;
-  onUndo?: () => void;
-  undoLabel?: string | null;
 }> = ({
   card,
   title,
@@ -160,8 +136,6 @@ export const CardMatChoiceMapOverlay: React.FC<{
   actionUsed = false,
   playerColor = 'yellow',
   onCancel,
-  onUndo,
-  undoLabel,
 }) => {
   const isLandscape = card.type === 'corporation' || card.type === 'prelude';
 
@@ -197,23 +171,6 @@ export const CardMatChoiceMapOverlay: React.FC<{
         />
       </div>
 
-      {!onCancel && onUndo && (
-        <button
-          type="button"
-          data-testid="modal-undo-btn"
-          aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
-          title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
-          style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}
-          onClick={(e) => {
-            e.stopPropagation();
-            onUndo();
-          }}
-          className="fixed left-3 z-50 flex items-center gap-1 rounded-full border border-zinc-500/80 bg-zinc-950/90 px-3 py-1.5 font-display text-xs font-black uppercase tracking-wide text-zinc-100 shadow-2xl backdrop-blur-md hover:border-amber-400 hover:text-amber-200"
-        >
-          <Undo2 className="h-3.5 w-3.5" />
-          <span>Undo</span>
-        </button>
-      )}
     </div>
   );
 };

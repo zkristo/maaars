@@ -10,6 +10,8 @@ interface MaaarsHistoryState {
 export interface BackNavOptions {
   isPlaying: boolean;
   viewerId?: string;
+  /** Set while the cards on offer are put down: Back picks them up again. */
+  onRestoreOffer?: () => void;
   hasMandatoryPrompt?: boolean;
 }
 
@@ -58,6 +60,8 @@ export function popTopNavigationLayer(options: BackNavOptions): void {
     ui.setHandOpen(false);
   } else if (ui.boardZoomed) {
     ui.requestBoardZoomReset();
+  } else if (options.onRestoreOffer) {
+    options.onRestoreOffer();
   } else if (options.hasMandatoryPrompt) {
     // Stay on mandatory engine prompts rather than offering to leave mid-resolution
     return;
@@ -124,6 +128,7 @@ export function useBackNavigationStack(options: BackNavOptions) {
       Number(handOpen) +
       Number(boardZoomed) +
       Number(hasMandatoryPrompt) +
+      Number(Boolean(options.onRestoreOffer)) +
       Number(inspectingOtherPlayer)
     : Number(Boolean(lightboxCard)) + Number(launcherSection !== 'local');
 

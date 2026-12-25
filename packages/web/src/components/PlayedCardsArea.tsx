@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CardDef } from '@maaars/cards';
-import { computeCardVp, PlayerView } from '@maaars/engine';
+import { PlayerView } from '@maaars/engine';
 import { PlayedCardGroupId, useTabletopUiStore } from '../store/useTabletopUiStore';
+import { computeBoardScoringHighlights } from '../utils/finalScoringHelpers';
 import { CARD_ON_MAT_CQW } from '../utils/physicalProportions';
 import { getProjectCardBackUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
-import { getPlayedCardGroups, PlayedCardGroup, viewToQueryState } from '../utils/viewHelpers';
+import { getPlayedCardGroups, PlayedCardGroup } from '../utils/viewHelpers';
 import { CardView } from './CardView';
 
 const MAX_STACK_PREVIEW = 3;
@@ -189,8 +190,6 @@ const PlayedGroupStack: React.FC<{
   group: PlayedCardGroup;
   inspected: PlayerView['players'][number];
   isViewingSelf: boolean;
-  isGameOver: boolean;
-  cardVpById: Record<string, number>;
   newCardIds: Set<string>;
   pulseEventBack: boolean;
   metrics: StackMetrics;
@@ -199,8 +198,6 @@ const PlayedGroupStack: React.FC<{
 }> = ({
   group,
   inspected,
-  isGameOver,
-  cardVpById,
   newCardIds,
   pulseEventBack,
   metrics,
@@ -219,22 +216,9 @@ const PlayedGroupStack: React.FC<{
     : totalCount - visibleCards.length;
   const allowActionMarkers = group.id === 'corp' || group.id === 'tap';
   const visibleCount = isEvents ? visibleBackCount : visibleCards.length;
-  const groupVp = isGameOver
-    ? group.cards.reduce((sum, c) => sum + (cardVpById[c.id] ?? 0), 0)
-    : 0;
 
   const stackContent = (
     <>
-      {isGameOver && groupVp !== 0 && (
-        <span
-          className={`rounded px-1 font-mono text-[8.5px] font-black leading-tight ${
-            groupVp > 0 ? 'bg-amber-500/90 text-zinc-950' : 'bg-rose-700/90 text-white'
-          }`}
-        >
-          {groupVp > 0 ? `+${groupVp} VP` : `${groupVp} VP`}
-        </span>
-      )}
-
       <div
         data-testid={isEvents ? 'played-events-back-pile' : undefined}
         style={{
@@ -280,7 +264,6 @@ const PlayedGroupStack: React.FC<{
                     actionUsed={
                       allowActionMarkers && inspected.usedActionCardIds.includes(card.id)
                     }
-                    scoredVp={isGameOver ? cardVpById[card.id] ?? 0 : undefined}
                     playerColor={inspected.color}
                   />
                 </div>
@@ -329,14 +312,6 @@ export const PlayedCorpPreludeStack: React.FC<{
 
   if (!corpGroup || corpGroup.cards.length === 0) return null;
 
-  const isGameOver = view.phase === 'GAME_OVER';
-  const cardVpById: Record<string, number> = {};
-  if (isGameOver) {
-    const queryState = viewToQueryState(view);
-    for (const c of corpGroup.cards) {
-      cardVpById[c.id] = computeCardVp(queryState, inspected.id, c.id);
-    }
-  }
 
   return (
     <>
@@ -344,8 +319,6 @@ export const PlayedCorpPreludeStack: React.FC<{
         group={corpGroup}
         inspected={inspected}
         isViewingSelf={isViewingSelf}
-        isGameOver={isGameOver}
-        cardVpById={cardVpById}
         newCardIds={newCardIds}
         pulseEventBack={pulseEventBack}
         metrics={{ width: '100%', height: '71.43cqw', peek: '15.6cqw', peekCqw: 15.6 }}
@@ -374,16 +347,6 @@ export const PlayedCardsArea: React.FC<{
   const groups = getPlayedCardGroups(view, inspected, isViewingSelf).filter(
     (g) => !excludeGroupIds.includes(g.id),
   );
-  const isGameOver = view.phase === 'GAME_OVER';
-  const cardVpById: Record<string, number> = {};
-  if (isGameOver) {
-    const queryState = viewToQueryState(view);
-    for (const g of groups) {
-      for (const c of g.cards) {
-        cardVpById[c.id] = computeCardVp(queryState, inspected.id, c.id);
-      }
-    }
-  }
 
   return (
     <section
@@ -410,8 +373,6 @@ export const PlayedCardsArea: React.FC<{
               group={group}
               inspected={inspected}
               isViewingSelf={isViewingSelf}
-              isGameOver={isGameOver}
-              cardVpById={cardVpById}
               newCardIds={newCardIds}
               pulseEventBack={pulseEventBack}
               metrics={{
@@ -434,6 +395,62 @@ export const PlayedCardsArea: React.FC<{
           className="pointer-events-none absolute inset-0 z-20 bg-black/65"
         />
       )}
+    </section>
+  );
+};
+
+/**
+ * At final scoring only the cards that add or take away points stay on the table,
+ * laid side by side in one row that scrolls left to right.
+ */
+export const ScoringCardsRow: React.FC<{
+  view: PlayerView;
+  playerId: string;
+}> = ({ view, playerId }) => {
+  const setLightboxCard = useTabletopUiStore((s) => s.setLightboxCard);
+  const { inspected } = resolveInspectedPlayer(view, playerId);
+  const { scoringCards } = computeBoardScoringHighlights(view, inspected.id);
+
+  return (
+    <section
+      data-testid="scoring-cards-row"
+      aria-label="Cards that change the score"
+      style={{ containerType: 'size' }}
+      className="relative min-h-0 w-full flex-1 bg-zinc-950"
+    >
+      <div
+        style={{ touchAction: 'pan-x' }}
+        className="thin-scroll flex h-full items-start gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain px-2 pt-4"
+      >
+        {scoringCards.map(({ card, vp }) => {
+          const landscape = card.type === 'corporation' || card.type === 'prelude';
+          return (
+            <button
+              key={card.id}
+              type="button"
+              data-scoring-card-id={card.id}
+              aria-label={`${card.name}: ${vp} points`}
+              onClick={() => setLightboxCard(card)}
+              style={{
+                width: landscape
+                  ? 'clamp(120px, calc((100cqh - 2rem) * 1.4), 58cqw)'
+                  : 'clamp(86px, calc((100cqh - 2rem) * 0.714), 40cqw)',
+              }}
+              className="shrink-0 text-left"
+            >
+              <CardView
+                card={card}
+                size="stack"
+                fluid
+                stacked
+                resourceCount={inspected.cardResources[card.id] ?? 0}
+                scoredVp={vp}
+                playerColor={inspected.color}
+              />
+            </button>
+          );
+        })}
+      </div>
     </section>
   );
 };

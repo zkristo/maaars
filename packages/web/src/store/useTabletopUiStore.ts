@@ -11,8 +11,7 @@ export type PlayedCardGroupId =
   | 'trigger'
   | 'continuous'
   | 'automated'
-  | 'events'
-  | 'scoring';
+  | 'events';
 
 export type ReturnTarget =
   | { kind: 'hand' }

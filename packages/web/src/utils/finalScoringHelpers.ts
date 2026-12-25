@@ -1,9 +1,7 @@
 import { CardDef, CARDS_BY_ID, getCardOrThrow, THARSIS_BOARD } from '@maaars/cards';
 import {
   computeCardVp,
-  computeFinalScores,
   evaluateAwardValue,
-  FinalScoreBreakdown,
   getNeighbors,
   isCityTileKind,
   PlayerView,
@@ -36,27 +34,23 @@ export interface ScoringCardInfo {
 }
 
 export interface BoardScoringHighlights {
-  score: FinalScoreBreakdown | null;
   hexHighlights: Record<string, HexScoringHighlight>;
   supportingHexIds: Set<string>;
   cityLinks: Array<{ fromId: string; toId: string }>;
   wonMilestones: WonMilestoneInfo[];
   wonAwards: WonAwardInfo[];
-  cardVpById: Record<string, number>;
   scoringCards: ScoringCardInfo[];
 }
 
 /**
- * Compute all board hex highlights, adjacency links, won milestones/awards, and per-card
- * VP values for an inspected player during final scoring (`GAME_OVER`).
+ * Compute all board hex highlights, adjacency links, won milestones/awards, and the
+ * cards that change the score of an inspected player during final scoring (`GAME_OVER`).
  */
 export function computeBoardScoringHighlights(
   view: PlayerView,
   inspectedPlayerId: string,
 ): BoardScoringHighlights {
   const queryState = viewToQueryState(view);
-  const allScores = view.finalScores ?? computeFinalScores(queryState);
-  const score = allScores.find((s) => s.playerId === inspectedPlayerId) ?? null;
 
   const hexHighlights: Record<string, HexScoringHighlight> = {};
   const supportingHexIds = new Set<string>();
@@ -163,7 +157,6 @@ export function computeBoardScoringHighlights(
   }
 
   const player = view.players.find((p) => p.id === inspectedPlayerId);
-  const cardVpById: Record<string, number> = {};
   const scoringCards: ScoringCardInfo[] = [];
   if (player) {
     const ownedCardIds = [
@@ -173,7 +166,6 @@ export function computeBoardScoringHighlights(
     ];
     for (const id of ownedCardIds) {
       const vp = computeCardVp(queryState, inspectedPlayerId, id);
-      cardVpById[id] = vp;
       if (vp !== 0) {
         scoringCards.push({ card: getCardOrThrow(id), vp });
       }
@@ -182,13 +174,11 @@ export function computeBoardScoringHighlights(
   }
 
   return {
-    score,
     hexHighlights,
     supportingHexIds,
     cityLinks,
     wonMilestones,
     wonAwards,
-    cardVpById,
     scoringCards,
   };
 }
