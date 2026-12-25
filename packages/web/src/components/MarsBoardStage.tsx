@@ -4,7 +4,6 @@ import {
   evaluateAwardValue,
   evaluateMilestoneValue,
   getEffectiveStandardProjectCost,
-  getNeighbors,
   getNextAwardCost,
   getPaymentCapabilities,
   getValidSpaces,
@@ -471,10 +470,6 @@ export const MarsBoardStage: React.FC<{
       </>
     );
   };
-
-  const hoveredAdjOceans = hoveredHex
-    ? getNeighbors(queryState, hoveredHex).filter((n) => n.tile?.kind === 'ocean').length
-    : 0;
 
   // Group players sharing the same TR slot so markers stagger cleanly without overlapping
   const playersByTr = new Map<number, typeof view.players>();
@@ -1450,24 +1445,15 @@ export const MarsBoardStage: React.FC<{
         />
       )}
 
-      {/* Floating Top-Left HUD (Prompt Status or Hovered Hex Inspector) */}
-      {(selectSpacePrompt || hoveredHex) && (
-        <div className="pointer-events-none absolute left-2 top-2 z-20 max-w-[68%] rounded-lg border border-zinc-700/80 bg-zinc-950/88 px-2.5 py-1.5 text-xs shadow-xl backdrop-blur-md">
-          {selectSpacePrompt && (
-            <div className="animate-pulse font-display text-[11px] font-black uppercase tracking-wide text-amber-300 sm:text-xs">
-              {selectSpacePrompt.title}
-            </div>
-          )}
-          {hoveredHex && (
-            <div className="font-mono text-[10.5px] text-zinc-200 sm:text-[11px]">
-              <strong className="text-amber-200">
-                {hoveredHex.label ?? `Hex (${hoveredHex.row + 1},${hoveredHex.col + 1})`}
-              </strong>
-              {hoveredHex.bonuses.length > 0 ? ` · Bonus: ${hoveredHex.bonuses.join('+')}` : ''}
-              {hoveredAdjOceans > 0 ? ` · +${hoveredAdjOceans * 2} M€ adj. ocean` : ''}
-              {hoveredHex.tile ? ` · Tile: ${hoveredHex.tile.kind}` : ''}
-            </div>
-          )}
+      {/* Tile placement prompt */}
+      {selectSpacePrompt && (
+        <div
+          data-testid="placement-prompt"
+          className="pointer-events-none absolute left-2 top-2 z-20 max-w-[68%] rounded-lg border border-zinc-700/80 bg-zinc-950/88 px-2.5 py-1.5 shadow-xl backdrop-blur-md"
+        >
+          <div className="animate-pulse font-display text-[11px] font-black uppercase tracking-wide text-amber-300 sm:text-xs">
+            {selectSpacePrompt.title}
+          </div>
         </div>
       )}
 

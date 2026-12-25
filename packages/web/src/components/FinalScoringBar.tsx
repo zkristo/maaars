@@ -2,7 +2,6 @@ import React, { useRef } from 'react';
 import { computeFinalScores, PlayerView } from '@maaars/engine';
 import { Trophy, Undo2 } from 'lucide-react';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
-import { AWARDS_CAMERA, MILESTONES_CAMERA } from '../utils/boardGeometry';
 import { computeBoardScoringHighlights } from '../utils/finalScoringHelpers';
 import { viewToQueryState } from '../utils/viewHelpers';
 import { PLAYER_COLOR_HEX } from './ResourceIcons';
@@ -16,8 +15,6 @@ export const FinalScoringBar: React.FC<{
   onLeaveToMenu: () => void;
 }> = ({ view, inspectedPlayerId, onSelectPlayer, onUndo, undoLabel, onLeaveToMenu }) => {
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
-  const requestBoardZoomTo = useTabletopUiStore((s) => s.requestBoardZoomTo);
-  const requestBoardZoomReset = useTabletopUiStore((s) => s.requestBoardZoomReset);
   const setExpandedPlayedGroup = useTabletopUiStore((s) => s.setExpandedPlayedGroup);
 
   const allScores = view.finalScores ?? computeFinalScores(viewToQueryState(view));
@@ -46,11 +43,6 @@ export const FinalScoringBar: React.FC<{
     if (Math.abs(dx) < 38 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
     cycleBy(dx < 0 ? 1 : -1);
   };
-
-  const milestoneNames = highlights.wonMilestones.map((m) => m.name).join(', ');
-  const awardNames = highlights.wonAwards
-    .map((a) => `${a.name} ${a.place === 1 ? '1st' : '2nd'}`)
-    .join(', ');
 
   return (
     <section
@@ -130,7 +122,7 @@ export const FinalScoringBar: React.FC<{
         </div>
       </div>
 
-      {/* Row 2: Active Player Summary + Interactive What-You-Won Pills */}
+      {/* Row 2: Active Player Total + Scoring Cards */}
       <div className="flex flex-wrap items-center gap-1.5">
         <div className="flex shrink-0 items-baseline gap-1.5 rounded-lg border border-amber-400/50 bg-amber-950/35 px-2 py-0.5">
           <span className="font-display text-[10px] font-black uppercase tracking-wide text-amber-300">
@@ -145,52 +137,6 @@ export const FinalScoringBar: React.FC<{
           <span className="font-display text-xs font-black text-white">{score.total} VP</span>
           <span className="font-mono text-[10px] text-zinc-400">{score.megacredits} M€</span>
         </div>
-
-        <button
-          type="button"
-          onClick={requestBoardZoomReset}
-          className="rounded-md border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-zinc-200 hover:border-amber-300"
-        >
-          TR +{score.tr}
-        </button>
-
-        <button
-          type="button"
-          onClick={requestBoardZoomReset}
-          className="rounded-md border border-emerald-700/70 bg-emerald-950/50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-200 hover:border-emerald-400"
-        >
-          Greeneries +{score.greeneries}
-        </button>
-
-        <button
-          type="button"
-          onClick={requestBoardZoomReset}
-          className="rounded-md border border-sky-700/70 bg-sky-950/50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-200 hover:border-sky-400"
-        >
-          Cities +{score.cities}
-        </button>
-
-        {!view.options.soloMode && (
-          <button
-            type="button"
-            onClick={() => requestBoardZoomTo(MILESTONES_CAMERA)}
-            className="rounded-md border border-amber-600/70 bg-amber-950/45 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200 hover:border-amber-300"
-          >
-            Milestones +{score.milestones}
-            {milestoneNames ? ` · ${milestoneNames}` : ''}
-          </button>
-        )}
-
-        {!view.options.soloMode && (
-          <button
-            type="button"
-            onClick={() => requestBoardZoomTo(AWARDS_CAMERA)}
-            className="rounded-md border border-purple-600/70 bg-purple-950/45 px-1.5 py-0.5 font-mono text-[10px] font-bold text-purple-200 hover:border-purple-300"
-          >
-            Awards +{score.awards}
-            {awardNames ? ` · ${awardNames}` : ''}
-          </button>
-        )}
 
         <button
           type="button"

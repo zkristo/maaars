@@ -56,7 +56,6 @@ import {
 import {
   buildDevScenarioState,
   DEV_TILE_BRUSHES,
-  DevScenarioId,
   parseDevScenarioParam,
 } from './utils/devScenarios';
 import {
@@ -162,17 +161,6 @@ export function App() {
     setDevMode(false);
     setDevBrush(null);
     resetUi();
-  };
-
-  const handleStartDevSandbox = (scenarioId: DevScenarioId = 'showcase') => {
-    partyTransport?.disconnect();
-    localTransport?.disconnect();
-    setPartyTransport(null);
-    setLocalTransport(LocalTransport.fromSandboxState(buildDevScenarioState(scenarioId)));
-    resetUi();
-    setDevMode(true);
-    setDevBrush(null);
-    setInspectedPlayerId('p1');
   };
 
   const handleResumeLocal = () => {
@@ -766,14 +754,11 @@ export function App() {
           onlineSnapshot={partyTransport ? snapshot : null}
           activeParty={partyTransport}
           onStartLocal={handleStartLocal}
-          onStartDevSandbox={handleStartDevSandbox}
           onResumeLocal={handleResumeLocal}
           onImportLocalJson={handleImportLocalJson}
           onConnectOnline={handleConnectOnline}
           onDisconnectOnline={handleLeaveToMenu}
-          onInspectCard={setLightboxCard}
         />
-        <CardLightbox card={lightboxCard} onClose={() => setLightboxCard(null)} />
       </>
     );
   }
@@ -962,7 +947,6 @@ export function App() {
   let matChoiceOverlay: {
     card: CardDef;
     title: string;
-    subtitle: string;
     onCancel?: () => void;
     onUndo?: () => void;
     undoLabel?: string | null;
@@ -979,7 +963,6 @@ export function App() {
       matChoiceOverlay = {
         card: matCard,
         title: matCard.name,
-        subtitle: 'Tap a glowing brown production track below to increase it 1 step.',
         onUndo: canUndo ? handleUndo : undefined,
         undoLabel,
       };
@@ -1007,7 +990,6 @@ export function App() {
       matChoiceOverlay = {
         card: matCard,
         title: matCard.name,
-        subtitle: 'Tap Plants or Steel well below to spend 1 cube for 7 M€.',
         onUndo: canUndo ? handleUndo : undefined,
         undoLabel,
       };
@@ -1035,7 +1017,6 @@ export function App() {
     matChoiceOverlay = {
       card: preCommitMatChoiceCard,
       title: preCommitMatChoiceCard.name,
-      subtitle: 'Tap an eligible resource well below to spend 1 cube for 7 M€.',
       onCancel: () => setMatChoiceActionCardId(null, { restoreReturn: true }),
     };
     matChoiceSession = {
@@ -1058,7 +1039,6 @@ export function App() {
   let cardChoiceOverlayProps: {
     card: CardDef;
     title: string;
-    subtitle: string;
     options: Array<{
       sourceOptionIndex: number;
       label: string;
@@ -1075,7 +1055,6 @@ export function App() {
     cardChoiceOverlayProps = {
       card: choiceCard,
       title: choiceCard.name,
-      subtitle: promptCardChoice.title,
       onUndo: canUndo ? handleUndo : undefined,
       undoLabel,
       options: promptCardChoice.options.map((opt, idx) => ({
@@ -1096,7 +1075,6 @@ export function App() {
     cardChoiceOverlayProps = {
       card: actionChoiceCard,
       title: actionChoiceCard.name,
-      subtitle: 'Tap the printed action option directly on the card',
       options: preOpts.map((opt) => ({
         sourceOptionIndex: opt.sourceOptionIndex,
         label: opt.label,
@@ -1194,7 +1172,6 @@ export function App() {
               <CardMatChoiceMapOverlay
                 card={matChoiceOverlay.card}
                 title={matChoiceOverlay.title}
-                subtitle={matChoiceOverlay.subtitle}
                 resourceCount={viewer.cardResources[matChoiceOverlay.card.id] ?? 0}
                 actionUsed={viewer.usedActionCardIds.includes(matChoiceOverlay.card.id)}
                 playerColor={viewer.color}
@@ -1240,7 +1217,6 @@ export function App() {
               promptSelectCard,
           )}
           onChangeInspectedPlayerId={setInspectedPlayerId}
-          onInspectCard={setLightboxCard}
           onCommand={handleCommand}
         />
       </div>
@@ -1399,7 +1375,6 @@ export function App() {
         <CardChoiceOverlay
           card={cardChoiceOverlayProps.card}
           title={cardChoiceOverlayProps.title}
-          subtitle={cardChoiceOverlayProps.subtitle}
           options={cardChoiceOverlayProps.options}
           resourceCount={viewer.cardResources[cardChoiceOverlayProps.card.id] ?? 0}
           actionUsed={viewer.usedActionCardIds.includes(cardChoiceOverlayProps.card.id)}
@@ -1432,10 +1407,7 @@ export function App() {
         >
           <RightContextRail
             view={view}
-            inspectedPlayerId={inspectedId}
             canAct={canAct}
-            mode="sheet"
-            onInspectCard={setLightboxCard}
             onUndo={canUndo ? handleUndo : undefined}
             undoLabel={undoLabel}
             onCommand={handleCommand}

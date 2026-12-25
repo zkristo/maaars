@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { CardDef } from '@maaars/cards';
 import { PlayerColor } from '@maaars/engine';
-import { Undo2, X } from 'lucide-react';
+import { Undo2 } from 'lucide-react';
 import { getCardChoiceHotzones } from '../utils/cardLayoutGeometry';
 import { CardView } from './CardView';
 
@@ -20,7 +20,6 @@ export interface CardHotzoneChoiceOption {
 export const CardChoiceOverlay: React.FC<{
   card: CardDef;
   title: string;
-  subtitle?: string;
   options: CardHotzoneChoiceOption[];
   resourceCount?: number;
   actionUsed?: boolean;
@@ -31,7 +30,6 @@ export const CardChoiceOverlay: React.FC<{
 }> = ({
   card,
   title,
-  subtitle = 'Tap your chosen option directly on the card',
   options,
   resourceCount = 0,
   actionUsed = false,
@@ -72,37 +70,19 @@ export const CardChoiceOverlay: React.FC<{
         onClick={(e) => e.stopPropagation()}
         className="flex flex-col items-center gap-3"
       >
-        <div className="flex w-full max-w-sm items-center justify-between gap-2 rounded-xl border border-amber-400/50 bg-zinc-950/90 px-3 py-2 shadow-xl">
-          <div className="min-w-0">
-            <div className="truncate font-display text-xs font-black uppercase tracking-wide text-amber-300">
-              {title}
-            </div>
-            <div className="truncate text-[11px] text-zinc-300">{subtitle}</div>
-          </div>
-          {onCancel ? (
-            <button
-              type="button"
-              data-testid="card-choice-cancel-btn"
-              aria-label="Cancel choice"
-              onClick={onCancel}
-              className="shrink-0 rounded-lg border border-zinc-700 bg-zinc-800 p-1.5 text-zinc-200 hover:border-amber-400 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          ) : onUndo ? (
-            <button
-              type="button"
-              data-testid="modal-undo-btn"
-              aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
-              title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
-              onClick={onUndo}
-              className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              <span>Undo</span>
-            </button>
-          ) : null}
-        </div>
+        {!onCancel && onUndo && (
+          <button
+            type="button"
+            data-testid="modal-undo-btn"
+            aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
+            title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
+            onClick={onUndo}
+            className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+            <span>Undo</span>
+          </button>
+        )}
 
         <div
           style={{
@@ -167,7 +147,6 @@ export const CardChoiceOverlay: React.FC<{
 export const CardMatChoiceMapOverlay: React.FC<{
   card: CardDef;
   title: string;
-  subtitle: string;
   resourceCount?: number;
   actionUsed?: boolean;
   playerColor?: PlayerColor;
@@ -177,7 +156,6 @@ export const CardMatChoiceMapOverlay: React.FC<{
 }> = ({
   card,
   title,
-  subtitle,
   resourceCount = 0,
   actionUsed = false,
   playerColor = 'yellow',
@@ -194,11 +172,11 @@ export const CardMatChoiceMapOverlay: React.FC<{
       aria-modal="false"
       aria-label={title}
       onClick={onCancel}
-      className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-3 backdrop-blur-[1.5px]"
+      className="absolute inset-0 z-30 flex items-center justify-center gap-3 bg-black/55 p-3 backdrop-blur-[1.5px]"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-full w-full max-w-lg items-center justify-center gap-3 sm:gap-5"
+        className="contents"
       >
         <div
           style={{
@@ -219,34 +197,19 @@ export const CardMatChoiceMapOverlay: React.FC<{
           />
         </div>
 
-        <div className="flex min-w-[140px] max-w-[220px] flex-1 flex-col gap-2 rounded-xl border border-amber-400/60 bg-zinc-950/92 p-3 shadow-2xl">
-          <div className="font-display text-xs font-black uppercase tracking-wide text-amber-300 sm:text-sm">
-            {title}
-          </div>
-          <p className="text-[11px] leading-snug text-zinc-200">{subtitle}</p>
-          {onCancel ? (
-            <button
-              type="button"
-              data-testid="mat-choice-cancel-btn"
-              onClick={onCancel}
-              className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-900 py-1 text-[11px] font-bold text-zinc-200 hover:border-zinc-500"
-            >
-              Cancel
-            </button>
-          ) : onUndo ? (
-            <button
-              type="button"
-              data-testid="modal-undo-btn"
-              aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
-              title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
-              onClick={onUndo}
-              className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 py-1 text-[11px] font-bold text-zinc-200 hover:border-amber-400 hover:text-white"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              <span>Undo</span>
-            </button>
-          ) : null}
-        </div>
+        {!onCancel && onUndo && (
+          <button
+            type="button"
+            data-testid="modal-undo-btn"
+            aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
+            title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
+            onClick={onUndo}
+            className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+            <span>Undo</span>
+          </button>
+        )}
       </div>
     </div>
   );

@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import type { CameraBox } from '../utils/boardGeometry';
 import type { DevTileBrush } from '../utils/devScenarios';
 
-export type LauncherSection = 'local' | 'online' | 'explorer';
+export type LauncherSection = 'local' | 'online';
 
 export type PlayedCardGroupId =
   | 'corp'
@@ -73,7 +73,6 @@ interface TabletopUiState {
   setHandIndex: (index: number) => void;
   setBoardZoomed: (zoomed: boolean) => void;
   requestBoardZoomReset: () => void;
-  requestBoardZoomTo: (camera: CameraBox) => void;
   setBoardLoupeActive: (active: boolean) => void;
   setInspectedPlayerId: (id: string) => void;
   setExpandedPlayedGroup: (
@@ -140,10 +139,6 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
   setBoardZoomed: (boardZoomed) => set({ boardZoomed }),
   requestBoardZoomReset: () =>
     set((s) => ({ boardZoomResetSeq: s.boardZoomResetSeq + 1 })),
-  requestBoardZoomTo: (camera) =>
-    set((s) => ({
-      boardZoomTarget: { camera, seq: (s.boardZoomTarget?.seq ?? 0) + 1 },
-    })),
   setBoardLoupeActive: (boardLoupeActive) => set({ boardLoupeActive }),
   setInspectedPlayerId: (inspectedPlayerId) => set({ inspectedPlayerId }),
   setExpandedPlayedGroup: (expandedPlayedGroup) => set({ expandedPlayedGroup }),

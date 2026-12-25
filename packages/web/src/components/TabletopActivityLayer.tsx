@@ -229,7 +229,6 @@ export const TabletopActivityLayer: React.FC<{ view: PlayerView }> = ({ view }) 
           .slice(0, 4)
           .map((id) => CARDS_BY_ID[id])
           .filter(Boolean);
-        const extra = activeItem.cardIds.length - cards.length;
         const spread = cards.length > 1 ? 46 : 0;
 
         return (
@@ -238,10 +237,6 @@ export const TabletopActivityLayer: React.FC<{ view: PlayerView }> = ({ view }) 
             data-testid="activity-draw-showcase"
             className="pointer-events-none flex flex-col items-center gap-2.5"
           >
-            <div className="tm-banner-pop rounded-full border border-sky-400/70 bg-zinc-950/92 px-3.5 py-1 font-display text-xs font-black uppercase tracking-wider text-sky-200 shadow-2xl">
-              Drew {activeItem.cardIds.length} {activeItem.cardIds.length === 1 ? 'Card' : 'Cards'}
-              {extra > 0 ? ` (+${extra} more)` : ''}
-            </div>
             <div
               style={{ perspective: '900px' }}
               className="relative flex h-[224px] w-[300px] items-center justify-center"

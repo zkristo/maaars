@@ -34,7 +34,6 @@ export const CardPaymentOverlay: React.FC<{
   const { caps, cost } = context;
   const paidTotal = computePaidTotal(payment, caps);
   const remaining = Math.max(0, cost - paidTotal);
-  const overpay = Math.max(0, paidTotal - cost);
   const ready = paidTotal >= cost;
 
   const isLandscape =
@@ -65,23 +64,6 @@ export const CardPaymentOverlay: React.FC<{
     if (!(e.target instanceof Element)) return undefined;
     return e.target.closest<HTMLElement>('[data-cube-id]')?.dataset.cubeId;
   };
-
-  const allocatedSummary: string[] = [];
-  if (payment.megacredits > 0) allocatedSummary.push(`${payment.megacredits} M€`);
-  if (payment.steel > 0) {
-    allocatedSummary.push(`${payment.steel} Steel (${payment.steel * caps.steelValue} M€)`);
-  }
-  if (payment.titanium > 0) {
-    allocatedSummary.push(
-      `${payment.titanium} Titan (${payment.titanium * caps.titaniumValue} M€)`,
-    );
-  }
-  if (payment.heat > 0) allocatedSummary.push(`${payment.heat} Heat`);
-  if (payment.microbes > 0) {
-    allocatedSummary.push(
-      `${payment.microbes} Microbe (${payment.microbes * caps.microbeValue} M€)`,
-    );
-  }
 
   const landingZoneClass = context.card
     ? isLandscape
@@ -203,17 +185,8 @@ export const CardPaymentOverlay: React.FC<{
           </div>
         )}
 
-        {/* Payment Progress & Confirm / Cancel Controls */}
+        {/* Payment Progress & Confirm */}
         <div className="flex min-w-[148px] max-w-[236px] flex-1 flex-col gap-1.5 rounded-xl border border-amber-400/50 bg-zinc-950/92 p-2.5 shadow-2xl sm:gap-2 sm:p-3">
-          <div>
-            <div className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
-              {context.subtitle}
-            </div>
-            <div className="truncate font-display text-xs font-black text-amber-200 sm:text-sm">
-              {context.title}
-            </div>
-          </div>
-
           <div className="rounded-lg border border-zinc-800 bg-zinc-900/90 px-2 py-1.5">
             <div className="flex items-baseline justify-between gap-1">
               <span className="text-[10px] font-semibold text-zinc-400">Paid</span>
@@ -226,34 +199,7 @@ export const CardPaymentOverlay: React.FC<{
                 {paidTotal} / {cost} M€
               </span>
             </div>
-            <div className="mt-0.5 text-[10px] font-semibold">
-              {remaining > 0 ? (
-                <span className="text-amber-200/90">
-                  {remaining} M€ left — tap/hold glowing wells above
-                </span>
-              ) : overpay > 0 ? (
-                <span className="text-amber-300">Ready (+{overpay} M€ overpay)</span>
-              ) : (
-                <span className="text-emerald-300">Exact payment ready</span>
-              )}
-            </div>
           </div>
-
-          {allocatedSummary.length > 0 && (
-            <div
-              data-testid="payment-allocated-summary"
-              className="flex flex-wrap gap-1 text-[10px]"
-            >
-              {allocatedSummary.map((item) => (
-                <span
-                  key={item}
-                  className="rounded border border-amber-500/40 bg-amber-950/50 px-1.5 py-0.5 font-semibold text-amber-200"
-                >
-                  {item}
-                </span>
-              ))}
-            </div>
-          )}
 
           {caps.availableMicrobes > 0 && caps.microbeValue > 0 && (
             <button
@@ -270,31 +216,15 @@ export const CardPaymentOverlay: React.FC<{
             </button>
           )}
 
-          <div className="text-[9px] font-medium text-zinc-400">
-            {hasPlacedPayment
-              ? 'Tap/hold card to return · Swipe down to cancel'
-              : 'Swipe down to cancel'}
-          </div>
-
-          <div className="flex flex-col gap-1.5 pt-0.5">
-            <button
-              type="button"
-              data-testid="payment-confirm-btn"
-              disabled={!ready}
-              onClick={onConfirm}
-              className="w-full rounded-lg bg-gradient-to-b from-amber-400 to-amber-600 py-1.5 font-display text-xs font-black uppercase text-zinc-950 shadow-lg hover:from-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {context.actionLabel}
-            </button>
-            <button
-              type="button"
-              data-testid="payment-cancel-btn"
-              onClick={onCancel}
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 py-1 text-[11px] font-bold text-zinc-200 hover:border-zinc-500"
-            >
-              Cancel
-            </button>
-          </div>
+          <button
+            type="button"
+            data-testid="payment-confirm-btn"
+            disabled={!ready}
+            onClick={onConfirm}
+            className="w-full rounded-lg bg-gradient-to-b from-amber-400 to-amber-600 py-1.5 font-display text-xs font-black uppercase text-zinc-950 shadow-lg hover:from-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {context.actionLabel}
+          </button>
         </div>
       </div>
     </div>

@@ -50,6 +50,7 @@ describe('@maaars/web tabletop UI', () => {
   beforeEach(() => {
     useTabletopUiStore.getState().resetUi();
     localStorage.clear();
+    window.history.replaceState(null, '', '/');
   });
 
   it('renders small cards with low-res wsrv thumbnail, unified SVG player cube, opaque resource cubes, and zero dimming', () => {
@@ -181,12 +182,13 @@ describe('@maaars/web tabletop UI', () => {
 
     expect(screen.getByText('MAAARS')).toBeTruthy();
 
-    // Switch to Card & Trigger Explorer tab & verify no Scans/Schematic toggle button
-    fireEvent.click(screen.getByText(/268-Card & Trigger Explorer/i));
-    expect(screen.getByPlaceholderText(/Search 268 cards/i)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^(Scans|Schematic)$/i })).toBeNull();
+    // Launcher offers only ways to play, no card explorer or dev tools
+    expect(screen.queryByText(/Explorer/i)).toBeNull();
+    expect(screen.queryByText(/Dev Sandbox/i)).toBeNull();
 
-    // Switch back to Local Tabletop and launch
+    // Switch to Online and back to Local Tabletop, then launch
+    fireEvent.click(screen.getByText(/Online Room/i));
+    expect(screen.queryByText(/Launch Terraforming Mission/i)).toBeNull();
     fireEvent.click(screen.getByText(/Local Tabletop/i));
     fireEvent.click(screen.getByText(/Launch Terraforming Mission/i));
 
@@ -944,7 +946,7 @@ describe('@maaars/web tabletop UI', () => {
       fireEvent.click(screen.getByTestId('payment-well-megacredits'));
     }
     expect(screen.getByTestId('payment-progress').textContent).toBe('7 / 13 M€');
-    expect(screen.getByTestId('payment-well-used-megacredits').textContent).toBe('-7');
+    expect(screen.queryByTestId('payment-well-used-megacredits')).toBeNull();
 
     // Tapping Steel well adds 1 Steel (2 M€) per tap -> 13 / 13 M€
     for (let i = 0; i < 3; i++) {
@@ -1041,7 +1043,7 @@ describe('@maaars/web tabletop UI', () => {
     expect(
       within(backPile).getAllByAltText('Terraforming Mars project card back'),
     ).toHaveLength(2);
-    expect(oppEventsPile.textContent).toContain('2');
+    expect(oppEventsPile.textContent).toBe('');
 
     fireEvent.click(oppEventsPile);
     const oppEventsOverlay = screen.getByTestId('played-card-grid-overlay');
@@ -1305,13 +1307,12 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.queryByTestId('card-select-prompt-overlay')).toBeNull();
   });
 
-  it('launches Dev Sandbox from Launcher and URL query without overwriting local save, and supports presets, card injection, resources, and map painting', () => {
+  it('launches Dev Sandbox from URL query without overwriting local save, and supports presets, card injection, resources, and map painting', () => {
     localStorage.setItem('maaars:local-save-v1', '{"sentinel":true}');
 
+    // 1. Launch Showcase from the URL
+    window.history.replaceState({}, '', '/?dev=showcase');
     const { unmount } = render(<App />);
-
-    // 1. Launch Showcase directly from LauncherScreen
-    fireEvent.click(screen.getByTestId('launch-dev-sandbox-btn'));
     expect(screen.getByTestId('dev-drawer-toggle-btn')).toBeTruthy();
     expect(document.querySelector('[data-tile-visual="capital"]')).toBeTruthy();
     expect(document.querySelector('[data-tile-visual="natural_preserve"]')).toBeTruthy();
@@ -1380,25 +1381,20 @@ describe('@maaars/web tabletop UI', () => {
       });
     };
 
-    // 1. Launcher -> Explorer -> Lightbox -> Back (closes Lightbox, stays Explorer) -> Back (returns to Local Tabletop)
+    window.history.replaceState({}, '', '/');
+    // 1. Launcher -> Online -> Back (returns to Local Tabletop)
     localStorage.clear();
-    const { unmount } = render(<App />);
-    fireEvent.click(screen.getByText(/268-Card & Trigger Explorer/i));
-    expect(screen.getByPlaceholderText(/Search 268 cards/i)).toBeTruthy();
-
-    fireEvent.click(document.querySelector('[data-card-id]')!);
-    expect(screen.getByTestId('card-lightbox')).toBeTruthy();
+    const launcher = render(<App />);
+    fireEvent.click(screen.getByText(/Online Room/i));
+    expect(screen.queryByText(/Launch Terraforming Mission/i)).toBeNull();
 
     fireBack();
-    expect(screen.queryByTestId('card-lightbox')).toBeNull();
-    expect(screen.getByPlaceholderText(/Search 268 cards/i)).toBeTruthy();
-
-    fireBack();
-    expect(screen.queryByPlaceholderText(/Search 268 cards/i)).toBeNull();
     expect(screen.getByText(/Launch Terraforming Mission/i)).toBeTruthy();
+    launcher.unmount();
 
-    // Launch Dev Sandbox -> cleanShowcase state
-    fireEvent.click(screen.getByTestId('launch-dev-sandbox-btn'));
+    // Open the showcase sandbox from the URL
+    window.history.replaceState({}, '', '/?dev=showcase');
+    const { unmount } = render(<App />);
     expect(screen.getByTestId('tabletop-stage')).toBeTruthy();
 
     // 2. Hand -> Card Payment -> Back (closes payment & restores Hand) -> Back (closes Hand)
@@ -1900,7 +1896,6 @@ describe('@maaars/web tabletop UI', () => {
         canAct
         handOpen={false}
         onChangeInspectedPlayerId={vi.fn()}
-        onInspectCard={vi.fn()}
         onCommand={vi.fn()}
       />,
     );
@@ -1960,7 +1955,7 @@ describe('@maaars/web tabletop UI', () => {
       fireEvent.mouseUp(mcWell, { button: 0, clientX: 50, clientY: 50 });
 
       expect(screen.getByTestId('payment-progress').textContent).toBe('13 / 13 M€');
-      expect(screen.getByTestId('payment-well-used-megacredits').textContent).toBe('-13');
+      expect(screen.queryByTestId('payment-well-used-megacredits')).toBeNull();
       expect(
         screen
           .getByTestId('payment-card-landing-zone')
@@ -2242,12 +2237,10 @@ describe('@maaars/web tabletop UI', () => {
     // Zero HTML table!
     expect(document.querySelector('table')).toBeNull();
 
-    // Defaults to Rank #1 winner (Alice) with interactive category pills
+    // Defaults to Rank #1 winner (Alice); category points live on the board, not in the bar
     const bar = screen.getByTestId('final-scoring-bar');
     expect(within(bar).getByText('#1 Winner')).toBeTruthy();
-    expect(within(bar).getByText(/Milestones \+5/)).toBeTruthy();
-    expect(within(bar).getByText(/Awards \+5/)).toBeTruthy();
-    expect(within(bar).getByText(/TR \+36/)).toBeTruthy();
+    expect(within(bar).queryByText(/Milestones|Awards|Greeneries|Cities|TR/)).toBeNull();
 
     // Board highlights winning tiles, city-greenery links, milestones, awards, and TR
     const scoringLayer = screen.getByTestId('board-final-scoring-layer');

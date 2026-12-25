@@ -1,52 +1,32 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ALL_CARDS, CardDef, CardSet } from '@maaars/cards';
 import { CreateGameConfig, PLAYER_COLORS } from '@maaars/engine';
 import { GameSessionSnapshot, loadSavedLocalGameState, PartyTransport } from '@maaars/multiplayer';
 import {
   Download,
-  FlaskConical,
   Globe2,
-  Layers,
   Play,
   RotateCcw,
-  Search,
   Upload,
   Users,
 } from 'lucide-react';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
-import { DevScenarioId } from '../utils/devScenarios';
-import { CardView } from './CardView';
-
-const BUCKET_FILTERS: Array<{ id: number | 'all'; label: string }> = [
-  { id: 'all', label: 'All (268)' },
-  { id: 1, label: 'B1 Math (121)' },
-  { id: 2, label: 'B2 Prompt (63)' },
-  { id: 3, label: 'B3 Actions (34)' },
-  { id: 4, label: 'B4 Modifiers (20)' },
-  { id: 5, label: 'B5 Observers (20)' },
-  { id: 6, label: 'B6 Bespoke (10)' },
-];
 
 export const LauncherScreen: React.FC<{
   onlineSnapshot: GameSessionSnapshot | null;
   activeParty: PartyTransport | null;
   onStartLocal: (config: CreateGameConfig) => void;
-  onStartDevSandbox?: (scenarioId?: DevScenarioId) => void;
   onResumeLocal: () => void;
   onImportLocalJson: (raw: string) => void;
   onConnectOnline: (opts: { host: string; roomCode: string; playerName: string }) => void;
   onDisconnectOnline: () => void;
-  onInspectCard: (card: CardDef) => void;
 }> = ({
   onlineSnapshot,
   activeParty,
   onStartLocal,
-  onStartDevSandbox,
   onResumeLocal,
   onImportLocalJson,
   onConnectOnline,
   onDisconnectOnline,
-  onInspectCard,
 }) => {
   const savedLocal = useMemo(() => loadSavedLocalGameState(), []);
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -82,24 +62,6 @@ export const LauncherScreen: React.FC<{
   const [roomCode, setRoomCode] = useState<string>(
     urlRoom || Math.random().toString(36).slice(2, 8).toUpperCase(),
   );
-
-  // Explorer settings
-  const [query, setQuery] = useState('');
-  const [setFilter, setSetFilter] = useState<'all' | CardSet>('all');
-  const [bucketFilter, setBucketFilter] = useState<number | 'all'>('all');
-
-  const filteredCards = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return ALL_CARDS.filter((c) => {
-      if (setFilter !== 'all' && c.set !== setFilter) return false;
-      if (bucketFilter !== 'all' && c.bucket !== bucketFilter) return false;
-      if (q) {
-        const hay = `${c.name} ${c.number} ${c.description} ${c.tags.join(' ')}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [query, setFilter, bucketFilter]);
 
   const handleLaunchLocal = () => {
     const players: CreateGameConfig['players'] = [];
@@ -194,27 +156,6 @@ export const LauncherScreen: React.FC<{
             >
               <Globe2 className="h-4 w-4" /> Online Room (PartyKit)
             </button>
-            <button
-              type="button"
-              onClick={() => setSection('explorer')}
-              className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-bold transition ${
-                section === 'explorer'
-                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
-                  : 'border-zinc-700 bg-zinc-900/80 text-zinc-300 hover:border-zinc-500'
-              }`}
-            >
-              <Layers className="h-4 w-4" /> 268-Card &amp; Trigger Explorer
-            </button>
-            {onStartDevSandbox && (
-              <button
-                type="button"
-                data-testid="launch-dev-sandbox-btn"
-                onClick={() => onStartDevSandbox('showcase')}
-                className="inline-flex items-center gap-2 rounded-lg border border-emerald-400/70 bg-emerald-950/50 px-4 py-2 text-sm font-bold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-900/60"
-              >
-                <FlaskConical className="h-4 w-4" /> Dev Sandbox
-              </button>
-            )}
           </div>
         </header>
 
@@ -511,76 +452,6 @@ export const LauncherScreen: React.FC<{
           </div>
         )}
 
-        {/* 268-CARD & TRIGGER EXPLORER */}
-        {section === 'explorer' && (
-          <div className="mt-7 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/90 p-3">
-              <div className="relative min-w-[220px] flex-1">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-zinc-500" />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search 268 cards by name, #, tag, or rule..."
-                  className="w-full rounded-lg border border-zinc-700 bg-zinc-950 py-1.5 pl-9 pr-3 text-sm text-white outline-none focus:border-amber-400"
-                />
-              </div>
-
-              <div className="flex flex-wrap gap-1.5 text-xs">
-                {(['all', 'base', 'corpera', 'prelude'] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setSetFilter(s)}
-                    className={`rounded-md border px-2.5 py-1 font-bold uppercase ${
-                      setFilter === s
-                        ? 'border-amber-400 bg-amber-500/20 text-amber-200'
-                        : 'border-zinc-700 bg-zinc-950 text-zinc-400'
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {BUCKET_FILTERS.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => setBucketFilter(b.id)}
-                  className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
-                    bucketFilter === b.id
-                      ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
-                      : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-600'
-                  }`}
-                >
-                  {b.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="text-xs text-zinc-400">
-              Showing {filteredCards.length} of {ALL_CARDS.length} cards. Click any card to inspect its scan and JSON trigger definition.
-            </div>
-
-            <div className="flex flex-wrap justify-center gap-3">
-              {filteredCards.slice(0, 80).map((card) => (
-                <CardView
-                  key={card.id}
-                  card={card}
-                  size="sm"
-                  onClick={() => onInspectCard(card)}
-                />
-              ))}
-            </div>
-            {filteredCards.length > 80 && (
-              <p className="text-center text-xs text-zinc-500">
-                Showing first 80 matches — narrow your search or bucket filter to inspect the rest.
-              </p>
-            )}
-          </div>
-        )}
       </div>
     </div>
   );

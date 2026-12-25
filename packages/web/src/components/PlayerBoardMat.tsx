@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CardDef, getCardOrThrow, Resource } from '@maaars/cards';
+import { Resource } from '@maaars/cards';
 import {
   getGreeneryPlantCost,
   getValidSpaces,
@@ -19,7 +19,7 @@ import {
   PlayerCube,
   ResourceCubeCluster,
 } from './BoardCubes';
-import { PLAYER_COLOR_HEX, ResourceBadge } from './ResourceIcons';
+import { ResourceBadge } from './ResourceIcons';
 
 export { decomposeResourceCubes };
 
@@ -293,14 +293,6 @@ const FallbackMetalPlayerBoard: React.FC<{
                   </>
                 )}
 
-                {paymentSession && allocated > 0 && isPayWell && (
-                  <span
-                    data-testid={`payment-well-used-${key}`}
-                    className="pointer-events-none absolute right-1 top-1 z-20 rounded bg-amber-500 px-1 py-0.5 font-mono text-[9px] font-black text-zinc-950 shadow"
-                  >
-                    -{allocated}
-                  </span>
-                )}
               </div>
 
               {isEnergy && (
@@ -324,20 +316,16 @@ export const PlayerBoardMat: React.FC<{
   inspectedPlayerId: string;
   canAct?: boolean;
   compact?: boolean;
-  bare?: boolean;
   paymentSession?: PlayerMatPaymentSession | null;
   matChoiceSession?: PlayerMatChoiceSession | null;
-  onInspectCard?: (card: CardDef) => void;
   onCommand?: (cmd: PlayerCommand) => void;
 }> = ({
   view,
   inspectedPlayerId,
   canAct = false,
   compact = false,
-  bare = false,
   paymentSession = null,
   matChoiceSession = null,
-  onInspectCard,
   onCommand,
 }) => {
   const [bgStage, setBgStage] = useState<'wsrv' | 'direct' | 'metal'>('wsrv');
@@ -351,11 +339,6 @@ export const PlayerBoardMat: React.FC<{
   const viewer = view.players.find((p) => p.id === view.viewerId);
   const inspected =
     view.players.find((p) => p.id === inspectedPlayerId) ?? viewer ?? view.players[0];
-
-  const corp = inspected.corporationId ? getCardOrThrow(inspected.corporationId) : null;
-  const isFirstPlayer = view.players[view.firstPlayerIndex]?.id === inspected.id;
-  const palette = PLAYER_COLOR_HEX[inspected.color];
-  const colorHex = palette.bg;
 
   const plantCost = getGreeneryPlantCost(queryState, inspected.id);
   const isViewingSelf = viewer?.id === inspected.id;
@@ -392,51 +375,8 @@ export const PlayerBoardMat: React.FC<{
   return (
     <section
       data-testid="player-board-mat"
-      style={bare ? undefined : { borderTopColor: colorHex }}
-      className={
-        bare
-          ? 'w-full'
-          : 'tm-player-board rounded-xl border border-zinc-700/80 border-t-4 p-1.5 sm:p-2'
-      }
+      className="w-full"
     >
-      {!compact && !bare && (
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-700/60 pb-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <PlayerCube
-              color={inspected.color}
-              sizeClass="h-3.5 w-3.5"
-              title={`${inspected.name} color`}
-            />
-            <span className="font-display text-xs font-black uppercase tracking-wider text-zinc-100">
-              {inspected.name}
-            </span>
-            {corp && (
-              <button
-                type="button"
-                onClick={() => onInspectCard?.(corp)}
-                className="rounded border border-amber-500/50 bg-amber-950/50 px-2 py-0.5 font-display text-[10px] font-bold uppercase text-amber-200 hover:border-amber-300"
-              >
-                {corp.name}
-              </button>
-            )}
-            {isFirstPlayer && (
-              <span
-                title="First Player Token"
-                className="rounded border border-amber-300/70 bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-black text-amber-300"
-              >
-                [1] 1st
-              </span>
-            )}
-            <span className="rounded border border-orange-400/50 bg-orange-950/60 px-1.5 py-0.5 font-display text-[10px] font-black text-orange-200">
-              TR {inspected.tr}
-            </span>
-          </div>
-          <div className="text-[10px] font-semibold text-zinc-400">
-            10 Gold · 5 Silver · 1 Copper
-          </div>
-        </div>
-      )}
-
       {bgStage === 'metal' ? (
         <FallbackMetalPlayerBoard
           view={view}
@@ -457,11 +397,7 @@ export const PlayerBoardMat: React.FC<{
       ) : (
         <div
           style={{ containerType: 'inline-size' }}
-          className={
-            bare
-              ? 'relative aspect-[2062/1500] w-full overflow-hidden'
-              : 'relative aspect-[2062/1500] w-full overflow-hidden rounded-lg border border-zinc-700/80 shadow-xl'
-          }
+          className="relative aspect-[2062/1500] w-full overflow-hidden"
         >
           <img
             src={playerBoardUrl}
@@ -594,14 +530,6 @@ export const PlayerBoardMat: React.FC<{
                   </>
                 )}
 
-                {paymentSession && allocated > 0 && isPayWell && (
-                  <span
-                    data-testid={`payment-well-used-${key}`}
-                    className="pointer-events-none absolute right-[3%] top-[4%] z-20 rounded bg-amber-500 px-1.5 py-0.5 font-mono text-[10px] font-black text-zinc-950 shadow"
-                  >
-                    -{allocated}
-                  </span>
-                )}
 
                 {key === 'energy' && (
                   <span
