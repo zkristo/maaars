@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PlayerCommand, PlayerView } from '@maaars/engine';
-import { PlayedCardsArea, PlayedCorpPreludeStack } from './PlayedCardsArea';
+import { PlayedCardsArea, PlayedCorpPreludeStack, ScoringCardsRow } from './PlayedCardsArea';
 import {
   PlayerBoardMat,
   PlayerMatChoiceSession,
@@ -235,6 +235,7 @@ export const PlayerMatPager: React.FC<{
   }, []);
 
   const inspectedPlayer = view.players[activeIdx];
+  const isGameOver = view.phase === 'GAME_OVER';
 
   return (
     <div
@@ -273,11 +274,13 @@ export const PlayerMatPager: React.FC<{
                 style={{ containerType: 'inline-size' }}
                 className="relative w-[26%] shrink-0"
               >
-                <PlayedCorpPreludeStack
-                  view={view}
-                  inspectedPlayerId={player.id}
-                  dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
-                />
+                {!isGameOver && (
+                  <PlayedCorpPreludeStack
+                    view={view}
+                    inspectedPlayerId={player.id}
+                    dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
+                  />
+                )}
               </div>
               <div
                 data-testid="player-mat-right-slot"
@@ -302,15 +305,19 @@ export const PlayerMatPager: React.FC<{
             </div>
             <div
               className={`flex w-full flex-col overflow-hidden ${
-                paymentSession ? 'min-h-[228px] sm:min-h-[260px] flex-1' : 'min-h-0 flex-1 pb-safe'
+                paymentSession ? 'min-h-[228px] sm:min-h-[260px] flex-1' : 'min-h-0 flex-1'
               }`}
             >
-              <PlayedCardsArea
-                view={view}
-                inspectedPlayerId={player.id}
-                excludeGroupIds={['corp']}
-                dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
-              />
+              {isGameOver ? (
+                <ScoringCardsRow view={view} playerId={player.id} />
+              ) : (
+                <PlayedCardsArea
+                  view={view}
+                  inspectedPlayerId={player.id}
+                  excludeGroupIds={['corp']}
+                  dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
+                />
+              )}
             </div>
           </div>
         ))}

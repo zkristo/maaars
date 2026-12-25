@@ -1,18 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { THARSIS_BOARD } from '@maaars/cards';
 import { PlayerCommand, PlayerView } from '@maaars/engine';
-import { Undo2 } from 'lucide-react';
 export const RightContextRail: React.FC<{
   view: PlayerView;
   canAct: boolean;
-  onUndo?: () => void;
-  undoLabel?: string | null;
   onCommand: (cmd: PlayerCommand) => void;
 }> = ({
   view,
   canAct,
-  onUndo,
-  undoLabel,
   onCommand,
 }) => {
   const viewer = view.players.find((p) => p.id === view.viewerId);
@@ -36,19 +31,6 @@ export const RightContextRail: React.FC<{
         <div className="rounded-lg border-2 border-amber-400 bg-amber-950/35 p-2.5 shadow-lg">
           <div className="flex items-start justify-between gap-2">
             <div className="text-xs font-extrabold text-amber-200">{prompt.title}</div>
-            {onUndo && (
-              <button
-                type="button"
-                data-testid="prompt-undo-btn"
-                aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
-                title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
-                onClick={onUndo}
-                className="flex shrink-0 items-center gap-1 rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 font-display text-[10px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
-              >
-                <Undo2 className="h-3 w-3" />
-                <span>Undo</span>
-              </button>
-            )}
           </div>
 
           {prompt.kind === 'chooseOption' && (
@@ -176,19 +158,6 @@ export const RightContextRail: React.FC<{
             <div className="text-xs font-extrabold text-emerald-200">
               Final Greenery Conversions
             </div>
-            {onUndo && (
-              <button
-                type="button"
-                data-testid="prompt-undo-btn"
-                aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
-                title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
-                onClick={onUndo}
-                className="flex shrink-0 items-center gap-1 rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 font-display text-[10px] font-bold uppercase tracking-wide text-zinc-200 hover:border-emerald-400 hover:text-white"
-              >
-                <Undo2 className="h-3 w-3" />
-                <span>Undo</span>
-              </button>
-            )}
           </div>
           <p className="mt-1 text-[11px] text-zinc-300">
             Convert remaining plants into greeneries (no O₂ / TR gain).

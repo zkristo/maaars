@@ -464,7 +464,7 @@ export const HandCarouselOverlay: React.FC<{
           !activePaymentCardId && (handOpen || openProgress > 0.05) ? 'auto' : 'none',
         touchAction: 'none',
       }}
-      className="fixed inset-x-0 bottom-0 z-[35] flex h-[228px] sm:h-[260px] flex-col items-center justify-end bg-gradient-to-t from-zinc-950/95 via-zinc-950/75 to-transparent pb-2 pb-safe"
+      className="fixed inset-x-0 bottom-0 z-[35] flex h-[228px] sm:h-[260px] flex-col items-center justify-end bg-gradient-to-t from-zinc-950/95 via-zinc-950/75 to-transparent pb-2"
     >
       <div
         ref={stageRef}

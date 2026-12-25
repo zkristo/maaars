@@ -26,7 +26,10 @@ import { SetupModal } from '../components/PhaseOverlays';
 import { decomposeResourceCubes, PlayerBoardMat } from '../components/PlayerBoardMat';
 import { PlayerMatPager } from '../components/PlayerMatPager';
 import { PlayedCardsArea } from '../components/PlayedCardsArea';
-import { extractTabletopActivities } from '../components/TabletopActivityLayer';
+import {
+  extractTabletopActivities,
+  TabletopActivityLayer,
+} from '../components/TabletopActivityLayer';
 import { collectActiveCardIds } from '../hooks/usePreloadActiveCardScans';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { BOARD_W } from '../utils/boardGeometry';
@@ -503,7 +506,6 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.getByTestId('cube-well-plants')).toBeTruthy();
     expect(screen.getByTestId('cube-well-energy')).toBeTruthy();
     expect(screen.getByTestId('cube-well-heat')).toBeTruthy();
-    expect(screen.getByTestId('energy-to-heat-arrow')).toBeTruthy();
 
     expect(screen.queryByText('1 = 4 M€')).toBeNull();
     expect(screen.queryByText('1 = 2 M€')).toBeNull();
@@ -2212,10 +2214,10 @@ describe('@maaars/web tabletop UI', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
 
-    // Initially no undo button visible
-    expect(screen.queryByTestId('undo-action-btn')).toBeNull();
+    // Undo always has its place on the rail, inactive until there is something to undo
+    expect((screen.getByTestId('undo-action-btn') as HTMLButtonElement).disabled).toBe(true);
 
-    // 1. Play Deep Well Heating (0 Steel, M€ covers cost -> instant pay!), then revert via floating Undo button
+    // 1. Play Deep Well Heating (0 Steel, M€ covers cost -> instant pay!), then revert via Undo
     fireEvent.keyDown(window, { key: 'h' });
     fireEvent.click(within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Deep Well Heating'));
     expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
@@ -2225,7 +2227,7 @@ describe('@maaars/web tabletop UI', () => {
     expect(undoBtn.getAttribute('aria-label')).toBe('Undo Play Deep Well Heating');
     fireEvent.click(undoBtn);
     expect(screen.queryByTestId('played-group-automated')).toBeNull();
-    expect(screen.queryByTestId('undo-action-btn')).toBeNull();
+    expect((screen.getByTestId('undo-action-btn') as HTMLButtonElement).disabled).toBe(true);
     const afterPlayUndo = JSON.parse(localStorage.getItem('maaars:local-save-v1')!);
     expect(afterPlayUndo.players[0].stock.megacredits).toBe(25);
     expect(afterPlayUndo.players[0].hand).toContain('deep_well_heating');
@@ -2238,23 +2240,54 @@ describe('@maaars/web tabletop UI', () => {
     fireEvent.click(screen.getByTestId('card-choice-zone-1'));
     expect(screen.getByTestId('card-select-prompt-overlay')).toBeTruthy();
 
-    fireEvent.click(screen.getByTestId('modal-undo-btn'));
+    fireEvent.click(screen.getByTestId('undo-action-btn'));
     expect(screen.queryByTestId('card-select-prompt-overlay')).toBeNull();
-    expect(screen.queryByTestId('undo-action-btn')).toBeNull();
+    expect((screen.getByTestId('undo-action-btn') as HTMLButtonElement).disabled).toBe(true);
     const afterPromptUndo = JSON.parse(localStorage.getItem('maaars:local-save-v1')!);
     expect(afterPromptUndo.players[0].usedActionCardIds).not.toContain('extreme_cold_fungus');
 
     // 3. Ctrl+Z triggers Undo cleanly on desktop
     fireEvent.keyDown(window, { key: 'h' });
     fireEvent.click(within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Deep Well Heating'));
-    expect(screen.getByTestId('undo-action-btn')).toBeTruthy();
+    expect((screen.getByTestId('undo-action-btn') as HTMLButtonElement).disabled).toBe(false);
 
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
     expect(screen.queryByTestId('played-group-automated')).toBeNull();
-    expect(screen.queryByTestId('undo-action-btn')).toBeNull();
+    expect((screen.getByTestId('undo-action-btn') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('renders diegetic swipeable final scoring by lighting only the inspected player pieces on a darkened board', () => {
+  it('takes back an unfinished payment with Undo before touching the last move', () => {
+    const state = createGame({
+      seed: 'ui-undo-payment',
+      players: [{ id: 'p1', name: 'Alice', color: 'yellow' }],
+      options: { prelude: false, corporateEra: true },
+    });
+    state.phase = 'ACTION_PHASE';
+    state.players[0].corporationId = 'credicor';
+    state.players[0].stock.megacredits = 25;
+    state.players[0].stock.steel = 2;
+    state.players[0].hand = ['deep_well_heating'];
+    localStorage.setItem('maaars:local-save-v1', JSON.stringify(state));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume/i }));
+    const undo = () => screen.getByTestId('undo-action-btn') as HTMLButtonElement;
+    expect(undo().disabled).toBe(true);
+
+    fireEvent.keyDown(window, { key: 'h' });
+    fireEvent.click(
+      within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Deep Well Heating'),
+    );
+    fireEvent.click(screen.getByTestId('payment-well-megacredits'));
+    expect(screen.getByTestId('card-payment-overlay')).toBeTruthy();
+    expect(undo().disabled).toBe(false);
+
+    fireEvent.click(undo());
+    expect(screen.queryByTestId('card-payment-overlay')).toBeNull();
+    expect(undo().disabled).toBe(true);
+  });
+
+  it('renders final scoring on the board with only the cards that change points below the mat', () => {
     const state = createGame({
       seed: 'ui-final-scoring',
       players: [
@@ -2307,30 +2340,41 @@ describe('@maaars/web tabletop UI', () => {
     // Zero HTML table!
     expect(document.querySelector('table')).toBeNull();
 
-    // Bar is a single row of player totals
-    const bar = screen.getByTestId('final-scoring-bar');
-    expect(within(bar).queryByText(/Winner|Cards|TR/)).toBeNull();
+    // Totals sit on the table rail, so nothing is between the board and the mat
+    const stage = screen.getByTestId('tabletop-stage');
+    expect(stage.contains(screen.getByTestId('final-totals'))).toBe(false);
+    expect(stage.children).toHaveLength(2);
 
-    // Only Alice's pieces are lit; no badges or links are drawn over the board
+    // Board highlights winning tiles, city-greenery links, milestones, awards, and TR
     const layer = screen.getByTestId('board-final-scoring-layer');
-    const litHexes = () =>
-      Array.from(layer.querySelectorAll('[data-testid^="score-lit-hex-"]'), (el) =>
-        el.getAttribute('data-testid')!.replace('score-lit-hex-', ''),
-      ).sort();
-    expect(litHexes()).toEqual([adjGreenery.id, cityHex.id].sort());
-    expect(within(layer).getByTestId('score-lit-milestone-mayor')).toBeTruthy();
-    expect(within(layer).getByTestId('score-lit-award-landlord')).toBeTruthy();
-    expect(within(layer).getByTestId('score-lit-tr')).toBeTruthy();
-    expect(layer.querySelector('text, line')).toBeNull();
+    expect(within(layer).getByTestId(`score-hex-vp-${adjGreenery.id}`).textContent).toBe('+1');
+    expect(within(layer).getByTestId(`score-hex-vp-${cityHex.id}`).textContent).toBe('+1');
+    expect(within(layer).getAllByTestId('score-city-greenery-link')).toHaveLength(1);
+    expect(within(layer).getByTestId('score-highlight-milestone-mayor')).toBeTruthy();
+    expect(within(layer).getByTestId('score-highlight-award-landlord')).toBeTruthy();
+    expect(within(layer).getByTestId('score-highlight-tr').textContent).toBe('TR +36');
 
-    // Cards keep their scored VP badges
-    expect(screen.getAllByTestId('card-scored-vp').length).toBeGreaterThanOrEqual(1);
+    // One row with only the cards that add or take away points, events included
+    const [aliceRow, bobRow] = screen.getAllByTestId('scoring-cards-row');
+    const rowIds = (row: HTMLElement) =>
+      Array.from(row.querySelectorAll('[data-scoring-card-id]'), (el) =>
+        el.getAttribute('data-scoring-card-id'),
+      );
+    expect(rowIds(aliceRow)).toEqual(['birds', 'colonizer_training_camp', 'bribed_committee']);
+    expect(within(aliceRow).getAllByTestId('card-scored-vp').map((el) => el.textContent)).toEqual([
+      '+2 VP',
+      '+2 VP',
+      '-2 VP',
+    ]);
+    expect(rowIds(bobRow)).not.toContain('helion');
+    expect(screen.queryByTestId('played-cards-area')).toBeNull();
+    expect(screen.queryByTestId('played-group-corp')).toBeNull();
 
-    // Switching to Bob lights his pieces instead
+    // Switching to Bob highlights his pieces instead
     fireEvent.click(screen.getByTestId('score-player-tab-p2'));
-    expect(litHexes()).toEqual([bobHex.id]);
-    expect(within(layer).queryByTestId('score-lit-milestone-mayor')).toBeNull();
-    expect(within(layer).queryByTestId('score-lit-award-landlord')).toBeNull();
+    expect(within(layer).getByTestId('score-highlight-tr').textContent).toBe('TR +25');
+    expect(within(layer).getByTestId(`score-hex-vp-${bobHex.id}`).textContent).toBe('+1');
+    expect(within(layer).queryByTestId('score-highlight-milestone-mayor')).toBeNull();
   });
 
   it('lets the player put down the cards on offer, look around, and pick them up with the selection kept', () => {
@@ -2458,7 +2502,7 @@ describe('@maaars/web tabletop UI', () => {
       cardId: 'birds',
       verb: 'activated',
     });
-    expect(items[4]).toMatchObject({ kind: 'actionBanner' });
+    expect(items).toHaveLength(4);
 
     // Setup / Research phase suppresses viewerDraw animation
     const setupPrev = projectForPlayer({ ...baseState, phase: 'RESEARCH_PHASE' }, 'p1');
@@ -2522,9 +2566,20 @@ describe('@maaars/web tabletop UI', () => {
       expect(screen.getByTestId('tabletop-activity-layer')).toBeTruthy();
       const hasBotAnimation =
         Boolean(screen.queryByTestId('activity-card-showcase')) ||
-        Boolean(screen.queryByTestId('activity-action-banner'));
+        Boolean(screen.queryByTestId('activity-opponent-draw'));
       expect(hasBotAnimation).toBe(true);
 
+      act(() => {
+        vi.advanceTimersByTime(6000);
+      });
+      expect(screen.queryByTestId('tabletop-activity-layer')).toBeNull();
+
+      // Cards still waiting to be shown are dropped once the final scoring starts
+      const { rerender } = render(<TabletopActivityLayer view={prevView} />);
+      rerender(<TabletopActivityLayer view={nextView} />);
+      expect(screen.getByTestId('tabletop-activity-layer')).toBeTruthy();
+      rerender(<TabletopActivityLayer view={{ ...nextView, phase: 'GAME_OVER' }} />);
+      expect(screen.queryByTestId('tabletop-activity-layer')).toBeNull();
       act(() => {
         vi.advanceTimersByTime(6000);
       });

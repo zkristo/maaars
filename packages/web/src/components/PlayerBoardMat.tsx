@@ -538,13 +538,6 @@ export const PlayerBoardMat: React.FC<{
                   </>
                 )}
 
-                {key === 'energy' && (
-                  <span
-                    data-testid="energy-to-heat-arrow"
-                    title="Unspent Energy becomes Heat at end of generation"
-                    className="pointer-events-none absolute right-[2%] top-[2%] h-3 w-3 rounded-full bg-amber-400/20"
-                  />
-                )}
               </div>
             );
           })}

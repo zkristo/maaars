@@ -7,7 +7,7 @@ import {
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
-import { EyeOff, Undo2, X } from 'lucide-react';
+import { EyeOff, X } from 'lucide-react';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import {
   cardActionHasCardChoice,
@@ -115,7 +115,7 @@ export const CardGridModalShell: React.FC<{
       onClick={onClose ?? onHide}
     >
       <div
-        className={`flex max-h-[94dvh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl border ${borderAccentClass} bg-zinc-900/98 shadow-2xl`}
+        className={`flex max-h-full w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl border ${borderAccentClass} bg-zinc-900/98 shadow-2xl`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-3 py-2.5 sm:px-5 sm:py-3">
@@ -368,10 +368,8 @@ export const CardSelectPromptOverlay: React.FC<{
   onInspectCard: (card: CardDef) => void;
   hidden?: boolean;
   onHide?: () => void;
-  onUndo?: () => void;
-  undoLabel?: string | null;
   onCommand: (cmd: PlayerCommand) => void;
-}> = ({ view, prompt, onInspectCard, hidden, onHide, onUndo, undoLabel, onCommand }) => {
+}> = ({ view, prompt, onInspectCard, hidden, onHide, onCommand }) => {
   const [pickedCards, setPickedCards] = useState<string[]>([]);
   const [heatToSpend, setHeatToSpend] = useState<number>(0);
   const setPaymentTarget = useTabletopUiStore((s) => s.setPaymentTarget);
@@ -488,21 +486,6 @@ export const CardSelectPromptOverlay: React.FC<{
           ? prompt.minSelect
           : `${prompt.minSelect}–${prompt.maxSelect}`
       }${prompt.buyCost ? ` (${prompt.buyCost} M€ each)` : ''}`}
-      rightSlot={
-        onUndo ? (
-          <button
-            type="button"
-            data-testid="modal-undo-btn"
-            aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
-            title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
-            onClick={onUndo}
-            className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
-          >
-            <Undo2 className="h-3.5 w-3.5" />
-            <span>Undo</span>
-          </button>
-        ) : undefined
-      }
       footer={
         <div className="flex flex-wrap items-center justify-end gap-2">
           {buyCaps && buyCaps.canUseHeat && viewer.stock.heat > 0 && totalBuyCost > 0 && (

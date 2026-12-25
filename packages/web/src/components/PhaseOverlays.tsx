@@ -6,7 +6,6 @@ import {
   PlayerCommand,
   PlayerView,
 } from '@maaars/engine';
-import { Undo2 } from 'lucide-react';
 import { viewToQueryState } from '../utils/viewHelpers';
 import {
   CardGrid,
@@ -196,10 +195,8 @@ export const PreludeModal: React.FC<{
   hidden: boolean;
   onHide: () => void;
   onInspectCard: (card: CardDef) => void;
-  onUndo?: () => void;
-  undoLabel?: string | null;
   onCommand: (cmd: PlayerCommand) => void;
-}> = ({ view, hidden, onHide, onInspectCard, onUndo, undoLabel, onCommand }) => {
+}> = ({ view, hidden, onHide, onInspectCard, onCommand }) => {
   const viewer = view.players.find((p) => p.id === view.viewerId);
   const preludeHand = view.viewerPrivate?.preludeHand ?? [];
   const [preludeHeatMap, setPreludeHeatMap] = useState<Record<string, number>>({});
@@ -226,23 +223,6 @@ export const PreludeModal: React.FC<{
       borderAccentClass="border-fuchsia-500/40"
       titleColorClass="text-fuchsia-300"
       title={`Prelude Phase · ${viewer.name}`}
-      rightSlot={
-        <div className="flex items-center gap-2">
-          {onUndo && (
-            <button
-              type="button"
-              data-testid="modal-undo-btn"
-              aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
-              title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
-              onClick={onUndo}
-              className="flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              <span>Undo</span>
-            </button>
-          )}
-        </div>
-      }
     >
       <CardGrid columns="single">
         {preludeHand.map((pid) => {
@@ -385,10 +365,8 @@ export const ResearchModal: React.FC<{
   hidden: boolean;
   onHide: () => void;
   onInspectCard: (card: CardDef) => void;
-  onUndo?: () => void;
-  undoLabel?: string | null;
   onCommand: (cmd: PlayerCommand) => void;
-}> = ({ view, hidden, onHide, onInspectCard, onUndo, undoLabel, onCommand }) => {
+}> = ({ view, hidden, onHide, onInspectCard, onCommand }) => {
   const viewer = view.players.find((p) => p.id === view.viewerId);
   const draftHand = view.viewerPrivate?.draftHand ?? [];
   const offer = view.viewerPrivate?.researchOffer ?? [];
@@ -417,19 +395,6 @@ export const ResearchModal: React.FC<{
             Waiting for Other Players ({waitingDraft ? 'Drafting' : 'Research Buy'})...
           </div>
           <div className="mt-4 flex justify-center gap-2">
-            {onUndo && (
-              <button
-                type="button"
-                data-testid="modal-undo-btn"
-                aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
-                title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
-                onClick={onUndo}
-                className="flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
-              >
-                <Undo2 className="h-3.5 w-3.5" />
-                <span>Undo</span>
-              </button>
-            )}
             <HideOfferButton onHide={onHide} />
           </div>
         </div>
@@ -448,21 +413,6 @@ export const ResearchModal: React.FC<{
         }.`}
         borderAccentClass="border-sky-500/40"
         titleColorClass="text-sky-300"
-        rightSlot={
-          onUndo ? (
-            <button
-              type="button"
-              data-testid="modal-undo-btn"
-              aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
-              title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
-              onClick={onUndo}
-              className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              <span>Undo</span>
-            </button>
-          ) : undefined
-        }
       >
         <CardGrid>
           {draftHand.map((id) => (
@@ -497,21 +447,6 @@ export const ResearchModal: React.FC<{
       hidden={hidden}
       onHide={onHide}
       title={`Generation ${view.generation} · Buy Research Cards (${viewer.name})`}
-      rightSlot={
-        onUndo ? (
-          <button
-            type="button"
-            data-testid="modal-undo-btn"
-            aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
-            title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
-            onClick={onUndo}
-            className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wide text-zinc-200 hover:border-amber-400 hover:text-white"
-          >
-            <Undo2 className="h-3.5 w-3.5" />
-            <span>Undo</span>
-          </button>
-        ) : undefined
-      }
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
           {caps.canUseHeat && viewer.stock.heat > 0 && totalCost > 0 ? (

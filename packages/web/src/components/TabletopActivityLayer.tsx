@@ -31,15 +31,6 @@ export type TabletopActivityItem =
       actorColor: PlayerColor;
       count: number;
       durationMs: number;
-    }
-  | {
-      kind: 'actionBanner';
-      id: string;
-      actorId: string;
-      actorName: string;
-      actorColor: PlayerColor;
-      message: string;
-      durationMs: number;
     };
 
 function getLastLogId(view: PlayerView): number {
@@ -103,22 +94,6 @@ export function extractTabletopActivities(
         cardId: card.id,
         isEvent: card.type === 'event',
         durationMs: 1150,
-      });
-    } else if (
-      entry.actionKind === 'standardProject' ||
-      entry.actionKind === 'milestone' ||
-      entry.actionKind === 'award' ||
-      entry.actionKind === 'convertPlants' ||
-      entry.actionKind === 'convertHeat'
-    ) {
-      otherItems.push({
-        kind: 'actionBanner',
-        id: `log-${entry.id}`,
-        actorId: actor.id,
-        actorName: actor.name,
-        actorColor: actor.color,
-        message: entry.message,
-        durationMs: 900,
       });
     }
   }
@@ -192,6 +167,14 @@ export const TabletopActivityLayer: React.FC<{ view: PlayerView }> = ({ view }) 
   useEffect(() => {
     const prev = prevViewRef.current;
     prevViewRef.current = view;
+    if (view.phase === 'GAME_OVER') {
+      // Final scoring has started: don't keep replaying cards over it
+      queueRef.current = [];
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+      setActiveItem(null);
+      return;
+    }
     if (!prev) return;
 
     const extracted = extractTabletopActivities(prev, view);
@@ -222,7 +205,7 @@ export const TabletopActivityLayer: React.FC<{ view: PlayerView }> = ({ view }) 
     <div
       data-testid="tabletop-activity-layer"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-16 top-10 z-30 flex flex-col items-center justify-center"
+      className="pointer-events-none absolute inset-x-0 top-0 z-30 flex aspect-[1773/1500] flex-col items-center justify-center"
     >
       {activeItem.kind === 'viewerDraw' && (() => {
         const cards = activeItem.cardIds
@@ -297,20 +280,13 @@ export const TabletopActivityLayer: React.FC<{ view: PlayerView }> = ({ view }) 
             data-testid="activity-card-showcase"
             className="pointer-events-none flex flex-col items-center gap-2.5"
           >
-            <div className="tm-banner-pop flex items-center gap-2 rounded-full border border-amber-400/60 bg-zinc-950/92 px-3.5 py-1 font-display text-xs font-bold tracking-wide text-zinc-100 shadow-2xl">
-              <span
-                style={{ backgroundColor: swatch.bg }}
-                className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/50 shadow"
-              />
-              <span>
-                {activeItem.actorName} {activeItem.verb}{' '}
-                <strong className="text-amber-300">{card.name}</strong>
-              </span>
-            </div>
-
+            <span className="sr-only">
+              {activeItem.actorName} {activeItem.verb} {card.name}
+            </span>
             <div style={{ perspective: '900px' }} className="tm-showcase-flight">
               <div
-                className={`relative ${
+                style={{ boxShadow: `0 0 0 4px ${swatch.bg}` }}
+                className={`relative rounded-[9px] ${
                   isLandscape ? 'h-[160px] w-[224px]' : 'h-[224px] w-[160px]'
                 } ${activeItem.isEvent ? 'tm-showcase-event-flip' : ''}`}
               >
@@ -343,53 +319,32 @@ export const TabletopActivityLayer: React.FC<{ view: PlayerView }> = ({ view }) 
         return (
           <div
             key={activeItem.id}
-            data-testid="activity-action-banner"
-            className="tm-banner-pop flex items-center gap-2.5 rounded-xl border border-zinc-600/80 bg-zinc-950/92 px-3.5 py-2 shadow-2xl"
+            data-testid="activity-opponent-draw"
+            className="tm-banner-pop"
           >
-            <div className="relative flex h-10 w-9 shrink-0 items-center justify-center">
+            <span className="sr-only">
+              {activeItem.actorName} drew {activeItem.count}{' '}
+              {activeItem.count === 1 ? 'card' : 'cards'}
+            </span>
+            <div className="relative flex h-28 w-32 items-center justify-center">
               {Array.from({ length: previewCount }).map((_, idx) => (
                 <div
                   key={idx}
                   style={{
-                    transform: `translateX(${(idx - (previewCount - 1) / 2) * 5}px) rotate(${(idx - (previewCount - 1) / 2) * 8}deg)`,
+                    transform: `translateX(${(idx - (previewCount - 1) / 2) * 22}px) rotate(${(idx - (previewCount - 1) / 2) * 8}deg)`,
                     zIndex: idx + 1,
+                    borderColor: swatch.bg,
                   }}
-                  className="absolute h-9 w-6 overflow-hidden rounded-[3px] border border-zinc-700 bg-[#050608] shadow"
+                  className="absolute h-28 w-20 overflow-hidden rounded-[7px] border-2 bg-[#050608] shadow-2xl"
                 >
                   <ProjectCardBackFace />
                 </div>
               ))}
             </div>
-            <div className="flex items-center gap-1.5 font-display text-xs font-bold text-zinc-100">
-              <span
-                style={{ backgroundColor: swatch.bg }}
-                className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/50"
-              />
-              <span>
-                {activeItem.actorName} drew {activeItem.count}{' '}
-                {activeItem.count === 1 ? 'card' : 'cards'}
-              </span>
-            </div>
           </div>
         );
       })()}
 
-      {activeItem.kind === 'actionBanner' && (() => {
-        const swatch = PLAYER_COLOR_HEX[activeItem.actorColor];
-        return (
-          <div
-            key={activeItem.id}
-            data-testid="activity-action-banner"
-            className="tm-banner-pop flex max-w-[90vw] items-center gap-2 rounded-full border border-amber-400/65 bg-zinc-950/92 px-4 py-1.5 font-display text-xs font-bold text-zinc-100 shadow-2xl"
-          >
-            <span
-              style={{ backgroundColor: swatch.bg }}
-              className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/50"
-            />
-            <span className="truncate">{activeItem.message}</span>
-          </div>
-        );
-      })()}
     </div>
   );
 };

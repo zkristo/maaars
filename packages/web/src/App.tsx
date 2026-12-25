@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Undo2 } from 'lucide-react';
 import { CardDef, getCardOrThrow, Resource } from '@maaars/cards';
 import {
   canPlayProjectCard,
@@ -24,7 +23,6 @@ import { CardLightbox } from './components/CardLightbox';
 import { CardPaymentOverlay } from './components/CardPaymentMapOverlay';
 import { ConfirmDialogModal } from './components/ConfirmDialogModal';
 import { DevModeDrawer } from './components/DevModeDrawer';
-import { FinalScoringBar } from './components/FinalScoringBar';
 import { HandCarouselOverlay } from './components/HandCarouselOverlay';
 import { LauncherScreen } from './components/LauncherScreen';
 import { MarsBoardStage } from './components/MarsBoardStage';
@@ -37,6 +35,7 @@ import { PlayerMatChoiceSession, PlayerMatPaymentSession } from './components/Pl
 import { ProjectCardBackFace } from './components/PlayedCardsArea';
 import { PlayerMatPager } from './components/PlayerMatPager';
 import { RightContextRail } from './components/RightContextRail';
+import { FinalTotals, TableRail } from './components/TableRail';
 import { TabletopActivityLayer } from './components/TabletopActivityLayer';
 import { useBackNavigationStack } from './hooks/useBackNavigationStack';
 import { usePreloadActiveCardScans } from './hooks/usePreloadActiveCardScans';
@@ -597,7 +596,7 @@ export function App() {
       const target = e.target as Element | null;
       if (
         target?.closest(
-          '[data-testid="contextual-sheet"], [data-testid="turn-action-btn"], [data-testid="undo-action-btn"], [data-testid="dev-drawer-toggle-btn"], [data-testid="offer-reopen-btn"], [role="dialog"], input, select, textarea',
+          '[data-testid="contextual-sheet"], [data-testid="table-rail"] button, [data-testid="offer-reopen-btn"], [role="dialog"], input, select, textarea',
         )
       ) {
         swipeStateRef.current = null;
@@ -984,8 +983,6 @@ export function App() {
     card: CardDef;
     title: string;
     onCancel?: () => void;
-    onUndo?: () => void;
-    undoLabel?: string | null;
   } | null = null;
 
   if (viewer && promptMatChoice && promptMatChoice.sourceCardId) {
@@ -999,8 +996,6 @@ export function App() {
       matChoiceOverlay = {
         card: matCard,
         title: matCard.name,
-        onUndo: canUndo ? handleUndo : undefined,
-        undoLabel,
       };
       matChoiceSession = {
         mode: 'productionTrack',
@@ -1026,8 +1021,6 @@ export function App() {
       matChoiceOverlay = {
         card: matCard,
         title: matCard.name,
-        onUndo: canUndo ? handleUndo : undefined,
-        undoLabel,
       };
       matChoiceSession = {
         mode: 'stockWell',
@@ -1082,8 +1075,6 @@ export function App() {
       onSelect: () => void;
     }>;
     onCancel?: () => void;
-    onUndo?: () => void;
-    undoLabel?: string | null;
   } | null = null;
 
   if (viewer && promptCardChoice && promptCardChoice.sourceCardId) {
@@ -1091,8 +1082,6 @@ export function App() {
     cardChoiceOverlayProps = {
       card: choiceCard,
       title: choiceCard.name,
-      onUndo: canUndo ? handleUndo : undefined,
-      undoLabel,
       options: promptCardChoice.options.map((opt, idx) => ({
         sourceOptionIndex: opt.sourceOptionIndex ?? idx,
         label: opt.label,
@@ -1159,375 +1148,349 @@ export function App() {
       ? canPlayProjectCard(viewToQueryState(view), viewer.id, lightboxCard).effectiveCost
       : undefined;
 
+  const isGameOver = view.phase === 'GAME_OVER';
+  const tableIsClear =
+    !handOpen &&
+    !resolvedPayment &&
+    !expandedPlayedGroup &&
+    !actionChoiceCard &&
+    !preCommitMatChoiceCard &&
+    !promptMatChoice &&
+    !promptCardChoice;
+  const hasUncommittedChoice = Boolean(
+    resolvedPayment || actionChoiceCard || preCommitMatChoiceCard,
+  );
+
+  // Undo first takes back a payment or choice that isn't committed yet, then the last move
+  const handleRailUndo = () => {
+    if (resolvedPayment) setPaymentTarget(null, { restoreReturn: true });
+    else if (actionChoiceCard) setActionChoiceCardId(null, { restoreReturn: true });
+    else if (preCommitMatChoiceCard) setMatChoiceActionCardId(null, { restoreReturn: true });
+    else handleUndo();
+  };
+
   return (
     <div
       ref={tabletopRootRef}
       data-testid="tabletop-root"
-      className="relative flex h-full w-full flex-col overflow-hidden bg-zinc-950 text-zinc-100 select-none"
+      className="flex h-full w-full flex-col overflow-hidden bg-zinc-950 text-zinc-100 select-none"
     >
-      {/* Full-Width Tabletop Stage: Tharsis Board + Player Mat (No Page Scroll) */}
+      {/* The transform makes fixed overlays fill this area only, so they never cover the rail below */}
       <div
-        data-testid="tabletop-stage"
-        className="flex min-h-0 flex-1 w-full flex-col overflow-hidden overscroll-none bg-zinc-950"
+        style={{ transform: 'translateZ(0)' }}
+        className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden"
       >
+        {/* Full-Width Tabletop Stage: Tharsis Board + Player Mat (No Page Scroll) */}
         <div
-          data-testid="board-stage-wrapper"
-          className={`relative flex w-full flex-col justify-end overflow-hidden ${
-            resolvedPayment ? 'min-h-0 shrink' : 'shrink-0'
-          }`}
+          data-testid="tabletop-stage"
+          className="flex min-h-0 flex-1 w-full flex-col overflow-hidden overscroll-none bg-zinc-950"
         >
-          <div className="relative aspect-[1773/1500] w-full shrink-0">
-            <MarsBoardStage
-              view={view}
-              inspectedPlayerId={inspectedId}
-              canAct={canAct}
-              devPaintTile={handleDevPaintTile}
-              onCommand={handleCommand}
-            />
-            {devMode && devBrush && activeBrushLabel && (
-              <div
-                data-testid="dev-paint-banner"
-                className="fixed left-1/2 top-2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-400/75 bg-zinc-950/92 px-3 py-1 text-xs font-bold text-emerald-200 shadow-2xl backdrop-blur"
-              >
-                <span>
-                  Paint: {activeBrushLabel} ({devBrush.ownerId})
-                </span>
-                <button
-                  type="button"
-                  data-testid="dev-paint-done-btn"
-                  onClick={() => setDevBrush(null)}
-                  className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-black uppercase text-zinc-950 hover:bg-emerald-400"
+          <div
+            data-testid="board-stage-wrapper"
+            className={`relative flex w-full flex-col justify-end overflow-hidden ${
+              resolvedPayment ? 'min-h-0 shrink' : 'shrink-0'
+            }`}
+          >
+            <div className="relative aspect-[1773/1500] w-full shrink-0">
+              <MarsBoardStage
+                view={view}
+                inspectedPlayerId={inspectedId}
+                canAct={canAct}
+                devPaintTile={handleDevPaintTile}
+                onCommand={handleCommand}
+              />
+              {devMode && devBrush && activeBrushLabel && (
+                <div
+                  data-testid="dev-paint-banner"
+                  className="fixed left-1/2 top-2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-400/75 bg-zinc-950/92 px-3 py-1 text-xs font-bold text-emerald-200 shadow-2xl backdrop-blur"
                 >
-                  Done
-                </button>
-              </div>
-            )}
-            {matChoiceOverlay && viewer && (
-              <CardMatChoiceMapOverlay
-                card={matChoiceOverlay.card}
-                title={matChoiceOverlay.title}
-                resourceCount={viewer.cardResources[matChoiceOverlay.card.id] ?? 0}
-                actionUsed={viewer.usedActionCardIds.includes(matChoiceOverlay.card.id)}
-                playerColor={viewer.color}
-                onCancel={matChoiceOverlay.onCancel}
-                onUndo={matChoiceOverlay.onUndo}
-                undoLabel={matChoiceOverlay.undoLabel}
+                  <span>
+                    Paint: {activeBrushLabel} ({devBrush.ownerId})
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="dev-paint-done-btn"
+                    onClick={() => setDevBrush(null)}
+                    className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-black uppercase text-zinc-950 hover:bg-emerald-400"
+                  >
+                    Done
+                  </button>
+                </div>
+              )}
+              {matChoiceOverlay && viewer && (
+                <CardMatChoiceMapOverlay
+                  card={matChoiceOverlay.card}
+                  title={matChoiceOverlay.title}
+                  resourceCount={viewer.cardResources[matChoiceOverlay.card.id] ?? 0}
+                  actionUsed={viewer.usedActionCardIds.includes(matChoiceOverlay.card.id)}
+                  playerColor={viewer.color}
+                  onCancel={matChoiceOverlay.onCancel}
+                />
+              )}
+            </div>
+            {resolvedPayment && (
+              <div
+                data-testid="payment-map-dim-scrim"
+                onClick={() => setPaymentTarget(null, { restoreReturn: true })}
+                className="absolute inset-0 z-30 bg-black/65 backdrop-blur-[1px]"
               />
             )}
           </div>
-          {resolvedPayment && (
-            <div
-              data-testid="payment-map-dim-scrim"
-              onClick={() => setPaymentTarget(null, { restoreReturn: true })}
-              className="absolute inset-0 z-30 bg-black/65 backdrop-blur-[1px]"
-            />
-          )}
-        </div>
 
-        {view.phase === 'GAME_OVER' && (
-          <FinalScoringBar
+          <PlayerMatPager
             view={view}
             inspectedPlayerId={inspectedId}
-            onSelectPlayer={setInspectedPlayerId}
-            onUndo={canUndo ? handleUndo : undefined}
-            undoLabel={undoLabel}
-            onLeaveToMenu={handleLeaveToMenu}
-          />
-        )}
-
-        <PlayerMatPager
-          view={view}
-          inspectedPlayerId={inspectedId}
-          canAct={canAct}
-          handOpen={handOpen}
-          paymentSession={playerMatPaymentSession}
-          matChoiceSession={matChoiceSession}
-          dimAll={Boolean(activePromptForViewer?.kind === 'selectSpace')}
-          isConversionSuppressed={isConversionSuppressed}
-          disableSwipe={Boolean(
-            expandedPlayedGroup ||
-              confirmDialog ||
-              devDrawerOpen ||
-              actionChoiceCard ||
-              promptCardChoice ||
-              cardOfferOpen,
-          )}
-          onChangeInspectedPlayerId={setInspectedPlayerId}
-          onCommand={handleCommand}
-        />
-      </div>
-
-      {/* Single Floating Next / Pass Button */}
-      {!handOpen &&
-        !resolvedPayment &&
-        !expandedPlayedGroup &&
-        !actionChoiceCard &&
-        !preCommitMatChoiceCard &&
-        !promptMatChoice &&
-        !promptCardChoice &&
-        !promptSelectCard &&
-        (canEndTurn || canPassGen) &&
-        viewer && (
-        <button
-          type="button"
-          data-testid="turn-action-btn"
-          style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}
-          onClick={() =>
-            handleCommand(
-              canEndTurn
-                ? { type: 'END_TURN', playerId: viewer.id }
-                : { type: 'PASS_GENERATION', playerId: viewer.id },
-            )
-          }
-          className={`fixed right-3 z-20 rounded-full border px-4 py-1.5 font-display text-xs font-black uppercase tracking-wide shadow-2xl backdrop-blur-md transition ${
-            canEndTurn
-              ? 'border-sky-300/80 bg-sky-600/95 text-white hover:bg-sky-500'
-              : 'border-amber-400/80 bg-amber-950/90 text-amber-200 hover:border-amber-300'
-          }`}
-        >
-          {canEndTurn ? 'Next' : 'Pass'}
-        </button>
-      )}
-
-      {/* Floating Bottom-Left Pills (DEV + Undo) */}
-      {(() => {
-        const showBottomPills =
-          !handOpen &&
-          !resolvedPayment &&
-          !expandedPlayedGroup &&
-          !actionChoiceCard &&
-          !preCommitMatChoiceCard &&
-          !promptMatChoice &&
-          !promptCardChoice &&
-          !cardOfferOpen;
-        const showDevBtn = Boolean(devMode && localTransport && showBottomPills);
-        const showFloatingUndo = Boolean(
-          canUndo &&
-            showBottomPills &&
-            !cardOfferOpen &&
-            view.phase !== 'GAME_OVER',
-        );
-        if (!showDevBtn && !showFloatingUndo) return null;
-        return (
-          <div
-            style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}
-            className="fixed left-3 z-20 flex items-center gap-2"
-          >
-            {showDevBtn && (
-              <button
-                type="button"
-                data-testid="dev-drawer-toggle-btn"
-                onClick={() => setDevDrawerOpen(true)}
-                className="rounded-full border border-emerald-400/80 bg-zinc-950/90 px-3 py-1.5 font-display text-xs font-black uppercase tracking-wider text-emerald-300 shadow-2xl backdrop-blur-md transition hover:border-emerald-300 hover:bg-emerald-950"
-              >
-                DEV
-              </button>
-            )}
-            {showFloatingUndo && (
-              <button
-                type="button"
-                data-testid="undo-action-btn"
-                aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}
-                title={undoLabel ? `Undo: ${undoLabel}` : 'Undo last action'}
-                onClick={handleUndo}
-                className="flex items-center gap-1 rounded-full border border-zinc-500/80 bg-zinc-950/90 px-3 py-1.5 font-display text-xs font-black uppercase tracking-wide text-zinc-100 shadow-2xl backdrop-blur-md transition hover:border-amber-400 hover:text-amber-200"
-              >
-                <Undo2 className="h-3.5 w-3.5" />
-                <span>Undo</span>
-              </button>
-            )}
-          </div>
-        );
-      })()}
-
-      {/* Dev Sandbox Drawer */}
-      {devMode && devDrawerOpen && localTransport && (
-        <DevModeDrawer
-          transport={localTransport}
-          state={localTransport.getRawState()}
-          activeBrush={devBrush}
-          onSetBrush={setDevBrush}
-          onInspectPlayerChange={setInspectedPlayerId}
-          onClose={() => setDevDrawerOpen(false)}
-        />
-      )}
-
-      {/* Non-blocking Draw & Opponent-Play Tabletop Animations */}
-      <TabletopActivityLayer view={view} />
-
-      {/* Wheel-of-Fortune 3D Hand Carousel Overlay (smooth swipe-up / swipe-down) */}
-      <HandCarouselOverlay
-        view={view}
-        canAct={canAct}
-        openProgress={openProgress}
-        isDraggingVertical={isDraggingVertical}
-        activePaymentCardId={
-          resolvedPayment?.target.kind === 'projectCard'
-            ? resolvedPayment.target.cardId
-            : null
-        }
-        onClose={() => setHandOpen(false)}
-        onActivateHandCard={handleActivateHandCard}
-      />
-
-      {/* In-Place Zero-Menu Card Payment Overlay (Tap/Hold Wells & Card; Auto-Commits on Full Payment; Swipe/Tap Outside to Cancel) */}
-      {resolvedPayment && (
-        <CardPaymentOverlay
-          context={resolvedPayment}
-          payment={paymentDraft}
-          thrownCubes={thrownCubes}
-          swipeOffsetY={paymentSwipeY}
-          isSwipingDown={isSwipingPayment}
-          onReturnCube={returnOneCube}
-          onAddMicrobe={addOneMicrobe}
-          onCancel={() => setPaymentTarget(null, { restoreReturn: true })}
-        />
-      )}
-
-      {/* Reusable 2-Up Scrollable Grid for Played Card Groups */}
-      <PlayedCardGridOverlay
-        view={view}
-        canAct={canAct}
-        onInspectCard={setLightboxCard}
-        onCommand={handleCommand}
-      />
-
-      {/* Diegetic 2-Up Scrollable Grid for `selectCard` Prompts */}
-      {promptSelectCardOverlay && (
-        <CardSelectPromptOverlay
-          view={view}
-          prompt={promptSelectCardOverlay}
-          hidden={offerHidden}
-          onHide={() => setOfferHidden(true)}
-          onInspectCard={setLightboxCard}
-          onUndo={canUndo ? handleUndo : undefined}
-          undoLabel={undoLabel}
-          onCommand={handleCommand}
-        />
-      )}
-
-      {/* Diegetic Fullscreen Card-Choice Overlay (`chooseOne` Hotzones) */}
-      {cardChoiceOverlayProps && viewer && (
-        <CardChoiceOverlay
-          card={cardChoiceOverlayProps.card}
-          title={cardChoiceOverlayProps.title}
-          options={cardChoiceOverlayProps.options}
-          resourceCount={viewer.cardResources[cardChoiceOverlayProps.card.id] ?? 0}
-          actionUsed={viewer.usedActionCardIds.includes(cardChoiceOverlayProps.card.id)}
-          playerColor={viewer.color}
-          onCancel={cardChoiceOverlayProps.onCancel}
-          onUndo={cardChoiceOverlayProps.onUndo}
-          undoLabel={cardChoiceOverlayProps.undoLabel}
-        />
-      )}
-
-      {/* Floating Error Toast */}
-      {snapshot?.error && (
-        <div className="fixed bottom-12 left-1/2 z-50 flex w-[92vw] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-lg border border-red-500/60 bg-red-950/95 px-3 py-2 text-xs font-semibold text-red-100 shadow-2xl">
-          <span>{snapshot.error}</span>
-          <button
-            type="button"
-            onClick={() => activeTransport?.clearError()}
-            className="shrink-0 rounded border border-red-400/50 px-2 py-0.5 text-[11px] text-red-200 hover:bg-red-900 hover:text-white"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Contextual Engine Prompt / Prelude / Final Greenery Sheet */}
-      {showContextualSheet && (
-        <div
-          data-testid="contextual-sheet"
-          className="thin-scroll fixed inset-x-0 bottom-2 z-40 mx-auto max-h-[58dvh] max-w-xl overflow-y-auto overscroll-contain rounded-t-xl border-t-2 border-amber-400 bg-zinc-900/98 px-3 py-2.5 shadow-[0_-12px_36px_rgba(0,0,0,0.85)] pb-safe"
-        >
-          <RightContextRail
-            view={view}
             canAct={canAct}
-            onUndo={canUndo ? handleUndo : undefined}
-            undoLabel={undoLabel}
+            handOpen={handOpen}
+            paymentSession={playerMatPaymentSession}
+            matChoiceSession={matChoiceSession}
+            dimAll={Boolean(activePromptForViewer?.kind === 'selectSpace')}
+            isConversionSuppressed={isConversionSuppressed}
+            disableSwipe={Boolean(
+              expandedPlayedGroup ||
+                confirmDialog ||
+                devDrawerOpen ||
+                actionChoiceCard ||
+                promptCardChoice ||
+                cardOfferOpen,
+            )}
+            onChangeInspectedPlayerId={setInspectedPlayerId}
             onCommand={handleCommand}
           />
         </div>
-      )}
 
-      {/* Phase Modals */}
-      {view.phase === 'SETUP_CHOICE' && (
-        <SetupModal
-          view={view}
-          hidden={offerHidden}
-          onHide={() => setOfferHidden(true)}
-          onInspectCard={setLightboxCard}
-          onCommand={handleCommand}
-        />
-      )}
-      {hasPlayablePreludeModal && (
-        <PreludeModal
-          view={view}
-          onInspectCard={setLightboxCard}
-          hidden={offerHidden}
-          onHide={() => setOfferHidden(true)}
-          onUndo={canUndo ? handleUndo : undefined}
-          undoLabel={undoLabel}
-          onCommand={handleCommand}
-        />
-      )}
-      {hasCardOffer && offerHidden && !handOpen && (
-        <button
-          type="button"
-          data-testid="offer-reopen-btn"
-          aria-label="Pick the offered cards back up"
-          onClick={() => setOfferHidden(false)}
-          style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}
-          className="fixed left-1/2 z-30 h-[92px] w-[110px] -translate-x-1/2"
-        >
-          {[-1, 0, 1].map((n) => (
-            <span
-              key={n}
-              style={{ transform: `translateX(${n * 20}px) rotate(${n * 9}deg)` }}
-              className="absolute left-[23px] top-0 h-[90px] w-[64px] overflow-hidden rounded-[6px] border border-zinc-600 bg-[#050608] shadow-[0_8px_20px_rgba(0,0,0,0.85)]"
-            >
-              <ProjectCardBackFace />
-            </span>
-          ))}
-        </button>
-      )}
-      {view.phase === 'RESEARCH_PHASE' && (
-        <ResearchModal
-          view={view}
-          hidden={offerHidden}
-          onHide={() => setOfferHidden(true)}
-          onInspectCard={setLightboxCard}
-          onUndo={canUndo ? handleUndo : undefined}
-          undoLabel={undoLabel}
-          onCommand={handleCommand}
-        />
-      )}
-
-      {/* Root Android-Back Leave Game Confirmation Modal */}
-      {confirmDialog?.kind === 'leaveGame' && (
-        <ConfirmDialogModal
-          testId="leave-game-confirm-modal"
-          title="Leave Game?"
-          message="Are you sure you want to leave the current game and return to the Launchpad?"
-          cancelLabel="Stay"
-          confirmLabel="Leave"
-          confirmTone="danger"
-          onCancel={() => setConfirmDialog(null)}
-          onConfirm={handleLeaveToMenu}
-        />
-      )}
-
-      <CardLightbox
-        card={lightboxCard}
-        resourceCount={lightboxCard ? inspectedPlayer?.cardResources[lightboxCard.id] ?? 0 : 0}
-        effectiveCost={lightboxEffectiveCost}
-        actionUsed={Boolean(
-          lightboxCard && inspectedPlayer?.usedActionCardIds.includes(lightboxCard.id),
+        {/* Dev Sandbox Drawer */}
+        {devMode && devDrawerOpen && localTransport && (
+          <DevModeDrawer
+            transport={localTransport}
+            state={localTransport.getRawState()}
+            activeBrush={devBrush}
+            onSetBrush={setDevBrush}
+            onInspectPlayerChange={setInspectedPlayerId}
+            onClose={() => setDevDrawerOpen(false)}
+          />
         )}
-        playerColor={inspectedPlayer?.color}
-        onClose={() => setLightboxCard(null)}
-      />
+
+        {/* Non-blocking Draw & Opponent-Play Tabletop Animations */}
+        <TabletopActivityLayer view={view} />
+
+        {/* Wheel-of-Fortune 3D Hand Carousel Overlay (smooth swipe-up / swipe-down) */}
+        <HandCarouselOverlay
+          view={view}
+          canAct={canAct}
+          openProgress={openProgress}
+          isDraggingVertical={isDraggingVertical}
+          activePaymentCardId={
+            resolvedPayment?.target.kind === 'projectCard'
+              ? resolvedPayment.target.cardId
+              : null
+          }
+          onClose={() => setHandOpen(false)}
+          onActivateHandCard={handleActivateHandCard}
+        />
+
+        {/* In-Place Zero-Menu Card Payment Overlay (Tap/Hold Wells & Card; Auto-Commits on Full Payment; Swipe/Tap Outside to Cancel) */}
+        {resolvedPayment && (
+          <CardPaymentOverlay
+            context={resolvedPayment}
+            payment={paymentDraft}
+            thrownCubes={thrownCubes}
+            swipeOffsetY={paymentSwipeY}
+            isSwipingDown={isSwipingPayment}
+            onReturnCube={returnOneCube}
+            onAddMicrobe={addOneMicrobe}
+            onCancel={() => setPaymentTarget(null, { restoreReturn: true })}
+          />
+        )}
+
+        {/* Reusable 2-Up Scrollable Grid for Played Card Groups */}
+        <PlayedCardGridOverlay
+          view={view}
+          canAct={canAct}
+          onInspectCard={setLightboxCard}
+          onCommand={handleCommand}
+        />
+
+        {/* Diegetic 2-Up Scrollable Grid for `selectCard` Prompts */}
+        {promptSelectCardOverlay && (
+          <CardSelectPromptOverlay
+            view={view}
+            prompt={promptSelectCardOverlay}
+            hidden={offerHidden}
+            onHide={() => setOfferHidden(true)}
+            onInspectCard={setLightboxCard}
+            onCommand={handleCommand}
+          />
+        )}
+
+        {/* Diegetic Fullscreen Card-Choice Overlay (`chooseOne` Hotzones) */}
+        {cardChoiceOverlayProps && viewer && (
+          <CardChoiceOverlay
+            card={cardChoiceOverlayProps.card}
+            title={cardChoiceOverlayProps.title}
+            options={cardChoiceOverlayProps.options}
+            resourceCount={viewer.cardResources[cardChoiceOverlayProps.card.id] ?? 0}
+            actionUsed={viewer.usedActionCardIds.includes(cardChoiceOverlayProps.card.id)}
+            playerColor={viewer.color}
+            onCancel={cardChoiceOverlayProps.onCancel}
+          />
+        )}
+
+        {/* Floating Error Toast */}
+        {snapshot?.error && (
+          <div className="fixed bottom-12 left-1/2 z-50 flex w-[92vw] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-lg border border-red-500/60 bg-red-950/95 px-3 py-2 text-xs font-semibold text-red-100 shadow-2xl">
+            <span>{snapshot.error}</span>
+            <button
+              type="button"
+              onClick={() => activeTransport?.clearError()}
+              className="shrink-0 rounded border border-red-400/50 px-2 py-0.5 text-[11px] text-red-200 hover:bg-red-900 hover:text-white"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Contextual Engine Prompt / Prelude / Final Greenery Sheet */}
+        {showContextualSheet && (
+          <div
+            data-testid="contextual-sheet"
+            className="thin-scroll fixed inset-x-0 bottom-2 z-40 mx-auto max-h-[58dvh] max-w-xl overflow-y-auto overscroll-contain rounded-t-xl border-t-2 border-amber-400 bg-zinc-900/98 px-3 py-2.5 shadow-[0_-12px_36px_rgba(0,0,0,0.85)]"
+          >
+            <RightContextRail
+              view={view}
+              canAct={canAct}
+              onCommand={handleCommand}
+            />
+          </div>
+        )}
+
+        {/* Phase Modals */}
+        {view.phase === 'SETUP_CHOICE' && (
+          <SetupModal
+            view={view}
+            hidden={offerHidden}
+            onHide={() => setOfferHidden(true)}
+            onInspectCard={setLightboxCard}
+            onCommand={handleCommand}
+          />
+        )}
+        {hasPlayablePreludeModal && (
+          <PreludeModal
+            view={view}
+            onInspectCard={setLightboxCard}
+            hidden={offerHidden}
+            onHide={() => setOfferHidden(true)}
+            onCommand={handleCommand}
+          />
+        )}
+        {hasCardOffer && offerHidden && !handOpen && (
+          <button
+            type="button"
+            data-testid="offer-reopen-btn"
+            aria-label="Pick the offered cards back up"
+            onClick={() => setOfferHidden(false)}
+            className="fixed bottom-3 left-1/2 z-30 h-[92px] w-[110px] -translate-x-1/2"
+          >
+            {[-1, 0, 1].map((n) => (
+              <span
+                key={n}
+                style={{ transform: `translateX(${n * 20}px) rotate(${n * 9}deg)` }}
+                className="absolute left-[23px] top-0 h-[90px] w-[64px] overflow-hidden rounded-[6px] border border-zinc-600 bg-[#050608] shadow-[0_8px_20px_rgba(0,0,0,0.85)]"
+              >
+                <ProjectCardBackFace />
+              </span>
+            ))}
+          </button>
+        )}
+        {view.phase === 'RESEARCH_PHASE' && (
+          <ResearchModal
+            view={view}
+            hidden={offerHidden}
+            onHide={() => setOfferHidden(true)}
+            onInspectCard={setLightboxCard}
+            onCommand={handleCommand}
+          />
+        )}
+
+        {/* Root Android-Back Leave Game Confirmation Modal */}
+        {confirmDialog?.kind === 'leaveGame' && (
+          <ConfirmDialogModal
+            testId="leave-game-confirm-modal"
+            title="Leave Game?"
+            message="Are you sure you want to leave the current game and return to the Launchpad?"
+            cancelLabel="Stay"
+            confirmLabel="Leave"
+            confirmTone="danger"
+            onCancel={() => setConfirmDialog(null)}
+            onConfirm={handleLeaveToMenu}
+          />
+        )}
+
+        <CardLightbox
+          card={lightboxCard}
+          resourceCount={lightboxCard ? inspectedPlayer?.cardResources[lightboxCard.id] ?? 0 : 0}
+          effectiveCost={lightboxEffectiveCost}
+          actionUsed={Boolean(
+            lightboxCard && inspectedPlayer?.usedActionCardIds.includes(lightboxCard.id),
+          )}
+          playerColor={inspectedPlayer?.color}
+          onClose={() => setLightboxCard(null)}
+        />
+      </div>
+
+      <TableRail
+        canUndo={canUndo || hasUncommittedChoice}
+        undoLabel={hasUncommittedChoice ? null : undoLabel}
+        onUndo={handleRailUndo}
+      >
+        {devMode && localTransport && tableIsClear && !cardOfferOpen && (
+          <button
+            type="button"
+            data-testid="dev-drawer-toggle-btn"
+            onClick={() => setDevDrawerOpen(true)}
+            className="h-9 shrink-0 rounded-lg px-3 font-display text-xs font-black uppercase tracking-wide text-emerald-300 hover:bg-zinc-800"
+          >
+            DEV
+          </button>
+        )}
+        {isGameOver && (
+          <>
+            <FinalTotals
+              view={view}
+              inspectedPlayerId={inspectedId}
+              onSelectPlayer={setInspectedPlayerId}
+            />
+            <button
+              type="button"
+              data-testid="leave-table-btn"
+              onClick={handleLeaveToMenu}
+              className="h-9 shrink-0 rounded-lg px-3 font-display text-xs font-black uppercase tracking-wide text-zinc-100 hover:bg-zinc-800"
+            >
+              Leave
+            </button>
+          </>
+        )}
+        {tableIsClear && !promptSelectCard && (canEndTurn || canPassGen) && viewer && (
+          <button
+            type="button"
+            data-testid="turn-action-btn"
+            onClick={() =>
+              handleCommand(
+                canEndTurn
+                  ? { type: 'END_TURN', playerId: viewer.id }
+                  : { type: 'PASS_GENERATION', playerId: viewer.id },
+              )
+            }
+            className={`h-9 shrink-0 rounded-lg px-4 font-display text-xs font-black uppercase tracking-wide transition ${
+              canEndTurn
+                ? 'bg-sky-600 text-white hover:bg-sky-500'
+                : 'text-amber-200 hover:bg-zinc-800'
+            }`}
+          >
+            {canEndTurn ? 'Next' : 'Pass'}
+          </button>
+        )}
+      </TableRail>
     </div>
   );
 }
