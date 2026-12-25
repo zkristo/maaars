@@ -113,7 +113,13 @@ export function useBackNavigationStack(options: BackNavOptions) {
       Number(Boolean(matChoiceActionCardId)) +
       Number(Boolean(matChoiceActionCardId && matChoiceReturnTo)) +
       Number(Boolean(paymentTarget)) +
-      Number(Boolean(paymentTarget && paymentReturnTo)) +
+      Number(
+        Boolean(
+          paymentTarget &&
+            paymentReturnTo &&
+            !(paymentReturnTo.kind === 'hand' && handOpen),
+        ),
+      ) +
       Number(Boolean(expandedPlayedGroup)) +
       Number(handOpen) +
       Number(boardZoomed) +

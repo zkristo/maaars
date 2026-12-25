@@ -303,22 +303,11 @@ export const PlayedCardGridOverlay: React.FC<{
     }
   };
 
-  const hasUsableActions =
-    isViewingSelf &&
-    group.cards.some(
-      (c) => cardHasRepeatableAction(c) && canActivateCardAction(view, c, canAct),
-    );
-
   return (
     <CardGridModalShell
       testId="played-card-grid-overlay"
       maxWidthClass={group.landscape ? 'max-w-xl' : 'max-w-4xl'}
       title={`${targetPlayer.name} · ${group.label} (${group.cards.length})`}
-      subtitle={
-        hasUsableActions
-          ? 'Tap an active card to use · Long-press any card to inspect'
-          : 'Tap or long-press any card to inspect full scan'
-      }
       onClose={() => setExpandedPlayedGroup(null)}
     >
       <CardGrid columns={group.landscape ? 'single' : 'multi'}>
@@ -482,7 +471,7 @@ export const CardSelectPromptOverlay: React.FC<{
         prompt.minSelect === prompt.maxSelect
           ? prompt.minSelect
           : `${prompt.minSelect}–${prompt.maxSelect}`
-      }${prompt.buyCost ? ` (${prompt.buyCost} M€ each)` : ''} · Hold card to inspect`}
+      }${prompt.buyCost ? ` (${prompt.buyCost} M€ each)` : ''}`}
       rightSlot={
         onUndo ? (
           <button
@@ -499,10 +488,7 @@ export const CardSelectPromptOverlay: React.FC<{
         ) : undefined
       }
       footer={
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-zinc-400">
-            Selected: {pickedCards.length}/{prompt.maxSelect}
-          </span>
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {buyCaps && buyCaps.canUseHeat && viewer.stock.heat > 0 && totalBuyCost > 0 && (
             <div className="flex items-center gap-1.5 rounded border border-orange-500/40 bg-orange-950/40 px-2 py-1 text-xs font-bold text-orange-200">
               <span>Heat: {effectiveHeat}/{totalBuyCost} M€</span>

@@ -35,6 +35,8 @@ export const PlayerMatPager: React.FC<{
   handOpen: boolean;
   paymentSession?: PlayerMatPaymentSession | null;
   matChoiceSession?: PlayerMatChoiceSession | null;
+  dimAll?: boolean;
+  isConversionSuppressed?: () => boolean;
   disableSwipe?: boolean;
   onChangeInspectedPlayerId: (id: string) => void;
   onCommand: (cmd: PlayerCommand) => void;
@@ -45,6 +47,8 @@ export const PlayerMatPager: React.FC<{
   handOpen,
   paymentSession = null,
   matChoiceSession = null,
+  dimAll = false,
+  isConversionSuppressed,
   disableSwipe = false,
   onChangeInspectedPlayerId,
   onCommand,
@@ -245,9 +249,7 @@ export const PlayerMatPager: React.FC<{
         }
       }}
       style={{ touchAction: 'pan-y' }}
-      className={`flex min-h-0 w-full flex-col overflow-hidden ${
-        paymentSession ? 'shrink-0' : 'flex-1'
-      }`}
+      className="flex min-h-0 w-full flex-1 flex-col overflow-hidden"
     >
       <div
         data-testid="player-mat-pager-track"
@@ -260,9 +262,7 @@ export const PlayerMatPager: React.FC<{
         {view.players.map((player) => (
           <div
             key={player.id}
-            className={`flex min-h-0 w-full shrink-0 flex-col ${
-              paymentSession ? '' : 'h-full'
-            }`}
+            className="flex h-full min-h-0 w-full shrink-0 flex-col"
           >
             <div
               data-testid="player-mat-row"
@@ -276,12 +276,12 @@ export const PlayerMatPager: React.FC<{
                 <PlayedCorpPreludeStack
                   view={view}
                   inspectedPlayerId={player.id}
-                  dimmed={Boolean(paymentSession || matChoiceSession)}
+                  dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
                 />
               </div>
               <div
                 data-testid="player-mat-right-slot"
-                className="aspect-[2062/1500] min-w-0 flex-1"
+                className="relative aspect-[2062/1500] min-w-0 flex-1"
               >
                 <PlayerBoardMat
                   view={view}
@@ -289,20 +289,27 @@ export const PlayerMatPager: React.FC<{
                   canAct={canAct}
                   paymentSession={player.id === view.viewerId ? paymentSession : null}
                   matChoiceSession={player.id === view.viewerId ? matChoiceSession : null}
+                  isConversionSuppressed={isConversionSuppressed}
                   onCommand={onCommand}
                 />
+                {dimAll && (
+                  <div
+                    data-testid="player-mat-dim-scrim"
+                    className="pointer-events-none absolute inset-0 z-20 bg-black/60"
+                  />
+                )}
               </div>
             </div>
             <div
               className={`flex w-full flex-col overflow-hidden ${
-                paymentSession ? 'h-0 min-h-0' : 'min-h-0 flex-1 pb-safe'
+                paymentSession ? 'min-h-[228px] sm:min-h-[260px] flex-1' : 'min-h-0 flex-1 pb-safe'
               }`}
             >
               <PlayedCardsArea
                 view={view}
                 inspectedPlayerId={player.id}
                 excludeGroupIds={['corp']}
-                dimmed={Boolean(paymentSession || matChoiceSession)}
+                dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
               />
             </div>
           </div>

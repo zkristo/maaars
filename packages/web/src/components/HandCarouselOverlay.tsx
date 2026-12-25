@@ -57,9 +57,18 @@ export const HandCarouselOverlay: React.FC<{
   canAct: boolean;
   openProgress: number;
   isDraggingVertical: boolean;
+  activePaymentCardId?: string | null;
   onClose: () => void;
   onActivateHandCard: (card: CardDef, playable: boolean) => void;
-}> = ({ view, canAct, openProgress, isDraggingVertical, onClose, onActivateHandCard }) => {
+}> = ({
+  view,
+  canAct,
+  openProgress,
+  isDraggingVertical,
+  activePaymentCardId = null,
+  onClose,
+  onActivateHandCard,
+}) => {
   const { handOpen, handIndex, setHandIndex } = useTabletopUiStore();
   const [renderPos, setRenderPos] = useState<number>(handIndex);
   const [isDraggingHoriz, setIsDraggingHoriz] = useState(false);
@@ -89,6 +98,8 @@ export const HandCarouselOverlay: React.FC<{
   countRef.current = count;
   const handOpenRef = useRef(handOpen);
   handOpenRef.current = handOpen;
+  const activePaymentCardIdRef = useRef(activePaymentCardId);
+  activePaymentCardIdRef.current = activePaymentCardId;
 
   const stopAnimation = useCallback(() => {
     if (rafRef.current !== null) {
@@ -223,6 +234,7 @@ export const HandCarouselOverlay: React.FC<{
     };
 
     const beginDrag = (mode: 'touch' | 'mouse', clientX: number, clientY: number) => {
+      if (activePaymentCardIdRef.current) return;
       const wasSpinning =
         Math.abs(velRef.current) > 1.2 ||
         targetSnapRef.current !== null ||
@@ -380,7 +392,7 @@ export const HandCarouselOverlay: React.FC<{
     };
 
     const onWheel = (e: WheelEvent) => {
-      if (!handOpenRef.current || countRef.current <= 1) return;
+      if (!handOpenRef.current || countRef.current <= 1 || activePaymentCardIdRef.current) return;
       e.preventDefault();
       const rawDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       targetSnapRef.current = null;
@@ -413,6 +425,7 @@ export const HandCarouselOverlay: React.FC<{
   useEffect(() => {
     if (!handOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (activePaymentCardIdRef.current) return;
       const n = countRef.current;
       if (e.key === 'ArrowLeft' && n > 1) {
         e.preventDefault();
@@ -447,7 +460,8 @@ export const HandCarouselOverlay: React.FC<{
         transition: isDraggingVertical
           ? 'none'
           : 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease',
-        pointerEvents: handOpen || openProgress > 0.05 ? 'auto' : 'none',
+        pointerEvents:
+          !activePaymentCardId && (handOpen || openProgress > 0.05) ? 'auto' : 'none',
         touchAction: 'none',
       }}
       className="fixed inset-x-0 bottom-0 z-[35] flex h-[228px] sm:h-[260px] flex-col items-center justify-end bg-gradient-to-t from-zinc-950/95 via-zinc-950/75 to-transparent pb-2 pb-safe"
@@ -469,6 +483,8 @@ export const HandCarouselOverlay: React.FC<{
             const absOffset = Math.abs(offset);
             const xform = getCarouselTransform(offset);
             const hidden = absOffset > 3.65;
+            const isPayingThis = activePaymentCardId === card.id;
+            const isDimmedByPayment = Boolean(activePaymentCardId && !isPayingThis);
 
             return (
               <div
@@ -479,9 +495,11 @@ export const HandCarouselOverlay: React.FC<{
                   left: '50%',
                   top: '50%',
                   zIndex: xform.zIndex,
-                  opacity: hidden ? 0 : xform.opacity,
-                  pointerEvents: hidden ? 'none' : 'auto',
-                  filter: `brightness(${xform.brightness.toFixed(2)})`,
+                  opacity: hidden || isPayingThis ? 0 : xform.opacity,
+                  pointerEvents: hidden || isPayingThis ? 'none' : 'auto',
+                  filter: isDimmedByPayment
+                    ? 'brightness(0.26)'
+                    : `brightness(${xform.brightness.toFixed(2)})`,
                   transform: `translate(-50%, -50%) translate3d(${xform.tx.toFixed(1)}px, ${xform.ty.toFixed(1)}px, 0) scale(${xform.scale.toFixed(3)}) rotateY(${xform.rotY.toFixed(1)}deg) rotateZ(${xform.rotZ.toFixed(1)}deg)`,
                   transition:
                     isDraggingHoriz || rafRef.current !== null ? 'none' : undefined,

@@ -123,6 +123,8 @@ export function App() {
   const blockedGlobalSwipeRef = useRef(false);
   const paymentDraftRef = useRef<PaymentSpec>(ZERO_PAYMENT);
   const thrownCubesRef = useRef<ThrownPaymentCube[]>([]);
+  const lastPaymentCommitAtRef = useRef(0);
+  const isConversionSuppressed = () => Date.now() - lastPaymentCommitAtRef.current < 400;
   const paymentSwipeRef = useRef<{
     startX: number;
     startY: number;
@@ -840,12 +842,23 @@ export function App() {
 
     paymentDraftRef.current = trimmed;
     thrownCubesRef.current = nextCubes;
+
+    const nextPaid = computePaidTotal(trimmed, resolvedPayment.caps);
+    if (nextPaid >= resolvedPayment.cost) {
+      lastPaymentCommitAtRef.current = Date.now();
+      const cmd = resolvedPayment.buildCommand(trimmed);
+      paymentDraftRef.current = ZERO_PAYMENT;
+      thrownCubesRef.current = [];
+      setPaymentTarget(null);
+      handleCommand(cmd);
+      return false;
+    }
+
     setPaymentDraft(trimmed);
     setThrownCubes(nextCubes);
 
-    const nextPaid = computePaidTotal(trimmed, resolvedPayment.caps);
     const nextRemainingStock = resolvedPayment.maxAmounts[well] - trimmed[well];
-    return nextPaid < resolvedPayment.cost && nextRemainingStock > 0;
+    return nextRemainingStock > 0;
   };
 
   const addOneMicrobe = (): boolean => {
@@ -869,7 +882,7 @@ export function App() {
       resolvedPayment.caps,
     );
 
-    let nextCubes = curCubes;
+    let nextCubes = appendThrownCubes(curCubes, 'microbes', 1);
     if (trimmed.heat < curDraft.heat) {
       nextCubes = removeWellUnitsFromThrownCubes(
         nextCubes,
@@ -885,21 +898,26 @@ export function App() {
       );
     }
 
-    if (nextCubes !== curCubes) {
-      thrownCubesRef.current = nextCubes;
-      setThrownCubes(nextCubes);
+    const nextPaid = computePaidTotal(trimmed, resolvedPayment.caps);
+    if (nextPaid >= resolvedPayment.cost) {
+      lastPaymentCommitAtRef.current = Date.now();
+      const cmd = resolvedPayment.buildCommand(trimmed);
+      paymentDraftRef.current = ZERO_PAYMENT;
+      thrownCubesRef.current = [];
+      setPaymentTarget(null);
+      handleCommand(cmd);
+      return false;
     }
+
+    thrownCubesRef.current = nextCubes;
+    setThrownCubes(nextCubes);
     paymentDraftRef.current = trimmed;
     setPaymentDraft(trimmed);
 
-    const nextPaid = computePaidTotal(trimmed, resolvedPayment.caps);
-    return (
-      nextPaid < resolvedPayment.cost &&
-      trimmed.microbes < resolvedPayment.caps.availableMicrobes
-    );
+    return trimmed.microbes < resolvedPayment.caps.availableMicrobes;
   };
 
-  const returnOneCube = (preferredCubeId?: string): boolean => {
+  const returnOneCube = (preferredCubeId?: string, isHoldTick = false): boolean => {
     const curCubes = thrownCubesRef.current;
     const curDraft = paymentDraftRef.current;
     const target =
@@ -929,6 +947,9 @@ export function App() {
       return nextDraft.microbes > 0;
     }
 
+    if (!isHoldTick) {
+      setPaymentTarget(null, { restoreReturn: true });
+    }
     return false;
   };
 
@@ -1132,9 +1153,7 @@ export function App() {
       {/* Full-Width Tabletop Stage: Tharsis Board + Player Mat (No Page Scroll) */}
       <div
         data-testid="tabletop-stage"
-        className={`flex min-h-0 flex-1 w-full flex-col overflow-hidden overscroll-none bg-zinc-950 ${
-          resolvedPayment ? 'pb-[248px]' : ''
-        }`}
+        className="flex min-h-0 flex-1 w-full flex-col overflow-hidden overscroll-none bg-zinc-950"
       >
         <div
           data-testid="board-stage-wrapper"
@@ -1208,6 +1227,8 @@ export function App() {
           handOpen={handOpen}
           paymentSession={playerMatPaymentSession}
           matChoiceSession={matChoiceSession}
+          dimAll={Boolean(activePromptForViewer?.kind === 'selectSpace')}
+          isConversionSuppressed={isConversionSuppressed}
           disableSwipe={Boolean(
             expandedPlayedGroup ||
               confirmDialog ||
@@ -1327,11 +1348,16 @@ export function App() {
         canAct={canAct}
         openProgress={openProgress}
         isDraggingVertical={isDraggingVertical}
+        activePaymentCardId={
+          resolvedPayment?.target.kind === 'projectCard'
+            ? resolvedPayment.target.cardId
+            : null
+        }
         onClose={() => setHandOpen(false)}
         onActivateHandCard={handleActivateHandCard}
       />
 
-      {/* Bottom-Docked Card Payment Overlay (Card Never on Map; Tap/Hold Wells & Card, Swipe Down to Cancel) */}
+      {/* In-Place Zero-Menu Card Payment Overlay (Tap/Hold Wells & Card; Auto-Commits on Full Payment; Swipe/Tap Outside to Cancel) */}
       {resolvedPayment && (
         <CardPaymentOverlay
           context={resolvedPayment}
@@ -1342,11 +1368,6 @@ export function App() {
           onReturnCube={returnOneCube}
           onAddMicrobe={addOneMicrobe}
           onCancel={() => setPaymentTarget(null, { restoreReturn: true })}
-          onConfirm={() => {
-            const cmd = resolvedPayment.buildCommand(paymentDraft);
-            setPaymentTarget(null);
-            handleCommand(cmd);
-          }}
         />
       )}
 

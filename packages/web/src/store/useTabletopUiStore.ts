@@ -215,14 +215,18 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
           actionChoiceReturnTo: null,
           matChoiceActionCardId: null,
           matChoiceReturnTo: null,
-          handOpen: false,
+          handOpen: Boolean(s.handOpen && paymentTarget.kind === 'projectCard'),
           expandedPlayedGroup: null,
         };
       }
       return {
         paymentTarget: null,
         paymentReturnTo: null,
-        ...(opts?.restoreReturn ? applyReturnTarget(s, s.paymentReturnTo) : {}),
+        ...(opts?.restoreReturn
+          ? applyReturnTarget(s, s.paymentReturnTo)
+          : s.paymentTarget?.kind === 'projectCard'
+            ? { handOpen: false }
+            : {}),
       };
     }),
   setConfirmDialog: (confirmDialog) => set({ confirmDialog }),
