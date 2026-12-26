@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type * as Party from 'partykit/server';
-import type { GameState } from '@maaars/engine';
+import { createGame, type GameState } from '@maaars/engine';
 import MaaarsPartyServer from '../server';
 import { ServerMessage } from '../protocol';
 import { LocalTransport } from '../transport';
@@ -248,6 +248,44 @@ describe('@maaars/multiplayer server & transports', () => {
     // Extra undo is a safe no-op
     transport.undo();
     expect(transport.getSnapshot().canUndo).toBe(false);
+  });
+
+  it('undoes LocalTransport edits with the same merge key in one step and can undo a table swap', () => {
+    const transport = LocalTransport.fromSandboxState(
+      createGame({ seed: 'local-edits-1', players: [{ id: 'p1', name: 'Human' }] }),
+    );
+    const readTr = () => transport.getRawState().players[0].tr;
+    const setTr = (tr: number, mergeKey?: string) =>
+      transport.mutateState(
+        (draft) => {
+          draft.players[0].tr = tr;
+        },
+        { mergeKey },
+      );
+    const startTr = readTr();
+
+    setTr(31, 'tr');
+    setTr(32, 'tr');
+    setTr(40);
+    setTr(41);
+    transport.undo();
+    expect(readTr()).toBe(40);
+    transport.undo();
+    expect(readTr()).toBe(32);
+
+    // An undo ends the run, so the next edit gets a step of its own
+    setTr(33, 'tr');
+    transport.undo();
+    expect(readTr()).toBe(32);
+    transport.undo();
+    expect(readTr()).toBe(startTr);
+    expect(transport.getSnapshot().canUndo).toBe(false);
+
+    const other = createGame({ seed: 'local-edits-2', players: [{ id: 'p1', name: 'Other' }] });
+    transport.replaceState(other, { undoable: true });
+    expect(transport.getRawState().players[0].name).toBe('Other');
+    transport.undo();
+    expect(transport.getRawState().players[0].name).toBe('Human');
   });
 
   it('enforces actor-only undo and clears undo history on hidden-info reveals in MaaarsPartyServer', async () => {

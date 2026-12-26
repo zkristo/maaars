@@ -63,8 +63,9 @@ export function clearSavedLocalGameState(): void {
 
 export class LocalTransport implements GameTransport {
   private state: GameState;
-  private sandbox: boolean;
-  private preferredViewerId: string | null = null;
+  /** A sandbox is never saved. */
+  readonly sandbox: boolean;
+  private lastEditKey: string | null = null;
   private listeners = new Set<SnapshotListener>();
   private error: string | null = null;
   private undoStack: UndoEntry[] = [];
@@ -171,46 +172,49 @@ export class LocalTransport implements GameTransport {
     const active = this.state.players[this.state.activePlayerIndex];
     if (active && !active.isBot) return active.id;
 
-    return this.preferredViewerId ?? humans[0]?.id ?? this.state.players[0].id;
-  }
-
-  setViewerSeat(playerId: string): void {
-    this.preferredViewerId = playerId;
-    this.emit();
+    return humans[0]?.id ?? this.state.players[0].id;
   }
 
   getRawState(): GameState {
     return this.state;
   }
 
-  replaceState(nextState: GameState): void {
+  /** Swaps in another table and forgets the undo history, unless `undoable` keeps the way back. */
+  replaceState(nextState: GameState, options?: { undoable?: boolean }): void {
     const cloned = JSON.parse(JSON.stringify(nextState)) as GameState;
-    this.undoStack = [];
+    if (options?.undoable) {
+      this.pushDevUndo('Dev jump');
+    } else {
+      this.undoStack = [];
+    }
+    this.lastEditKey = null;
     this.state = cloned;
     this.error = null;
-    if (
-      this.preferredViewerId &&
-      !this.state.players.some((p) => p.id === this.preferredViewerId)
-    ) {
-      this.preferredViewerId = null;
-    }
     this.persistLocal();
     this.emit();
   }
 
-  mutateState(updater: (draft: GameState) => void): void {
-    const before = structuredClone(this.state);
+  /** Edits in a row that share a `mergeKey`, such as holding down +, are undone in one step. */
+  mutateState(updater: (draft: GameState) => void, options?: { mergeKey?: string }): void {
     const draft = JSON.parse(JSON.stringify(this.state)) as GameState;
     updater(draft);
-    this.pushUndo({
-      state: before,
-      actorId: this.resolveViewerId(),
-      label: 'Dev edit',
-    });
+    const editKey = options?.mergeKey ?? null;
+    if (editKey === null || editKey !== this.lastEditKey) {
+      this.pushDevUndo('Dev edit');
+    }
+    this.lastEditKey = editKey;
     this.state = draft;
     this.error = null;
     this.persistLocal();
     this.emit();
+  }
+
+  private pushDevUndo(label: string): void {
+    this.pushUndo({
+      state: structuredClone(this.state),
+      actorId: this.resolveViewerId(),
+      label,
+    });
   }
 
   private pushUndo(entry: UndoEntry): void {
@@ -262,6 +266,7 @@ export class LocalTransport implements GameTransport {
         actorId: command.playerId,
         label: describeCommandLabel(command),
       });
+      this.lastEditKey = null;
       this.state = this.drainBots(next);
       this.persistLocal();
       this.emit();
@@ -275,6 +280,7 @@ export class LocalTransport implements GameTransport {
     const entry = this.undoStack.pop();
     if (!entry) return;
     this.error = null;
+    this.lastEditKey = null;
     this.state = entry.state;
     this.persistLocal();
     this.emit();

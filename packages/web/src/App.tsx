@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CardDef, getCardOrThrow, Resource } from '@maaars/cards';
 import {
   canPlayProjectCard,
   CreateGameConfig,
   PaymentSpec,
   PlayerCommand,
+  PlayerView,
 } from '@maaars/engine';
 import {
   GameSessionSnapshot,
@@ -22,7 +23,8 @@ import {
 import { CardLightbox } from './components/CardLightbox';
 import { CardPaymentOverlay } from './components/CardPaymentMapOverlay';
 import { ConfirmDialogModal } from './components/ConfirmDialogModal';
-import { DevModeDrawer } from './components/DevModeDrawer';
+import { DevCardPicker } from './components/DevCardPicker';
+import { DevDock } from './components/DevDock';
 import { HandCarouselOverlay } from './components/HandCarouselOverlay';
 import { LauncherScreen } from './components/LauncherScreen';
 import { MarsBoardStage } from './components/MarsBoardStage';
@@ -54,10 +56,20 @@ import {
   ZERO_PAYMENT,
 } from './utils/paymentHelpers';
 import {
-  buildDevScenarioState,
-  DEV_TILE_BRUSHES,
-  parseDevScenarioParam,
-} from './utils/devScenarios';
+  DevPick,
+  DevSession,
+  EditTable,
+  playAs,
+  putTile,
+  refreshFinalScores,
+} from './utils/devEdits';
+import { isDevSite } from './utils/devSite';
+import {
+  buildDevTable,
+  DEFAULT_DEV_TABLE,
+  DevTableId,
+  parseDevParam,
+} from './utils/devTables';
 import {
   getCardChoiceHotzones,
   getPreCommitActionOptions,
@@ -99,8 +111,7 @@ export function App() {
     expandedPlayedGroup,
     actionChoiceCardId,
     matChoiceActionCardId,
-    devDrawerOpen,
-    devBrush,
+    devPick,
     paymentTarget,
     confirmDialog,
     lightboxCard,
@@ -110,8 +121,7 @@ export function App() {
     setExpandedPlayedGroup,
     setActionChoiceCardId,
     setMatChoiceActionCardId,
-    setDevDrawerOpen,
-    setDevBrush,
+    setDevPick,
     setPaymentTarget,
     setConfirmDialog,
     setLightboxCard,
@@ -161,7 +171,6 @@ export function App() {
     setPartyTransport(null);
     setLocalTransport(LocalTransport.startNew(config));
     setDevMode(false);
-    setDevBrush(null);
     resetUi();
   };
 
@@ -173,7 +182,6 @@ export function App() {
       setPartyTransport(null);
       setLocalTransport(t);
       setDevMode(false);
-      setDevBrush(null);
       resetUi();
     }
   };
@@ -185,7 +193,6 @@ export function App() {
     setPartyTransport(null);
     setLocalTransport(t);
     setDevMode(false);
-    setDevBrush(null);
     resetUi();
   };
 
@@ -199,7 +206,6 @@ export function App() {
     partyTransport?.disconnect();
     setPartyTransport(new PartyTransport(opts));
     setDevMode(false);
-    setDevBrush(null);
     resetUi();
   };
 
@@ -210,7 +216,6 @@ export function App() {
     setPartyTransport(null);
     setSnapshot(null);
     setDevMode(false);
-    setDevBrush(null);
     resetUi();
     if (typeof window !== 'undefined' && window.history?.replaceState) {
       const params = new URLSearchParams(window.location.search);
@@ -224,18 +229,28 @@ export function App() {
     }
   };
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const scenarioId = parseDevScenarioParam(
-      new URLSearchParams(window.location.search).get('dev'),
-    );
-    if (!scenarioId) return;
-    const t = LocalTransport.fromSandboxState(buildDevScenarioState(scenarioId));
+  /** Dev tables are never saved, so the player's own saved game stays as it is. */
+  const startDevTable = (id: DevTableId) => {
+    const t = LocalTransport.fromSandboxState(buildDevTable(id));
+    partyTransport?.disconnect();
+    localTransport?.disconnect();
+    setPartyTransport(null);
     setLocalTransport(t);
     resetUi();
     setDevMode(true);
-    setDevBrush(null);
-    setInspectedPlayerId('p1');
+    return t;
+  };
+
+  const handleStartDevMode = () => {
+    startDevTable(DEFAULT_DEV_TABLE);
+    setDevPick({ kind: 'home' });
+  };
+
+  useEffect(() => {
+    if (!isDevSite()) return;
+    const tableId = parseDevParam(new URLSearchParams(window.location.search).get('dev'));
+    if (!tableId) return;
+    const t = startDevTable(tableId);
     return () => t.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -247,8 +262,7 @@ export function App() {
   const canUndo = Boolean(snapshot?.canUndo && !snapshot?.isSpectator);
   const undoLabel = snapshot?.undoLabel ?? null;
 
-  const handleUndo = () => {
-    if (!activeTransport || !canUndo) return;
+  const clearTable = () => {
     setPaymentTarget(null);
     setActionChoiceCardId(null);
     setMatChoiceActionCardId(null);
@@ -256,17 +270,37 @@ export function App() {
     setExpandedPlayedGroup(null);
     setLightboxCard(null);
     setHandOpen(false);
+  };
+
+  const handleUndo = () => {
+    if (!activeTransport || !canUndo) return;
+    clearTable();
     activeTransport.undo();
     const restoredViewerId = activeTransport.getSnapshot().view?.viewerId;
-    if (restoredViewerId) {
+    if (restoredViewerId && !isDevOpen) {
       setInspectedPlayerId(restoredViewerId);
     }
   };
 
-  const undoShortcutRef = useRef({ canUndo, handleUndo });
-  undoShortcutRef.current = { canUndo, handleUndo };
+  const toggleDevMode = () => {
+    clearTable();
+    setDevPick(devPick ? null : { kind: 'home' });
+  };
 
-  const view = snapshot?.view ?? null;
+  const shortcutsRef = useRef({ canUndo, handleUndo, toggleDevMode });
+  shortcutsRef.current = { canUndo, handleUndo, toggleDevMode };
+
+  const isDevOpen = devPick !== null;
+  // While dev mode is open the table lies still: no cards on offer and nothing to answer
+  const view = useMemo<PlayerView | null>(() => {
+    const live = snapshot?.view ?? null;
+    if (!live || !isDevOpen) return live;
+    return {
+      ...live,
+      pendingPrompt: null,
+      phase: live.phase === 'GAME_OVER' ? 'GAME_OVER' : 'ACTION_PHASE',
+    };
+  }, [snapshot, isDevOpen]);
   const isPlaying = Boolean(view && snapshot?.status === 'playing');
 
   useEffect(() => {
@@ -446,7 +480,7 @@ export function App() {
 
   const activePlayer = view ? view.players[view.activePlayerIndex] : undefined;
   const isViewerTurn = Boolean(viewer && activePlayer?.id === viewer.id);
-  const canAct = Boolean(viewer && (isViewerTurn || isPromptForViewer));
+  const canAct = Boolean(!isDevOpen && viewer && (isViewerTurn || isPromptForViewer));
   const inspectedId = view ? inspectedPlayerId || viewer?.id || view.players[0].id : '';
   const inspectedPlayer = view
     ? view.players.find((p) => p.id === inspectedId) ?? viewer
@@ -566,7 +600,7 @@ export function App() {
     !isPlaying ||
       lightboxCard ||
       confirmDialog ||
-      devDrawerOpen ||
+      devPick ||
       actionChoiceCard ||
       preCommitMatChoiceCard ||
       promptMatChoice ||
@@ -720,7 +754,7 @@ export function App() {
     };
   }, [isPlaying, setHandOpen]);
 
-  // Desktop keyboard shortcuts: Ctrl/Cmd+Z undoes last action; 'h' toggles Hand carousel; Shift+D toggles Dev Sandbox drawer
+  // Desktop keyboard shortcuts: Ctrl/Cmd+Z undoes last action; 'h' toggles Hand carousel; Shift+D toggles dev mode on the dev site
   useEffect(() => {
     if (!isPlaying) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -734,17 +768,17 @@ export function App() {
         !e.altKey &&
         (e.key === 'z' || e.key === 'Z')
       ) {
-        if (undoShortcutRef.current.canUndo) {
+        if (shortcutsRef.current.canUndo) {
           e.preventDefault();
-          undoShortcutRef.current.handleUndo();
+          shortcutsRef.current.handleUndo();
         }
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (localTransport && e.shiftKey && (e.key === 'd' || e.key === 'D')) {
+      if (localTransport && isDevSite() && e.shiftKey && (e.key === 'd' || e.key === 'D')) {
         e.preventDefault();
         setDevMode(true);
-        setDevDrawerOpen(!useTabletopUiStore.getState().devDrawerOpen);
+        shortcutsRef.current.toggleDevMode();
         return;
       }
       if (
@@ -761,7 +795,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isPlaying, localTransport, toggleHand, setDevDrawerOpen]);
+  }, [isPlaying, localTransport, toggleHand]);
 
   if (!view || snapshot?.status !== 'playing') {
     return (
@@ -774,6 +808,7 @@ export function App() {
           onImportLocalJson={handleImportLocalJson}
           onConnectOnline={handleConnectOnline}
           onDisconnectOnline={handleLeaveToMenu}
+          onStartDevMode={isDevSite() ? handleStartDevMode : undefined}
         />
       </>
     );
@@ -1118,30 +1153,42 @@ export function App() {
     };
   }
 
-  const handleDevPaintTile =
-    devMode && localTransport && devBrush
-      ? (spaceId: string) => {
-          localTransport.mutateState((draft) => {
-            const sp = draft.spaces.find((s) => s.id === spaceId);
-            if (!sp) return;
-            if (devBrush.kind === 'erase') {
-              sp.tile = null;
-            } else if (devBrush.kind === 'ocean') {
-              sp.tile = { kind: 'ocean', ownerId: 'neutral' };
-            } else {
-              sp.tile = { kind: devBrush.kind, ownerId: devBrush.ownerId };
-            }
-            draft.globals.oceansPlaced = Math.min(
-              9,
-              draft.spaces.filter((s) => s.tile?.kind === 'ocean').length,
-            );
-          });
-        }
-      : null;
+  const handleDevEdit: EditTable = (change, mergeKey) =>
+    localTransport?.mutateState(
+      (draft) => {
+        change(draft);
+        refreshFinalScores(draft);
+      },
+      { mergeKey },
+    );
 
-  const activeBrushLabel = devBrush
-    ? DEV_TILE_BRUSHES.find((b) => b.kind === devBrush.kind)?.label ?? devBrush.kind
-    : null;
+  const handleDevTap = (tapped: DevPick) => {
+    if (devPick?.kind === 'tiles' && tapped.kind === 'tiles' && devPick.tile && tapped.spaceId) {
+      const { tile } = devPick;
+      const { spaceId } = tapped;
+      handleDevEdit((draft) => putTile(draft, spaceId, tile, inspectedId));
+    } else {
+      setDevPick(tapped);
+    }
+  };
+
+  const handleOpenDevTable = (id: DevTableId) => {
+    if (!localTransport?.sandbox) {
+      // Opened with Shift+D from a real game, which has to stay saved as it is
+      startDevTable(id);
+      return;
+    }
+    localTransport.replaceState(buildDevTable(id), { undoable: true });
+    setDevPick(null);
+    setInspectedPlayerId('p1');
+  };
+
+  const devSession: DevSession | null = devPick ? { pick: devPick, onTap: handleDevTap } : null;
+  const liveView = snapshot.view;
+  const canPlayAsInspected =
+    isDevOpen &&
+    liveView?.phase === 'ACTION_PHASE' &&
+    liveView.players[liveView.activePlayerIndex].id !== inspectedId;
 
   const lightboxEffectiveCost =
     lightboxCard && viewer && view.viewerPrivate?.hand.includes(lightboxCard.id)
@@ -1177,13 +1224,15 @@ export function App() {
     >
       {/* The transform makes fixed overlays fill this area only, so they never cover the rail below */}
       <div
-        style={{ transform: 'translateZ(0)' }}
+        style={{ transform: 'translateZ(0)', containerType: isDevOpen ? 'size' : undefined }}
         className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden"
       >
-        {/* Full-Width Tabletop Stage: Tharsis Board + Player Mat (No Page Scroll) */}
+        {/* Full-Width Tabletop Stage: Tharsis Board + Player Mat (No Page Scroll). Dev mode shrinks
+            it where needed, so that the whole board and mat (1.384 times their width) stay in view */}
         <div
           data-testid="tabletop-stage"
-          className="flex min-h-0 flex-1 w-full flex-col overflow-hidden overscroll-none bg-zinc-950"
+          style={isDevOpen ? { width: 'min(100%, 72.2cqh + 4px)' } : undefined}
+          className="mx-auto flex min-h-0 flex-1 w-full flex-col overflow-hidden overscroll-none bg-zinc-950"
         >
           <div
             data-testid="board-stage-wrapper"
@@ -1196,27 +1245,9 @@ export function App() {
                 view={view}
                 inspectedPlayerId={inspectedId}
                 canAct={canAct}
-                devPaintTile={handleDevPaintTile}
+                devSession={devSession}
                 onCommand={handleCommand}
               />
-              {devMode && devBrush && activeBrushLabel && (
-                <div
-                  data-testid="dev-paint-banner"
-                  className="fixed left-1/2 top-2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-400/75 bg-zinc-950/92 px-3 py-1 text-xs font-bold text-emerald-200 shadow-2xl backdrop-blur"
-                >
-                  <span>
-                    Paint: {activeBrushLabel} ({devBrush.ownerId})
-                  </span>
-                  <button
-                    type="button"
-                    data-testid="dev-paint-done-btn"
-                    onClick={() => setDevBrush(null)}
-                    className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-black uppercase text-zinc-950 hover:bg-emerald-400"
-                  >
-                    Done
-                  </button>
-                </div>
-              )}
               {matChoiceOverlay && viewer && (
                 <CardMatChoiceMapOverlay
                   card={matChoiceOverlay.card}
@@ -1249,25 +1280,25 @@ export function App() {
             disableSwipe={Boolean(
               expandedPlayedGroup ||
                 confirmDialog ||
-                devDrawerOpen ||
                 actionChoiceCard ||
                 promptCardChoice ||
                 cardOfferOpen,
             )}
+            devSession={devSession}
             onChangeInspectedPlayerId={setInspectedPlayerId}
             onCommand={handleCommand}
           />
         </div>
 
-        {/* Dev Sandbox Drawer */}
-        {devMode && devDrawerOpen && localTransport && (
-          <DevModeDrawer
-            transport={localTransport}
+        {localTransport && devPick?.kind === 'cards' && (
+          <DevCardPicker
             state={localTransport.getRawState()}
-            activeBrush={devBrush}
-            onSetBrush={setDevBrush}
-            onInspectPlayerChange={setInspectedPlayerId}
-            onClose={() => setDevDrawerOpen(false)}
+            pick={devPick}
+            playerId={inspectedId}
+            onPick={setDevPick}
+            onEdit={handleDevEdit}
+            onSelectPlayer={setInspectedPlayerId}
+            onInspectCard={setLightboxCard}
           />
         )}
 
@@ -1438,22 +1469,54 @@ export function App() {
         />
       </div>
 
+      {localTransport && devPick && devPick.kind !== 'cards' && (
+        <DevDock
+          state={localTransport.getRawState()}
+          pick={devPick}
+          playerId={inspectedId}
+          onPick={setDevPick}
+          onEdit={handleDevEdit}
+          onOpenTable={handleOpenDevTable}
+          onSelectPlayer={setInspectedPlayerId}
+        />
+      )}
+
       <TableRail
         canUndo={canUndo || hasUncommittedChoice}
         undoLabel={hasUncommittedChoice ? null : undoLabel}
         onUndo={handleRailUndo}
       >
-        {devMode && localTransport && tableIsClear && !cardOfferOpen && (
-          <button
-            type="button"
-            data-testid="dev-drawer-toggle-btn"
-            onClick={() => setDevDrawerOpen(true)}
-            className="h-9 shrink-0 rounded-lg px-3 font-display text-xs font-black uppercase tracking-wide text-emerald-300 hover:bg-zinc-800"
-          >
-            DEV
-          </button>
+        {devMode && localTransport && (
+          <>
+            {canPlayAsInspected && inspectedPlayer && (
+              <button
+                type="button"
+                data-testid="dev-play-as-btn"
+                onClick={() => {
+                  handleDevEdit((draft) => playAs(draft, inspectedPlayer.id));
+                  setDevPick(null);
+                }}
+                className="h-9 min-w-0 truncate rounded-lg px-3 text-[13px] font-semibold text-emerald-200 hover:bg-zinc-800"
+              >
+                Play as {inspectedPlayer.name}
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="dev-mode-btn"
+              aria-expanded={isDevOpen}
+              onClick={toggleDevMode}
+              className={`h-9 shrink-0 rounded-lg px-3 font-display text-xs font-black uppercase tracking-wide ${
+                isDevOpen
+                  ? 'bg-emerald-300 text-zinc-950'
+                  : 'text-emerald-300 hover:bg-zinc-800 max-[400px]:px-1.5'
+              }`}
+            >
+              {isDevOpen ? 'Done' : 'Dev'}
+            </button>
+          </>
         )}
-        {isGameOver && (
+        {isGameOver && !isDevOpen && (
           <>
             <FinalTotals
               view={view}
@@ -1464,7 +1527,7 @@ export function App() {
               type="button"
               data-testid="leave-table-btn"
               onClick={handleLeaveToMenu}
-              className="h-9 shrink-0 rounded-lg px-3 font-display text-xs font-black uppercase tracking-wide text-zinc-100 hover:bg-zinc-800"
+              className="h-9 shrink-0 rounded-lg px-3 font-display text-xs font-black uppercase tracking-wide text-zinc-100 hover:bg-zinc-800 max-[400px]:px-1.5"
             >
               Leave
             </button>

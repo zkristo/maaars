@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CARDS_BY_ID, STANDARD_PROJECTS_BY_ID, THARSIS_BOARD } from '@maaars/cards';
+import { STANDARD_PROJECTS_BY_ID, THARSIS_BOARD } from '@maaars/cards';
 import {
   evaluateAwardValue,
   evaluateMilestoneValue,
@@ -8,7 +8,6 @@ import {
   getPaymentCapabilities,
   getValidSpaces,
   HexState,
-  isCityTileKind,
   PlayerColor,
   PlayerCommand,
   PlayerView,
@@ -48,14 +47,9 @@ import {
   STANDARD_PROJECT_SLOTS,
   STANDARD_PROJECTS_CAMERA,
   STANDARD_PROJECTS_PANEL_RECT,
-  TILE_INTRINSICS,
 } from '../utils/boardGeometry';
-import {
-  buildWsrvAssetUrl,
-  buildWsrvCropUrl,
-  CARD_CROPPED_TILE_SPECS,
-  TABLETOP_ASSET_URLS,
-} from '../utils/tabletopAssets';
+import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
+import { DevSession } from '../utils/devEdits';
 import { computeBoardScoringHighlights } from '../utils/finalScoringHelpers';
 import {
   buildInstantMcPayment,
@@ -69,16 +63,17 @@ import {
   renderPlayerCubeSvg,
   renderWhiteGlobalCubeSvg,
 } from './BoardCubes';
-import { renderCapitalTileSvg, renderSpecialTileSvg } from './SpecialBoardTiles';
+import { BoardTile, TileImageSource } from './BoardTile';
+import { DevBoardSpots } from './DevSpots';
 
 export const MarsBoardStage: React.FC<{
   view: PlayerView;
   inspectedPlayerId?: string;
   canAct: boolean;
-  devPaintTile?: ((spaceId: string) => void) | null;
+  devSession?: DevSession | null;
   onCommand: (cmd: PlayerCommand) => void;
-}> = ({ view, inspectedPlayerId, canAct, devPaintTile = null, onCommand }) => {
-  const [bgStage, setBgStage] = useState<'wsrv' | 'direct' | 'vector'>('wsrv');
+}> = ({ view, inspectedPlayerId, canAct, devSession = null, onCommand }) => {
+  const [bgStage, setBgStage] = useState<TileImageSource>('wsrv');
   const [newTileIds, setNewTileIds] = useState<Set<string>>(() => new Set());
   const prevBoardRef = useRef<{
     gameId: string;
@@ -190,9 +185,6 @@ export const MarsBoardStage: React.FC<{
       ? buildWsrvAssetUrl(TABLETOP_ASSET_URLS.tharsisBoard, 1773, 88)
       : TABLETOP_ASSET_URLS.tharsisBoard;
 
-  const tileHref = (url: string, width: number) =>
-    bgStage === 'wsrv' ? buildWsrvAssetUrl(url, width, 88) : url;
-
   const o2Pos = getOxygenMarkerPos(view.globals.oxygen);
   const tempY = getTemperatureMarkerY(view.globals.temperature);
   const oceansRemaining = Math.max(0, 9 - view.globals.oceansPlaced);
@@ -202,10 +194,6 @@ export const MarsBoardStage: React.FC<{
   const handleHexActivate = (hex: HexState) => {
     if (ignoreNextClickRef.current) {
       ignoreNextClickRef.current = false;
-      return;
-    }
-    if (devPaintTile) {
-      devPaintTile(hex.id);
       return;
     }
     const isTarget = validSet.has(hex.id);
@@ -228,246 +216,27 @@ export const MarsBoardStage: React.FC<{
     }
   };
 
-  const renderTileImage = (
-    kind: 'ocean' | 'greenery' | 'city' | 'special',
+  const renderTile = (
+    hex: Pick<HexState, 'id' | 'tile'>,
     cx: number,
     cy: number,
     rx: number,
     ry: number,
-  ) => {
-    const spec = TILE_INTRINSICS[kind];
-    const targetW = Math.sqrt(3) * rx;
-    const targetH = 2 * ry;
-    const imgW = targetW * (spec.w / spec.iw);
-    const imgH = targetH * (spec.h / spec.ih);
-    const imgX = cx - (spec.cx / spec.w) * imgW;
-    const imgY = cy - (spec.cy / spec.h) * imgH;
-    return (
-      <image
-        href={tileHref(spec.url, spec.fetchW)}
-        x={imgX}
-        y={imgY}
-        width={imgW}
-        height={imgH}
-        preserveAspectRatio="none"
+    idPrefix: string,
+  ) =>
+    hex.tile && (
+      <BoardTile
+        id={hex.id}
+        kind={hex.tile.kind}
+        color={getPlayerColor(hex.tile.ownerId)}
+        cx={cx}
+        cy={cy}
+        rx={rx}
+        ry={ry}
+        imageSource={bgStage}
+        idPrefix={idPrefix}
       />
     );
-  };
-
-  const renderCardCroppedTileImage = (
-    kind: string,
-    cx: number,
-    cy: number,
-    rx: number,
-    ry: number,
-  ) => {
-    const spec = CARD_CROPPED_TILE_SPECS[kind];
-    const card = spec ? CARDS_BY_ID[spec.cardId] : undefined;
-    if (!spec || !card || bgStage === 'vector') {
-      return null;
-    }
-    // Slight overscan excludes white card paper while preserving the printed tile bevel inside the clip.
-    const overscan = 1.015;
-    const targetW = Math.sqrt(3) * rx * overscan;
-    const targetH = 2 * ry * overscan;
-
-    if (bgStage === 'wsrv') {
-      return (
-        <image
-          data-tile-art={kind}
-          href={buildWsrvCropUrl(card.image.fullUrl, spec.cx, spec.cy, spec.cw, spec.ch, 90)}
-          x={cx - targetW / 2}
-          y={cy - targetH / 2}
-          width={targetW}
-          height={targetH}
-          preserveAspectRatio="none"
-        />
-      );
-    }
-
-    const imgW = targetW * (spec.srcW / spec.cw);
-    const imgH = targetH * (spec.srcH / spec.ch);
-    const imgX = cx - ((spec.cx + spec.cw / 2) / spec.srcW) * imgW;
-    const imgY = cy - ((spec.cy + spec.ch / 2) / spec.srcH) * imgH;
-    return (
-      <image
-        data-tile-art={kind}
-        href={encodeURI(card.image.fullUrl)}
-        x={imgX}
-        y={imgY}
-        width={imgW}
-        height={imgH}
-        preserveAspectRatio="none"
-      />
-    );
-  };
-
-  const renderCustomTileEdgeSvg = (
-    kind: string,
-    cx: number,
-    cy: number,
-    rx: number,
-    ry: number,
-  ) => {
-    const rbx = rx - 4.4;
-    const rby = ry - 4.4;
-    const verts = Array.from({ length: 6 }, (_, i) => {
-      const angle = (Math.PI / 180) * (60 * i - 30);
-      return `${(cx + rbx * Math.cos(angle)).toFixed(1)},${(cy + rby * Math.sin(angle)).toFixed(1)}`;
-    });
-    const isCapital = kind === 'capital';
-    return (
-      <g data-tile-edge={kind} style={{ pointerEvents: 'none' }}>
-        <polygon
-          points={hexPolygonPoints(cx, cy, rx - 1.6, ry - 1.6)}
-          fill="none"
-          stroke={isCapital ? '#3a2414' : '#3a1c08'}
-          strokeWidth={5.0}
-          strokeLinejoin="round"
-        />
-        <polyline
-          points={`${verts[3]} ${verts[4]} ${verts[5]} ${verts[0]}`}
-          fill="none"
-          stroke={isCapital ? '#ffffff' : '#e8b26a'}
-          strokeOpacity={isCapital ? 0.65 : 0.5}
-          strokeWidth={2.0}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <polyline
-          points={`${verts[0]} ${verts[1]} ${verts[2]} ${verts[3]}`}
-          fill="none"
-          stroke={isCapital ? '#2b190d' : '#240f04'}
-          strokeOpacity={isCapital ? 0.68 : 0.82}
-          strokeWidth={2.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <polygon
-          points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)}
-          fill="none"
-          stroke="#1e0d04"
-          strokeWidth={2.2}
-          strokeLinejoin="round"
-        />
-      </g>
-    );
-  };
-
-  const renderTileOverlay = (
-    hex: HexState,
-    cx: number,
-    cy: number,
-    rx: number,
-    ry = rx,
-    idPrefix = '',
-  ) => {
-    const clipId = `${idPrefix}hex-clip-${hex.id}`;
-    const color = hex.tile ? getPlayerColor(hex.tile.ownerId) : 'neutral';
-
-    return (
-      <>
-        <defs>
-          <clipPath id={clipId}>
-            <polygon points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)} />
-          </clipPath>
-        </defs>
-
-        {hex.tile?.kind === 'ocean' && (
-          <g clipPath={`url(#${clipId})`} style={{ pointerEvents: 'none' }}>
-            <polygon points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)} fill="#0369a1" />
-            {bgStage !== 'vector' && renderTileImage('ocean', cx, cy, rx, ry)}
-          </g>
-        )}
-
-        {hex.tile?.kind === 'greenery' && (
-          <g style={{ pointerEvents: 'none' }}>
-            <g clipPath={`url(#${clipId})`}>
-              <polygon points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)} fill="#15803d" />
-              {bgStage !== 'vector' && renderTileImage('greenery', cx, cy, rx, ry)}
-            </g>
-            {renderPlayerCubeSvg(
-              cx,
-              cy,
-              BOARD_PLAYER_CUBE_SIZE,
-              color,
-              `${idPrefix}own-${hex.id}`,
-              undefined,
-              undefined,
-              idPrefix,
-            )}
-          </g>
-        )}
-
-        {hex.tile && isCityTileKind(hex.tile.kind) && (
-          <g style={{ pointerEvents: 'none' }} data-tile-kind={hex.tile.kind}>
-            <g clipPath={`url(#${clipId})`}>
-              {hex.tile.kind === 'capital' ? (
-                <>
-                  {renderCapitalTileSvg({
-                    cx,
-                    cy,
-                    rx,
-                    ry,
-                    points: hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8),
-                  })}
-                  {bgStage !== 'vector' && renderCardCroppedTileImage('capital', cx, cy, rx, ry)}
-                </>
-              ) : (
-                <>
-                  <polygon
-                    points={hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8)}
-                    fill="#475569"
-                  />
-                  {bgStage !== 'vector' && renderTileImage('city', cx, cy, rx, ry)}
-                </>
-              )}
-            </g>
-            {hex.tile.kind === 'capital' && renderCustomTileEdgeSvg('capital', cx, cy, rx, ry)}
-            {renderPlayerCubeSvg(
-              cx,
-              cy,
-              BOARD_PLAYER_CUBE_SIZE,
-              color,
-              `${idPrefix}own-${hex.id}`,
-              undefined,
-              undefined,
-              idPrefix,
-            )}
-          </g>
-        )}
-
-        {hex.tile &&
-          hex.tile.kind !== 'ocean' &&
-          hex.tile.kind !== 'greenery' &&
-          !isCityTileKind(hex.tile.kind) && (
-            <g style={{ pointerEvents: 'none' }} data-tile-kind={hex.tile.kind}>
-              <g clipPath={`url(#${clipId})`}>
-                {renderSpecialTileSvg(hex.tile.kind, {
-                  cx,
-                  cy,
-                  rx,
-                  ry,
-                  points: hexPolygonPoints(cx, cy, rx - 0.8, ry - 0.8),
-                })}
-                {bgStage !== 'vector' && renderCardCroppedTileImage(hex.tile.kind, cx, cy, rx, ry)}
-              </g>
-              {renderCustomTileEdgeSvg(hex.tile.kind, cx, cy, rx, ry)}
-              {renderPlayerCubeSvg(
-                cx,
-                cy,
-                BOARD_PLAYER_CUBE_SIZE,
-                color,
-                `${idPrefix}own-${hex.id}`,
-                undefined,
-                undefined,
-                idPrefix,
-              )}
-            </g>
-          )}
-      </>
-    );
-  };
 
   // Group players sharing the same TR slot so markers stagger cleanly without overlapping
   const playersByTr = new Map<number, typeof view.players>();
@@ -549,7 +318,7 @@ export const MarsBoardStage: React.FC<{
                   selectSpacePrompt && !isTarget ? 0.45 : tileOpacityForHex(phobos.id)
                 }
               >
-                {renderTileOverlay(phobos, 289.5, 236, 66, 66, idPrefix)}
+                {renderTile(phobos, 289.5, 236, 66, 66, idPrefix)}
               </g>
             )}
             {interactive && newTileIds.has(phobos.id) && (
@@ -601,7 +370,7 @@ export const MarsBoardStage: React.FC<{
                   selectSpacePrompt && !isTarget ? 0.45 : tileOpacityForHex(ganymede.id)
                 }
               >
-                {renderTileOverlay(ganymede, 257, 619, 68, 68, idPrefix)}
+                {renderTile(ganymede, 257, 619, 68, 68, idPrefix)}
               </g>
             )}
             {interactive && newTileIds.has(ganymede.id) && (
@@ -634,7 +403,7 @@ export const MarsBoardStage: React.FC<{
           >
             {hex.tile ? (
               <g opacity={selectSpacePrompt && !isTarget ? 0.45 : tileOpacityForHex(hex.id)}>
-                {renderTileOverlay(hex, cx, cy, HEX_RX, HEX_RY, idPrefix)}
+                {renderTile(hex, cx, cy, HEX_RX, HEX_RY, idPrefix)}
               </g>
             ) : (
               <polygon
@@ -1177,18 +946,9 @@ export const MarsBoardStage: React.FC<{
                 undefined,
                 idPrefix,
               )
-            : renderTileOverlay(
+            : renderTile(
                 {
                   id: 'preview-token',
-                  row: 0,
-                  col: 0,
-                  q: 0,
-                  r: 0,
-                  spaceType: 'land',
-                  bonuses: [],
-                  volcanic: false,
-                  noctis: false,
-                  claimedBy: null,
                   tile: {
                     kind: selectSpacePrompt.tileKind as NonNullable<HexState['tile']>['kind'],
                     ownerId: selectSpacePrompt.tileKind === 'ocean' ? 'neutral' : viewer.id,
@@ -1490,6 +1250,19 @@ export const MarsBoardStage: React.FC<{
         className={`h-full w-full select-none ${isZoomed ? 'cursor-grab active:cursor-grabbing' : ''}`}
       >
         {renderBoardScene('main-', true)}
+        {devSession && (
+          <DevBoardSpots
+            view={view}
+            pick={devSession.pick}
+            onTap={(pick) => {
+              if (ignoreNextClickRef.current) {
+                ignoreNextClickRef.current = false;
+                return;
+              }
+              devSession.onTap(pick);
+            }}
+          />
+        )}
       </svg>
 
       {/* Bottom 0.5s Hold Zoomed Map Loupe Window */}

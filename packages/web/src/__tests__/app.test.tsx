@@ -185,9 +185,8 @@ describe('@maaars/web tabletop UI', () => {
 
     expect(screen.getByText('MAAARS')).toBeTruthy();
 
-    // Launcher offers only ways to play, no card explorer or dev tools
+    // Launcher offers no card explorer
     expect(screen.queryByText(/Explorer/i)).toBeNull();
-    expect(screen.queryByText(/Dev Sandbox/i)).toBeNull();
 
     // Switch to Online and back to Local Tabletop, then launch
     fireEvent.click(screen.getByText(/Online Room/i));
@@ -1353,73 +1352,6 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.queryByTestId('card-select-prompt-overlay')).toBeNull();
   });
 
-  it('launches Dev Sandbox from URL query without overwriting local save, and supports presets, card injection, resources, and map painting', () => {
-    localStorage.setItem('maaars:local-save-v1', '{"sentinel":true}');
-
-    // 1. Launch Showcase from the URL
-    window.history.replaceState({}, '', '/?dev=showcase');
-    const { unmount } = render(<App />);
-    expect(screen.getByTestId('dev-drawer-toggle-btn')).toBeTruthy();
-    expect(document.querySelector('[data-tile-visual="capital"]')).toBeTruthy();
-    expect(document.querySelector('[data-tile-visual="natural_preserve"]')).toBeTruthy();
-    expect(screen.getAllByTestId('played-events-back-pile')).toHaveLength(2);
-    expect(localStorage.getItem('maaars:local-save-v1')).toBe('{"sentinel":true}');
-
-    // 2. Open Dev Drawer, switch to Placement preset, inject a card, bump resources, and paint a Lava Flows tile
-    fireEvent.click(screen.getByTestId('dev-drawer-toggle-btn'));
-    const drawer = screen.getByTestId('dev-mode-drawer');
-    expect(drawer).toBeTruthy();
-
-    fireEvent.click(screen.getByTestId('dev-scenario-placement'));
-    expect(screen.queryByTestId('dev-mode-drawer')).toBeNull();
-
-    // Open via Shift+D shortcut and search + add card to hand
-    fireEvent.keyDown(window, { key: 'D', shiftKey: true });
-    expect(screen.getByTestId('dev-mode-drawer')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('dev-tab-cards'));
-    fireEvent.change(screen.getByTestId('dev-card-search'), { target: { value: 'Noctis City' } });
-    fireEvent.click(screen.getByTestId('dev-add-hand-noctis_city'));
-
-    // Bump resources and verify saved local game is still untouched
-    fireEvent.click(screen.getByTestId('dev-tab-resources'));
-    fireEvent.click(screen.getByTestId('dev-fill-resources-btn'));
-    expect(localStorage.getItem('maaars:local-save-v1')).toBe('{"sentinel":true}');
-
-    // Arm Lava Flows brush in Board tab and stamp hex 59 directly on MarsBoardStage
-    fireEvent.click(screen.getByTestId('dev-tab-board'));
-    fireEvent.click(screen.getByTestId('dev-brush-lava_flows'));
-    fireEvent.click(screen.getByTestId('dev-start-paint-btn'));
-    expect(screen.getByTestId('dev-paint-banner')).toBeTruthy();
-
-    const hex59 = document.querySelector('[data-hex-id="59"]')!;
-    fireEvent.click(hex59);
-    expect(document.querySelector('[data-hex-id="59"] [data-tile-visual="lava_flows"]')).toBeTruthy();
-
-    fireEvent.click(screen.getByTestId('dev-paint-done-btn'));
-    expect(screen.queryByTestId('dev-paint-banner')).toBeNull();
-
-    // Injected Noctis City is present in Hand carousel
-    fireEvent.keyDown(window, { key: 'h' });
-    expect(
-      within(screen.getByTestId('hand-carousel-overlay')).getByAltText('Noctis City'),
-    ).toBeTruthy();
-
-    unmount();
-
-    // 3. Auto-launch via ?dev=tiles URL parameter
-    const origSearch = window.location.search || '/';
-    window.history.replaceState(null, '', '/?dev=tiles');
-    try {
-      const urlRender = render(<App />);
-      expect(screen.getByTestId('dev-drawer-toggle-btn')).toBeTruthy();
-      expect(document.querySelector('[data-tile-visual="capital"]')).toBeTruthy();
-      expect(document.querySelector('[data-tile-visual="mohole_area"]')).toBeTruthy();
-      urlRender.unmount();
-    } finally {
-      window.history.replaceState(null, '', origSearch);
-    }
-  });
-
   it('always unwinds browser Back to the exact previous screen without jumping out to New Game', () => {
     const fireBack = () => {
       act(() => {
@@ -1438,7 +1370,7 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.getByText(/Launch Terraforming Mission/i)).toBeTruthy();
     launcher.unmount();
 
-    // Open the showcase sandbox from the URL
+    // Open the showcase dev table from the URL
     window.history.replaceState({}, '', '/?dev=showcase');
     const { unmount } = render(<App />);
     expect(screen.getByTestId('tabletop-stage')).toBeTruthy();
@@ -1503,21 +1435,17 @@ describe('@maaars/web tabletop UI', () => {
     fireBack();
     expect(useTabletopUiStore.getState().boardZoomed).toBe(false);
 
-    // 6. Dev Drawer -> Paint on Map -> Back (exits Paint Mode & restores Drawer) -> Back (closes Drawer)
-    fireEvent.click(screen.getByTestId('dev-drawer-toggle-btn'));
-    expect(screen.getByTestId('dev-mode-drawer')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('dev-tab-board'));
-    fireEvent.click(screen.getByTestId('dev-brush-lava_flows'));
-    fireEvent.click(screen.getByTestId('dev-start-paint-btn'));
-    expect(screen.getByTestId('dev-paint-banner')).toBeTruthy();
-    expect(screen.queryByTestId('dev-mode-drawer')).toBeNull();
+    // 6. Dev mode -> Tiles -> Back (all of dev mode) -> Back (closes dev mode)
+    fireEvent.click(screen.getByTestId('dev-mode-btn'));
+    fireEvent.click(screen.getByTestId('dev-tiles-btn'));
+    expect(screen.getByTestId('dev-tile-lava_flows')).toBeTruthy();
 
     fireBack();
-    expect(screen.queryByTestId('dev-paint-banner')).toBeNull();
-    expect(screen.getByTestId('dev-mode-drawer')).toBeTruthy();
+    expect(screen.queryByTestId('dev-tile-lava_flows')).toBeNull();
+    expect(screen.getByTestId('dev-dock')).toBeTruthy();
 
     fireBack();
-    expect(screen.queryByTestId('dev-mode-drawer')).toBeNull();
+    expect(screen.queryByTestId('dev-dock')).toBeNull();
 
     // 7. Inspecting Bob's Player Mat -> Back returns to Alice's Player Mat before offering Leave Game
     act(() => {
@@ -1539,7 +1467,7 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.getByTestId('card-select-prompt-overlay')).toBeTruthy();
     expect(screen.queryByTestId('leave-game-confirm-modal')).toBeNull();
 
-    // Resolve mandatory prompt, then verify Leaving Sandbox strips ?dev= from URL
+    // Resolve mandatory prompt, then verify leaving the dev table strips ?dev= from URL
     fireEvent.click(within(screen.getByTestId('card-select-prompt-overlay')).getByAltText('Ants'));
     fireEvent.click(screen.getByTestId('card-select-confirm-btn'));
     expect(screen.queryByTestId('card-select-prompt-overlay')).toBeNull();

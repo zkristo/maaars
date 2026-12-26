@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PlayerCommand, PlayerView } from '@maaars/engine';
+import { DevSession } from '../utils/devEdits';
+import { DevSpotButton } from './DevSpots';
 import { PlayedCardsArea, PlayedCorpPreludeStack, ScoringCardsRow } from './PlayedCardsArea';
 import {
   PlayerBoardMat,
@@ -38,6 +40,7 @@ export const PlayerMatPager: React.FC<{
   dimAll?: boolean;
   isConversionSuppressed?: () => boolean;
   disableSwipe?: boolean;
+  devSession?: DevSession | null;
   onChangeInspectedPlayerId: (id: string) => void;
   onCommand: (cmd: PlayerCommand) => void;
 }> = ({
@@ -50,6 +53,7 @@ export const PlayerMatPager: React.FC<{
   dimAll = false,
   isConversionSuppressed,
   disableSwipe = false,
+  devSession = null,
   onChangeInspectedPlayerId,
   onCommand,
 }) => {
@@ -281,6 +285,17 @@ export const PlayerMatPager: React.FC<{
                     dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
                   />
                 )}
+                {devSession && !isGameOver && (
+                  <DevSpotButton
+                    spot="corporation"
+                    label="corporation"
+                    picked={false}
+                    onClick={() =>
+                      devSession.onTap({ kind: 'cards', place: 'table', type: 'corporation' })
+                    }
+                    className="left-0 top-0 aspect-[7/5] min-h-full w-full"
+                  />
+                )}
               </div>
               <div
                 data-testid="player-mat-right-slot"
@@ -293,6 +308,7 @@ export const PlayerMatPager: React.FC<{
                   paymentSession={player.id === view.viewerId ? paymentSession : null}
                   matChoiceSession={player.id === view.viewerId ? matChoiceSession : null}
                   isConversionSuppressed={isConversionSuppressed}
+                  devSession={devSession}
                   onCommand={onCommand}
                 />
                 {dimAll && (
@@ -304,7 +320,7 @@ export const PlayerMatPager: React.FC<{
               </div>
             </div>
             <div
-              className={`flex w-full flex-col overflow-hidden ${
+              className={`relative flex w-full flex-col overflow-hidden ${
                 paymentSession ? 'min-h-[228px] sm:min-h-[260px] flex-1' : 'min-h-0 flex-1'
               }`}
             >
@@ -316,6 +332,15 @@ export const PlayerMatPager: React.FC<{
                   inspectedPlayerId={player.id}
                   excludeGroupIds={['corp']}
                   dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
+                />
+              )}
+              {devSession && (
+                <DevSpotButton
+                  spot="played-cards"
+                  label="played cards"
+                  picked={false}
+                  onClick={() => devSession.onTap({ kind: 'cards', place: 'table', type: null })}
+                  className="inset-1"
                 />
               )}
             </div>

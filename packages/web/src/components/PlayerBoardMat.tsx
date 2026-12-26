@@ -10,6 +10,7 @@ import {
   PlayerView,
 } from '@maaars/engine';
 import { useHoldRepeatAction } from '../hooks/useHoldRepeatAction';
+import { DevSession } from '../utils/devEdits';
 import { PaymentWellKey } from '../utils/paymentHelpers';
 import { MAT_PROD_CUBE_PX } from '../utils/physicalProportions';
 import { buildWsrvAssetUrl, TABLETOP_ASSET_URLS } from '../utils/tabletopAssets';
@@ -19,6 +20,7 @@ import {
   PlayerCube,
   ResourceCubeCluster,
 } from './BoardCubes';
+import { DevSpotButton } from './DevSpots';
 import { ResourceBadge } from './ResourceIcons';
 
 export { decomposeResourceCubes };
@@ -60,6 +62,16 @@ const COMPARTMENT_ORDER: Array<{ key: Resource; label: string }> = [
   { key: 'heat', label: 'Heat' },
 ];
 
+/** The whole printed box of a resource: its cubes and its production track. */
+const COMPARTMENT_RECTS: Record<Resource, { x: number; y: number; w: number; h: number }> = {
+  megacredits: { x: 74, y: 74, w: 784, h: 724 },
+  steel: { x: 876, y: 74, w: 548, h: 652 },
+  titanium: { x: 1444, y: 74, w: 542, h: 652 },
+  plants: { x: 74, y: 836, w: 664, h: 586 },
+  energy: { x: 762, y: 836, w: 574, h: 586 },
+  heat: { x: 1352, y: 836, w: 634, h: 586 },
+};
+
 const WELL_RECTS: Record<Resource, { x: number; y: number; w: number; h: number }> = {
   megacredits: { x: 75, y: 75, w: 780, h: 420 },
   steel: { x: 880, y: 75, w: 535, h: 420 },
@@ -98,6 +110,21 @@ function getProdSlotCenter(resource: Resource, slot: number): { cx: number; cy: 
   }
 }
 
+const DevResourceSpot: React.FC<{
+  resource: Resource;
+  label: string;
+  session: DevSession;
+  style: React.CSSProperties;
+}> = ({ resource, label, session: { pick, onTap }, style }) => (
+  <DevSpotButton
+    spot={resource}
+    label={label}
+    picked={pick.kind === 'resource' && pick.resource === resource}
+    onClick={() => onTap({ kind: 'resource', resource })}
+    style={style}
+  />
+);
+
 const FallbackMetalPlayerBoard: React.FC<{
   view: PlayerView;
   inspectedId: string;
@@ -109,6 +136,7 @@ const FallbackMetalPlayerBoard: React.FC<{
   matChoiceSession?: PlayerMatChoiceSession | null;
   isConversionSuppressed?: () => boolean;
   onRequestConversion: (kind: 'plants' | 'heat') => void;
+  devSession: DevSession | null;
 }> = ({
   view,
   inspectedId,
@@ -120,6 +148,7 @@ const FallbackMetalPlayerBoard: React.FC<{
   matChoiceSession,
   isConversionSuppressed,
   onRequestConversion,
+  devSession,
 }) => {
   const inspected = view.players.find((p) => p.id === inspectedId) ?? view.players[0];
   const { getHandlers: getWellHoldHandlers } = useHoldRepeatAction<PaymentWellKey>({
@@ -308,6 +337,14 @@ const FallbackMetalPlayerBoard: React.FC<{
                   →
                 </div>
               )}
+              {devSession && (
+                <DevResourceSpot
+                  resource={key}
+                  label={label}
+                  session={devSession}
+                  style={{ inset: 0 }}
+                />
+              )}
             </div>
           );
         })}
@@ -324,6 +361,7 @@ export const PlayerBoardMat: React.FC<{
   paymentSession?: PlayerMatPaymentSession | null;
   matChoiceSession?: PlayerMatChoiceSession | null;
   isConversionSuppressed?: () => boolean;
+  devSession?: DevSession | null;
   onCommand?: (cmd: PlayerCommand) => void;
 }> = ({
   view,
@@ -333,6 +371,7 @@ export const PlayerBoardMat: React.FC<{
   paymentSession = null,
   matChoiceSession = null,
   isConversionSuppressed,
+  devSession = null,
   onCommand,
 }) => {
   const [bgStage, setBgStage] = useState<'wsrv' | 'direct' | 'metal'>('wsrv');
@@ -401,6 +440,7 @@ export const PlayerBoardMat: React.FC<{
               playerId: inspected.id,
             })
           }
+          devSession={devSession}
         />
       ) : (
         <div
@@ -635,6 +675,25 @@ export const PlayerBoardMat: React.FC<{
               </div>
             );
           })}
+
+          {devSession &&
+            COMPARTMENT_ORDER.map(({ key, label }) => {
+              const rect = COMPARTMENT_RECTS[key];
+              return (
+                <DevResourceSpot
+                  key={`dev-${key}`}
+                  resource={key}
+                  label={label}
+                  session={devSession}
+                  style={{
+                    left: `${(rect.x / PLAYER_BOARD_W) * 100}%`,
+                    top: `${(rect.y / PLAYER_BOARD_H) * 100}%`,
+                    width: `${(rect.w / PLAYER_BOARD_W) * 100}%`,
+                    height: `${(rect.h / PLAYER_BOARD_H) * 100}%`,
+                  }}
+                />
+              );
+            })}
         </div>
       )}
     </section>

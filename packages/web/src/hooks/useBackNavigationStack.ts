@@ -44,10 +44,8 @@ export function popTopNavigationLayer(options: BackNavOptions): void {
     ui.setLightboxCard(null);
   } else if (ui.confirmDialog) {
     ui.setConfirmDialog(null);
-  } else if (ui.devDrawerOpen) {
-    ui.setDevDrawerOpen(false);
-  } else if (ui.devBrush) {
-    ui.cancelDevBrush();
+  } else if (ui.devPick) {
+    ui.setDevPick(ui.devPick.kind === 'home' ? null : { kind: 'home' });
   } else if (ui.actionChoiceCardId) {
     ui.setActionChoiceCardId(null, { restoreReturn: true });
   } else if (ui.matChoiceActionCardId) {
@@ -88,9 +86,7 @@ export function useBackNavigationStack(options: BackNavOptions) {
   const launcherSection = useTabletopUiStore((s) => s.launcherSection);
   const lightboxCard = useTabletopUiStore((s) => s.lightboxCard);
   const confirmDialog = useTabletopUiStore((s) => s.confirmDialog);
-  const devDrawerOpen = useTabletopUiStore((s) => s.devDrawerOpen);
-  const devBrush = useTabletopUiStore((s) => s.devBrush);
-  const devBrushReturnToDrawer = useTabletopUiStore((s) => s.devBrushReturnToDrawer);
+  const devPick = useTabletopUiStore((s) => s.devPick);
   const actionChoiceCardId = useTabletopUiStore((s) => s.actionChoiceCardId);
   const actionChoiceReturnTo = useTabletopUiStore((s) => s.actionChoiceReturnTo);
   const matChoiceActionCardId = useTabletopUiStore((s) => s.matChoiceActionCardId);
@@ -109,9 +105,8 @@ export function useBackNavigationStack(options: BackNavOptions) {
   const activeLayerCount = isPlaying
     ? Number(Boolean(lightboxCard)) +
       Number(Boolean(confirmDialog)) +
-      Number(devDrawerOpen) +
-      Number(Boolean(devBrush)) +
-      Number(Boolean(devBrush && devBrushReturnToDrawer)) +
+      Number(Boolean(devPick)) +
+      Number(Boolean(devPick && devPick.kind !== 'home')) +
       Number(Boolean(actionChoiceCardId)) +
       Number(Boolean(actionChoiceCardId && actionChoiceReturnTo)) +
       Number(Boolean(matChoiceActionCardId)) +

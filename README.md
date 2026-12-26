@@ -31,7 +31,9 @@ Requires **Node.js 22+**.
 ```bash
 npm install
 npm run dev              # Start Vite dev server for @maaars/web
-                         # Dev sandbox: add ?dev=1 to the URL (or press Shift+D in a local game)
+                         # Dev mode: the button on the start screen, or Shift+D in a local game.
+                         # ?dev=draft opens a table straight away (names: utils/devTables.ts).
+                         # Only here and on the /dev/ site, never on the live site
 npm test                 # Run Vitest suites across all 4 workspaces
 npm run typecheck        # Typecheck cards, engine, multiplayer, and web
 npm run build            # Typecheck + build static bundle to packages/web/dist
