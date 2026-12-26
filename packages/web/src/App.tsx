@@ -233,6 +233,7 @@ export function App() {
   const startDevTable = (id: DevTableId) => {
     const t = LocalTransport.fromSandboxState(buildDevTable(id));
     partyTransport?.disconnect();
+    localTransport?.disconnect();
     setPartyTransport(null);
     setLocalTransport(t);
     resetUi();
@@ -1172,7 +1173,12 @@ export function App() {
   };
 
   const handleOpenDevTable = (id: DevTableId) => {
-    localTransport?.replaceState(buildDevTable(id), { undoable: true });
+    if (!localTransport?.sandbox) {
+      // Opened with Shift+D from a real game, which has to stay saved as it is
+      startDevTable(id);
+      return;
+    }
+    localTransport.replaceState(buildDevTable(id), { undoable: true });
     setDevPick(null);
     setInspectedPlayerId('p1');
   };

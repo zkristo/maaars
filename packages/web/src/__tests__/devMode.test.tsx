@@ -91,6 +91,18 @@ describe('dev mode', () => {
     expect(localStorage.getItem(SAVE_KEY)).toBe(save);
   });
 
+  it('leaves a real game saved as it was when it is opened from there to jump away', () => {
+    render(<App />);
+    fireEvent.click(screen.getByText(/Launch Terraforming Mission/i));
+    const save = localStorage.getItem(SAVE_KEY);
+    expect(save).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: 'D', shiftKey: true });
+    tap('dev-open-final');
+    expect(screen.getByTestId('final-totals')).toBeTruthy();
+    expect(localStorage.getItem(SAVE_KEY)).toBe(save);
+  });
+
   it('jumps between points of the game, puts offered cards away while open, and undoes a jump', () => {
     openDevMode('mid');
 

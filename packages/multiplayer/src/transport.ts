@@ -63,7 +63,8 @@ export function clearSavedLocalGameState(): void {
 
 export class LocalTransport implements GameTransport {
   private state: GameState;
-  private sandbox: boolean;
+  /** A sandbox is never saved. */
+  readonly sandbox: boolean;
   private lastEditKey: string | null = null;
   private listeners = new Set<SnapshotListener>();
   private error: string | null = null;
