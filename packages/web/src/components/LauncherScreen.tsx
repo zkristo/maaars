@@ -3,6 +3,7 @@ import { CreateGameConfig, PLAYER_COLORS } from '@maaars/engine';
 import { GameSessionSnapshot, loadSavedLocalGameState, PartyTransport } from '@maaars/multiplayer';
 import {
   Download,
+  FlaskConical,
   Globe2,
   Play,
   RotateCcw,
@@ -19,6 +20,8 @@ export const LauncherScreen: React.FC<{
   onImportLocalJson: (raw: string) => void;
   onConnectOnline: (opts: { host: string; roomCode: string; playerName: string }) => void;
   onDisconnectOnline: () => void;
+  /** Left out on the live site, which has no dev mode. */
+  onStartDevMode?: () => void;
 }> = ({
   onlineSnapshot,
   activeParty,
@@ -27,6 +30,7 @@ export const LauncherScreen: React.FC<{
   onImportLocalJson,
   onConnectOnline,
   onDisconnectOnline,
+  onStartDevMode,
 }) => {
   const savedLocal = useMemo(() => loadSavedLocalGameState(), []);
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -156,6 +160,16 @@ export const LauncherScreen: React.FC<{
             >
               <Globe2 className="h-4 w-4" /> Online Room (PartyKit)
             </button>
+            {onStartDevMode && (
+              <button
+                type="button"
+                data-testid="launch-dev-mode-btn"
+                onClick={onStartDevMode}
+                className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/60 bg-emerald-950/50 px-4 py-2 text-sm font-bold text-emerald-200 transition hover:border-emerald-400 hover:bg-emerald-900/60"
+              >
+                <FlaskConical className="h-4 w-4" /> Dev mode
+              </button>
+            )}
           </div>
         </header>
 

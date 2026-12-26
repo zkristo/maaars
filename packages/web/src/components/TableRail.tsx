@@ -30,7 +30,9 @@ export const TableRail: React.FC<{
       <Undo2 className="h-4 w-4" />
       <span>Undo</span>
     </button>
-    <div className="flex min-w-0 flex-1 items-center justify-end gap-2">{children}</div>
+    <div className="flex min-w-0 flex-1 items-center justify-end gap-2 max-[400px]:gap-1">
+      {children}
+    </div>
   </footer>
 );
 
@@ -43,7 +45,7 @@ export const FinalTotals: React.FC<{
   return (
     <div
       data-testid="final-totals"
-      className="thin-scroll flex min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto"
+      className="thin-scroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [justify-content:safe_center]"
     >
       {view.players.map((p) => {
         const score = scores.find((s) => s.playerId === p.id);
@@ -56,7 +58,7 @@ export const FinalTotals: React.FC<{
             aria-label={`${p.name}: ${score?.total ?? 0} points${won ? ', winner' : ''}`}
             aria-pressed={p.id === inspectedPlayerId}
             onClick={() => onSelectPlayer(p.id)}
-            className={`flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 font-display text-sm font-black ${
+            className={`flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 font-display text-sm font-black max-[400px]:px-1.5 ${
               p.id === inspectedPlayerId ? 'bg-zinc-800 text-white' : 'text-zinc-400'
             }`}
           >

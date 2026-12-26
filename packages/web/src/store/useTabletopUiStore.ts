@@ -1,7 +1,7 @@
 import { CardDef } from '@maaars/cards';
 import { create } from 'zustand';
 import type { CameraBox } from '../utils/boardGeometry';
-import type { DevTileBrush } from '../utils/devScenarios';
+import type { DevPick } from '../utils/devEdits';
 
 export type LauncherSection = 'local' | 'online';
 
@@ -59,9 +59,8 @@ interface TabletopUiState {
   actionChoiceReturnTo: ReturnTarget;
   matChoiceActionCardId: string | null;
   matChoiceReturnTo: ReturnTarget;
-  devDrawerOpen: boolean;
-  devBrush: DevTileBrush | null;
-  devBrushReturnToDrawer: boolean;
+  /** What dev mode is changing right now; null while the table is just being played. */
+  devPick: DevPick | null;
   paymentTarget: PaymentTarget | null;
   paymentReturnTo: ReturnTarget;
   confirmDialog: ConfirmDialogState | null;
@@ -79,9 +78,7 @@ interface TabletopUiState {
   ) => void;
   setActionChoiceCardId: (cardId: string | null, opts?: { restoreReturn?: boolean }) => void;
   setMatChoiceActionCardId: (cardId: string | null, opts?: { restoreReturn?: boolean }) => void;
-  setDevDrawerOpen: (open: boolean) => void;
-  setDevBrush: (brush: DevTileBrush | null, opts?: { returnToDrawer?: boolean }) => void;
-  cancelDevBrush: () => void;
+  setDevPick: (pick: DevPick | null) => void;
   setPaymentTarget: (
     target: PaymentTarget | null,
     opts?: { returnTo?: ReturnTarget; restoreReturn?: boolean },
@@ -124,9 +121,7 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
   actionChoiceReturnTo: null,
   matChoiceActionCardId: null,
   matChoiceReturnTo: null,
-  devDrawerOpen: false,
-  devBrush: null,
-  devBrushReturnToDrawer: false,
+  devPick: null,
   paymentTarget: null,
   paymentReturnTo: null,
   confirmDialog: null,
@@ -176,26 +171,7 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
         ...(opts?.restoreReturn ? applyReturnTarget(s, s.matChoiceReturnTo) : {}),
       };
     }),
-  setDevDrawerOpen: (devDrawerOpen) => set({ devDrawerOpen }),
-  setDevBrush: (devBrush, opts) =>
-    set(() =>
-      devBrush !== null
-        ? {
-            devBrush,
-            devBrushReturnToDrawer: Boolean(opts?.returnToDrawer),
-            devDrawerOpen: false,
-          }
-        : {
-            devBrush: null,
-            devBrushReturnToDrawer: false,
-          },
-    ),
-  cancelDevBrush: () =>
-    set((s) => ({
-      devBrush: null,
-      devBrushReturnToDrawer: false,
-      devDrawerOpen: s.devBrushReturnToDrawer ? true : s.devDrawerOpen,
-    })),
+  setDevPick: (devPick) => set({ devPick }),
   setPaymentTarget: (paymentTarget, opts) =>
     set((s) => {
       if (paymentTarget !== null) {
@@ -245,9 +221,7 @@ export const useTabletopUiStore = create<TabletopUiState>((set) => ({
       actionChoiceReturnTo: null,
       matChoiceActionCardId: null,
       matChoiceReturnTo: null,
-      devDrawerOpen: false,
-      devBrush: null,
-      devBrushReturnToDrawer: false,
+      devPick: null,
       paymentTarget: null,
       paymentReturnTo: null,
       confirmDialog: null,
