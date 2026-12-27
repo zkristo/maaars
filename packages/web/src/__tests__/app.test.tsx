@@ -2180,14 +2180,14 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.getByTestId('played-group-overflow-tap').textContent).toBe('+1');
     expect(tapGroup.getAttribute('aria-label')).toBe('Open Tap Actions (4)');
 
-    // Stacks with effects and actions leave the effect readable; the green stack is tighter
+    // Stacks with effects and actions leave the effect readable; the green stack leaves only the tags
     const secondCardTop = (groupId: string) => {
       const slots = screen
         .getByTestId(`played-group-${groupId}`)
         .querySelectorAll<HTMLElement>('[data-played-card-id]');
       return parseFloat(slots[1].style.top.replace('calc(', ''));
     };
-    expect(secondCardTop('effects')).toBeGreaterThan(secondCardTop('automated') * 1.5);
+    expect(secondCardTop('effects')).toBeGreaterThan(secondCardTop('automated') * 2);
 
     // Swiping up directly on played cards always opens the Hand carousel
     const handOverlay = screen.getByTestId('hand-carousel-overlay');

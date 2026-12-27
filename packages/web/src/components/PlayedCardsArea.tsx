@@ -53,6 +53,11 @@ const PORTRAIT_RATIO = 1.4;
 const titlePeek = (widthCqw: number) =>
   (widthCqw * CARD_ON_MAT_CQW.portraitPeek) / CARD_ON_MAT_CQW.portraitW;
 
+/** Leaves the cost, requirement and tags of a covered card in view, which is all that a green card
+    needs once it's played. */
+const TAGS_END_PCT = 11.3;
+const tagsPeek = (widthCqw: number) => (widthCqw * PORTRAIT_RATIO * TAGS_END_PCT) / 100;
+
 /** Leaves the whole action or effect of a covered card in view. */
 const effectPeek = (widthCqw: number, card: CardDef) => {
   const endPct = CARD_EFFECT_AREA_END_PCT[card.id];
@@ -470,8 +475,10 @@ export const PlayedCardsArea: React.FC<{
             metrics={{
               widthCqw,
               heightCqw: widthCqw * PORTRAIT_RATIO,
-              peekCqw: (card) =>
-                group.id === 'effects' ? effectPeek(widthCqw, card) : titlePeek(widthCqw),
+              peekCqw: (card) => {
+                if (group.id === 'effects') return effectPeek(widthCqw, card);
+                return group.id === 'automated' ? tagsPeek(widthCqw) : titlePeek(widthCqw);
+              },
             }}
             onOpen={(groupId) => setExpandedPlayedGroup({ playerId: inspected.id, groupId })}
           />
