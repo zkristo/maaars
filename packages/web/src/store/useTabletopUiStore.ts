@@ -8,8 +8,7 @@ export type LauncherSection = 'local' | 'online';
 export type PlayedCardGroupId =
   | 'corp'
   | 'tap'
-  | 'trigger'
-  | 'continuous'
+  | 'effects'
   | 'automated'
   | 'events';
 

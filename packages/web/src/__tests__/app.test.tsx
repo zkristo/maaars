@@ -25,7 +25,11 @@ import { MarsBoardStage } from '../components/MarsBoardStage';
 import { SetupModal } from '../components/PhaseOverlays';
 import { decomposeResourceCubes, PlayerBoardMat } from '../components/PlayerBoardMat';
 import { PlayerMatPager } from '../components/PlayerMatPager';
-import { PlayedCardsArea } from '../components/PlayedCardsArea';
+import {
+  PlayedActionsColumn,
+  PlayedCardsArea,
+  PlayedCorpPreludeStack,
+} from '../components/PlayedCardsArea';
 import {
   extractTabletopActivities,
   TabletopActivityLayer,
@@ -33,7 +37,7 @@ import {
 import { collectActiveCardIds } from '../hooks/usePreloadActiveCardScans';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { BOARD_W } from '../utils/boardGeometry';
-import { getCardRedArrowPos } from '../utils/cardLayoutGeometry';
+import { CARD_EFFECT_AREA_END_PCT, getCardRedArrowPos } from '../utils/cardLayoutGeometry';
 import {
   CARD_LANDSCAPE_CUBE_CQW,
   CARD_ON_MAT_CQW,
@@ -796,7 +800,14 @@ describe('@maaars/web tabletop UI', () => {
 
     const { container } = render(
       <>
-        <PlayedCardsArea view={view} inspectedPlayerId="p1" />
+        <PlayerMatPager
+          view={view}
+          inspectedPlayerId="p1"
+          canAct
+          handOpen={false}
+          onChangeInspectedPlayerId={vi.fn()}
+          onCommand={onCommand}
+        />
         <PlayedCardGridOverlay
           view={view}
           canAct
@@ -810,16 +821,17 @@ describe('@maaars/web tabletop UI', () => {
     expect(screen.queryByTestId(/use-card-action/)).toBeNull();
     expect(screen.queryByText(/Tap ⚡/)).toBeNull();
 
-    // All 6 non-empty groups render cleanly
+    // All 5 non-empty groups render cleanly
     expect(screen.getByTestId('played-group-corp')).toBeTruthy();
     expect(screen.getByTestId('played-group-tap')).toBeTruthy();
-    expect(screen.getByTestId('played-group-trigger')).toBeTruthy();
-    expect(screen.getByTestId('played-group-continuous')).toBeTruthy();
+    expect(screen.getByTestId('played-group-effects')).toBeTruthy();
     expect(screen.getByTestId('played-group-automated')).toBeTruthy();
     expect(screen.getByTestId('played-group-events')).toBeTruthy();
 
     // Stacked cards keep low-res thumbnails (including real-life project card back for Events) and opaque stored resource cubes
-    const imgs = Array.from(container.querySelectorAll('img')) as HTMLImageElement[];
+    const imgs = Array.from(
+      container.querySelectorAll<HTMLImageElement>('[data-testid^="played-group-"] img'),
+    );
     expect(imgs).toHaveLength(8);
     expect(
       imgs.every(
@@ -886,10 +898,11 @@ describe('@maaars/web tabletop UI', () => {
     });
     expect(screen.queryByTestId('played-card-grid-overlay')).toBeNull();
 
-    // Tapping a card in Continuous group inspects full card
-    fireEvent.click(screen.getByTestId('played-group-continuous'));
-    const continuousOverlay = screen.getByTestId('played-card-grid-overlay');
-    fireEvent.click(within(continuousOverlay).getByAltText('Earth Catapult'));
+    // One stack holds both kinds of ongoing effect; tapping a card in it inspects the full card
+    fireEvent.click(screen.getByTestId('played-group-effects'));
+    const effectsOverlay = screen.getByTestId('played-card-grid-overlay');
+    expect(within(effectsOverlay).getByAltText('Pets')).toBeTruthy();
+    fireEvent.click(within(effectsOverlay).getByAltText('Earth Catapult'));
     expect(onInspectCard).toHaveBeenCalledWith(CARDS_BY_ID.earth_catapult);
   });
 
@@ -1061,6 +1074,7 @@ describe('@maaars/web tabletop UI', () => {
     const oppView = projectForPlayer(state, 'p2');
     const { container: pileContainer } = render(
       <>
+        <PlayedActionsColumn view={oppView} inspectedPlayerId="p1" />
         <PlayedCardsArea view={oppView} inspectedPlayerId="p1" />
         <PlayedCardGridOverlay view={oppView} canAct={false} onInspectCard={vi.fn()} />
       </>,
@@ -1510,6 +1524,8 @@ describe('@maaars/web tabletop UI', () => {
     const { container } = render(
       <div>
         <PlayerBoardMat view={view} inspectedPlayerId="p1" canAct onCommand={vi.fn()} />
+        <PlayedCorpPreludeStack view={view} inspectedPlayerId="p1" />
+        <PlayedActionsColumn view={view} inspectedPlayerId="p1" />
         <PlayedCardsArea view={view} inspectedPlayerId="p1" />
       </div>,
     );
@@ -1536,18 +1552,13 @@ describe('@maaars/web tabletop UI', () => {
       (CARD_ON_MAT_CQW.landscapeW * CARD_LANDSCAPE_CUBE_CQW.player) / 100,
     ).toBeCloseTo(MAT_CUBE_CQW.player, 1);
 
-    // 2. PlayedCardsArea uses Player-Mat-relative cqw stack widths & preserves size="stack" thumbnails
-    const playedArea = screen.getByTestId('played-cards-area');
-    expect(playedArea.style.containerType).toBe('inline-size');
-    const corpCardSlot = playedArea.querySelector(
-      '[data-played-card-id="united_nations_mars_initiative"]',
-    ) as HTMLElement;
-    const projectCardSlot = playedArea.querySelector(
-      '[data-played-card-id="physics_complex"]',
-    ) as HTMLElement;
-    expect(corpCardSlot.getAttribute('data-stack-w-cqw')).toBe(String(CARD_ON_MAT_CQW.landscapeW));
-    expect(projectCardSlot.getAttribute('data-stack-w-cqw')).toBe(String(CARD_ON_MAT_CQW.portraitW));
-    const imgs = Array.from(playedArea.querySelectorAll('img')) as HTMLImageElement[];
+    // 2. Stacks are sized by the space they lie in & keep size="stack" thumbnails
+    expect(screen.getByTestId('played-cards-area').style.containerType).toBe('inline-size');
+    expect(screen.getByTestId('played-actions-column').style.containerType).toBe('inline-size');
+    const imgs = Array.from(
+      container.querySelectorAll<HTMLImageElement>('[data-played-card-id] img'),
+    );
+    expect(imgs.length).toBeGreaterThanOrEqual(2);
     expect(
       imgs.every((img) => img.src.includes('&w=160&') || img.src.includes('&w=200&')),
     ).toBe(true);
@@ -1862,7 +1873,7 @@ describe('@maaars/web tabletop UI', () => {
     expect(preludePromptGrid.className).not.toContain('grid-cols-2');
   });
 
-  it('places Corp & Preludes stack to the left of the shrunk Player Mat in PlayerMatPager', () => {
+  it('places Corp & Preludes and the action cards to the left of the Player Mat, and the rest under it', () => {
     const state = createGame({
       seed: 'ui-mat-row-layout',
       players: [{ id: 'p1', name: 'Alice', color: 'blue' }],
@@ -1870,7 +1881,7 @@ describe('@maaars/web tabletop UI', () => {
     });
     state.phase = 'ACTION_PHASE';
     state.players[0].corporationId = 'credicor';
-    state.players[0].tableau = ['donation', 'birds'];
+    state.players[0].tableau = ['donation', 'birds', 'pets', 'deep_well_heating'];
 
     const view = projectForPlayer(state, 'p1');
     render(
@@ -1895,9 +1906,95 @@ describe('@maaars/web tabletop UI', () => {
     expect(within(dock).getByAltText('CrediCor')).toBeTruthy();
     expect(within(dock).getByAltText('Donation')).toBeTruthy();
 
+    const actions = within(row).getByTestId('played-actions-column');
+    expect(within(actions).getByAltText('Birds')).toBeTruthy();
+    expect(
+      dock.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
     const playedArea = screen.getByTestId('played-cards-area');
-    expect(within(playedArea).queryByTestId('played-group-corp')).toBeNull();
-    expect(within(playedArea).getByTestId('played-group-tap')).toBeTruthy();
+    const groupIds = Array.from(playedArea.querySelectorAll('button'), (el) =>
+      el.getAttribute('data-testid'),
+    );
+    expect(groupIds).toEqual(['played-group-effects', 'played-group-automated']);
+  });
+
+  it('covers each action or effect card right below its own effect area', () => {
+    const blueCards = Object.values(CARDS_BY_ID).filter((c) => c.type === 'active');
+    expect(blueCards.filter((c) => !CARD_EFFECT_AREA_END_PCT[c.id]).map((c) => c.id)).toEqual([]);
+
+    const state = createGame({
+      seed: 'ui-effect-peek',
+      players: [{ id: 'p1', name: 'Alice', color: 'blue' }],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.players[0].tableau = ['business_network', 'psychrophiles', 'birds'];
+    const { container } = render(
+      <PlayedActionsColumn view={projectForPlayer(state, 'p1')} inspectedPlayerId="p1" />,
+    );
+    const top = (id: string) =>
+      parseFloat(
+        container
+          .querySelector<HTMLElement>(`[data-played-card-id="${id}"]`)!
+          .style.top.replace('calc(', ''),
+      );
+    // Tops are in percent of the card's width, and a card is 1.4 times as high as it is wide
+    expect(top('psychrophiles')).toBeCloseTo(CARD_EFFECT_AREA_END_PCT.business_network * 1.4, 1);
+    expect(top('birds') - top('psychrophiles')).toBeCloseTo(
+      CARD_EFFECT_AREA_END_PCT.psychrophiles * 1.4,
+      1,
+    );
+  });
+
+  it('shows as many cards of a stack as there is room for', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    let room = 0;
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
+    const height = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(() => room);
+    try {
+      const state = createGame({
+        seed: 'ui-stack-room',
+        players: [{ id: 'p1', name: 'Alice', color: 'blue' }],
+      });
+      state.phase = 'ACTION_PHASE';
+      state.players[0].tableau = [
+        'birds',
+        'aquifer_pumping',
+        'search_for_life',
+        'development_center',
+        'ants',
+      ];
+      const view = projectForPlayer(state, 'p1');
+      const shownIn = (px: number) => {
+        room = px;
+        const { container, unmount } = render(
+          <PlayedActionsColumn view={view} inspectedPlayerId="p1" />,
+        );
+        const ids = Array.from(container.querySelectorAll('[data-played-card-id]'), (el) =>
+          el.getAttribute('data-played-card-id'),
+        );
+        const hidden = screen.queryByTestId('played-group-overflow-tap')?.textContent ?? '';
+        unmount();
+        return { ids, hidden };
+      };
+
+      expect(shownIn(20)).toEqual({ ids: ['ants'], hidden: '+4' });
+      expect(shownIn(130)).toEqual({ ids: ['development_center', 'ants'], hidden: '+3' });
+      expect(shownIn(400).ids).toHaveLength(5);
+      expect(shownIn(400).hidden).toBe('');
+    } finally {
+      width.mockRestore();
+      height.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('supports hold-to-stream cubes onto/off the bottom-docked payment card and swipe-down to cancel', () => {
@@ -2055,6 +2152,7 @@ describe('@maaars/web tabletop UI', () => {
       'olympus_conference',
       'viral_enhancers',
       'deep_well_heating',
+      'noctis_city',
     ];
     state.players[0].hand = ['solar_power'];
     localStorage.setItem('maaars:local-save-v1', JSON.stringify(state));
@@ -2072,40 +2170,24 @@ describe('@maaars/web tabletop UI', () => {
     expect(pager.className).toContain('overflow-hidden');
     expect(pager.className).not.toContain('[flex:1_0_auto]');
 
-    const playedScroll = screen.getByTestId('played-cards-scroll');
-    expect(playedScroll.className).toContain('overflow-y-hidden');
-    expect(playedScroll.className).not.toContain('overflow-y-auto');
-    expect(playedScroll.className).toContain('overflow-x-auto');
+    const playedRow = screen.getByTestId('played-cards-row');
+    expect(playedRow.className).toContain('overflow-hidden');
+    expect(playedRow.className).not.toContain('overflow-x-auto');
 
-    // Tap stack has 4 cards -> shows at most 3 with +1 overflow badge and total count 4
+    // Where the room can't be measured, a stack shows at most 3 cards with the rest counted
     const tapGroup = screen.getByTestId('played-group-tap');
     expect(tapGroup.querySelectorAll('[data-played-card-id]')).toHaveLength(3);
     expect(screen.getByTestId('played-group-overflow-tap').textContent).toBe('+1');
     expect(tapGroup.getAttribute('aria-label')).toBe('Open Tap Actions (4)');
 
-    // Trigger and Tap stacks use larger effect-visible peek spacing; Green/Automated keeps compact peek
-    const tapSlot = tapGroup.querySelector(
-      '[data-played-card-id="development_center"]',
-    ) as HTMLElement;
-    const triggerSlot = screen
-      .getByTestId('played-group-trigger')
-      .querySelector('[data-played-card-id="viral_enhancers"]') as HTMLElement;
-    const greenSlot = screen
-      .getByTestId('played-group-automated')
-      .querySelector('[data-played-card-id="deep_well_heating"]') as HTMLElement;
-
-    expect(CARD_ON_MAT_CQW.portraitEffectPeek).toBeGreaterThan(CARD_ON_MAT_CQW.portraitPeek);
-    expect(tapSlot.getAttribute('data-stack-peek-cqw')).toBe(
-      String(CARD_ON_MAT_CQW.portraitEffectPeek),
-    );
-    expect(triggerSlot.getAttribute('data-stack-peek-cqw')).toBe(
-      String(CARD_ON_MAT_CQW.portraitEffectPeek),
-    );
-    expect(greenSlot.getAttribute('data-stack-peek-cqw')).toBe(
-      String(CARD_ON_MAT_CQW.portraitPeek),
-    );
-    expect(tapSlot.style.top).toBe(`calc(${2 * CARD_ON_MAT_CQW.portraitEffectPeek}cqw)`);
-    expect(triggerSlot.style.top).toBe(`calc(${CARD_ON_MAT_CQW.portraitEffectPeek}cqw)`);
+    // Stacks with effects and actions leave the effect readable; the green stack is tighter
+    const secondCardTop = (groupId: string) => {
+      const slots = screen
+        .getByTestId(`played-group-${groupId}`)
+        .querySelectorAll<HTMLElement>('[data-played-card-id]');
+      return parseFloat(slots[1].style.top.replace('calc(', ''));
+    };
+    expect(secondCardTop('effects')).toBeGreaterThan(secondCardTop('automated') * 1.5);
 
     // Swiping up directly on played cards always opens the Hand carousel
     const handOverlay = screen.getByTestId('hand-carousel-overlay');
