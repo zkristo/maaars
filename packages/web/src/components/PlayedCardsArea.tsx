@@ -58,6 +58,11 @@ const titlePeek = (widthCqw: number) =>
 const TAGS_END_PCT = 11.3;
 const tagsPeek = (widthCqw: number) => (widthCqw * PORTRAIT_RATIO * TAGS_END_PCT) / 100;
 
+/** The same for the landscape cards: a prelude leaves its tags in view, a corporation its effect. */
+const LANDSCAPE_TAGS_END_PCT = 17.3;
+const landscapePeek = (card: CardDef) =>
+  (CARD_EFFECT_AREA_END_PCT[card.id] ?? LANDSCAPE_TAGS_END_PCT) / PORTRAIT_RATIO;
+
 /** Leaves the whole action or effect of a covered card in view. */
 const effectPeek = (widthCqw: number, card: CardDef) => {
   const endPct = CARD_EFFECT_AREA_END_PCT[card.id];
@@ -249,6 +254,8 @@ const PlayedGroupStack: React.FC<{
   pulseEventBack: boolean;
   metrics: StackMetrics;
   roomCqw?: number | null;
+  /** The next stack lies on the last card, right below the part of it that matters. */
+  lastCovered?: boolean;
   fullWidth?: boolean;
   onOpen: (groupId: PlayedCardGroupId) => void;
 }> = ({
@@ -258,6 +265,7 @@ const PlayedGroupStack: React.FC<{
   pulseEventBack,
   metrics,
   roomCqw = null,
+  lastCovered = false,
   fullWidth = false,
   onOpen,
 }) => {
@@ -272,6 +280,8 @@ const PlayedGroupStack: React.FC<{
   const visibleCards: CardDef[] = isEvents ? [] : group.cards.slice(-visibleCount);
   const visiblePeeks = peeks.slice(-visibleCount);
   const topCqw = (i: number) => visiblePeeks.slice(0, i).reduce((sum, peek) => sum + peek, 0);
+  const lastInViewCqw = lastCovered ? visiblePeeks[visibleCount - 1] : metrics.heightCqw;
+  const stackHeightCqw = topCqw(visibleCount - 1) + lastInViewCqw;
   const cardTop = (i: number) => `calc(${topCqw(i)}cqw)`;
   const width = `${metrics.widthCqw}cqw`;
   const allowActionMarkers = group.id === 'corp' || group.id === 'tap';
@@ -282,7 +292,7 @@ const PlayedGroupStack: React.FC<{
         data-testid={isEvents ? 'played-events-back-pile' : undefined}
         style={{
           width,
-          height: `${topCqw(visibleCount - 1) + metrics.heightCqw}cqw`,
+          height: `calc(${stackHeightCqw}cqw)`,
         }}
         className="relative shrink-0"
       >
@@ -356,8 +366,10 @@ const PlayedGroupStack: React.FC<{
 export const PlayedCorpPreludeStack: React.FC<{
   view: PlayerView;
   inspectedPlayerId: string;
+  /** The action cards continue the stack. */
+  covered?: boolean;
   dimmed?: boolean;
-}> = ({ view, inspectedPlayerId, dimmed = false }) => {
+}> = ({ view, inspectedPlayerId, covered = false, dimmed = false }) => {
   const setExpandedPlayedGroup = useTabletopUiStore((s) => s.setExpandedPlayedGroup);
   const { inspected, isViewingSelf } = resolveInspectedPlayer(view, inspectedPlayerId);
   const { newCardIds, pulseEventBack } = usePlayedStackPulse(view, inspected);
@@ -375,7 +387,9 @@ export const PlayedCorpPreludeStack: React.FC<{
         isViewingSelf={isViewingSelf}
         newCardIds={newCardIds}
         pulseEventBack={pulseEventBack}
-        metrics={{ widthCqw: 100, heightCqw: 71.43, peekCqw: () => 15.6 }}
+        roomCqw={Infinity}
+        lastCovered={covered}
+        metrics={{ widthCqw: 100, heightCqw: 100 / PORTRAIT_RATIO, peekCqw: landscapePeek }}
         fullWidth
         onOpen={(groupId) => setExpandedPlayedGroup({ playerId: inspected.id, groupId })}
       />

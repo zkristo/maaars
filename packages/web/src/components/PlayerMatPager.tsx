@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PlayerCommand, PlayerView } from '@maaars/engine';
 import { DevSession } from '../utils/devEdits';
+import { getPlayedCardGroups } from '../utils/viewHelpers';
 import { DevSpotButton } from './DevSpots';
 import {
   PlayedActionsColumn,
@@ -246,6 +247,15 @@ export const PlayerMatPager: React.FC<{
   const inspectedPlayer = view.players[activeIdx];
   const isGameOver = view.phase === 'GAME_OVER';
   const cardsDimmed = Boolean(paymentSession || matChoiceSession || dimAll);
+  // Action cards lie on the corporation, right below its own effect
+  const corpCovered = new Set(
+    view.players
+      .filter((player) => {
+        const groupIds = getPlayedCardGroups(view, player).map((g) => g.id);
+        return groupIds.includes('corp') && groupIds.includes('tap');
+      })
+      .map((player) => player.id),
+  );
 
   return (
     <div
@@ -281,17 +291,20 @@ export const PlayerMatPager: React.FC<{
                 isGameOver ? 'shrink-0' : 'min-h-0 flex-1'
               }`}
             >
-              <div className="flex min-h-0 w-[26%] shrink-0 flex-col gap-1.5">
+              <div
+                className={`flex min-h-0 w-[26%] shrink-0 flex-col ${corpCovered.has(player.id) ? '' : 'gap-1.5'}`}
+              >
                 {!isGameOver && (
                   <>
                     <div
                       data-testid="player-corp-prelude-dock"
                       style={{ containerType: 'inline-size' }}
-                      className="relative aspect-[7/5] w-full shrink-0"
+                      className={`relative w-full shrink-0 ${corpCovered.has(player.id) ? '' : 'aspect-[7/5]'}`}
                     >
                       <PlayedCorpPreludeStack
                         view={view}
                         inspectedPlayerId={player.id}
+                        covered={corpCovered.has(player.id)}
                         dimmed={cardsDimmed}
                       />
                       {devSession && (
@@ -306,7 +319,7 @@ export const PlayerMatPager: React.FC<{
                         />
                       )}
                     </div>
-                    <div className="relative flex min-h-0 flex-1 flex-col">
+                    <div className="relative z-10 flex min-h-0 flex-1 flex-col">
                       <PlayedActionsColumn
                         view={view}
                         inspectedPlayerId={player.id}

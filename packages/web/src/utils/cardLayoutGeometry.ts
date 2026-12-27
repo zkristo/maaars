@@ -77,10 +77,29 @@ export function getCardChoiceHotzones(cardId: string): CardHotzoneRect[] | null 
 }
 
 /**
- * Where the printed action or effect area ends on every blue card, measured on the card scans as a
- * percentage of the card's height. It differs even between cards with the same number of effects.
+ * Where the printed action or effect area ends on every blue card and corporation, measured on the
+ * card scans as a percentage of the card's height. It differs even between cards with the same
+ * number of effects.
  */
 export const CARD_EFFECT_AREA_END_PCT: Readonly<Record<string, number>> = {
+  cheung_shing_mars: 75,
+  credicor: 70.5,
+  ecoline: 71,
+  helion: 70.8,
+  interplanetary_cinematics: 68.6,
+  inventrix: 73,
+  mining_guild: 67.2,
+  phobolog: 69.4,
+  point_luna: 72,
+  robinson_industries: 77.6,
+  saturn_systems: 66,
+  teractor: 68.6,
+  tharsis_republic: 67.4,
+  thorgate: 68,
+  united_nations_mars_initiative: 68,
+  valley_trust: 73.6,
+  vitor: 74.2,
+
   adaptation_technology: 37.3,
   advanced_alloys: 42.8,
   ai_central: 35.7,
