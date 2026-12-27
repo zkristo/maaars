@@ -2,7 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { PlayerCommand, PlayerView } from '@maaars/engine';
 import { DevSession } from '../utils/devEdits';
 import { DevSpotButton } from './DevSpots';
-import { PlayedCardsArea, PlayedCorpPreludeStack, ScoringCardsRow } from './PlayedCardsArea';
+import {
+  PlayedActionsColumn,
+  PlayedCardsArea,
+  PlayedCorpPreludeStack,
+  ScoringCardsRow,
+} from './PlayedCardsArea';
 import {
   PlayerBoardMat,
   PlayerMatChoiceSession,
@@ -267,39 +272,30 @@ export const PlayerMatPager: React.FC<{
         {view.players.map((player) => (
           <div
             key={player.id}
-            className="flex h-full min-h-0 w-full shrink-0 flex-col"
+            className="flex h-full min-h-0 w-full shrink-0 gap-1.5 bg-zinc-950 px-1.5 pt-1"
           >
-            <div
-              data-testid="player-mat-row"
-              className="flex w-full shrink-0 items-start gap-1.5 bg-zinc-950 px-1.5 pt-1"
-            >
+            <div className="flex min-h-0 w-[26%] shrink-0 flex-col gap-1.5">
               <div
                 data-testid="player-corp-prelude-dock"
                 style={{ containerType: 'inline-size' }}
-                className="relative w-[26%] shrink-0"
+                className="relative w-full shrink-0"
               >
-                {!isGameOver && (
-                  <PlayedCorpPreludeStack
-                    view={view}
-                    inspectedPlayerId={player.id}
-                    dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
-                  />
-                )}
-                {devSession && !isGameOver && (
-                  <DevSpotButton
-                    spot="corporation"
-                    label="corporation"
-                    picked={false}
-                    onClick={() =>
-                      devSession.onTap({ kind: 'cards', place: 'table', type: 'corporation' })
-                    }
-                    className="left-0 top-0 aspect-[7/5] min-h-full w-full"
-                  />
-                )}
+                <PlayedCorpPreludeStack
+                  view={view}
+                  inspectedPlayerId={player.id}
+                  dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
+                />
               </div>
+              <PlayedActionsColumn
+                view={view}
+                inspectedPlayerId={player.id}
+                dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
+              />
+            </div>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5">
               <div
                 data-testid="player-mat-right-slot"
-                className="relative aspect-[2062/1500] min-w-0 flex-1"
+                className="relative aspect-[2062/1500] w-full shrink-0"
               >
                 <PlayerBoardMat
                   view={view}
@@ -318,31 +314,12 @@ export const PlayerMatPager: React.FC<{
                   />
                 )}
               </div>
-            </div>
-            <div
-              className={`relative flex w-full flex-col overflow-hidden ${
-                paymentSession ? 'min-h-[228px] sm:min-h-[260px] flex-1' : 'min-h-0 flex-1'
-              }`}
-            >
-              {isGameOver ? (
-                <ScoringCardsRow view={view} playerId={player.id} />
-              ) : (
-                <PlayedCardsArea
-                  view={view}
-                  inspectedPlayerId={player.id}
-                  excludeGroupIds={['corp']}
-                  dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
-                />
-              )}
-              {devSession && (
-                <DevSpotButton
-                  spot="played-cards"
-                  label="played cards"
-                  picked={false}
-                  onClick={() => devSession.onTap({ kind: 'cards', place: 'table', type: null })}
-                  className="inset-1"
-                />
-              )}
+              <PlayedCardsArea
+                view={view}
+                inspectedPlayerId={player.id}
+                excludeGroupIds={['corp', 'tap']}
+                dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
+              />
             </div>
           </div>
         ))}

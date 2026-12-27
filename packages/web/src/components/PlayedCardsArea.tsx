@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CardDef } from '@maaars/cards';
 import { PlayerView } from '@maaars/engine';
 import { PlayedCardGroupId, useTabletopUiStore } from '../store/useTabletopUiStore';
@@ -9,6 +9,31 @@ import { getPlayedCardGroups, PlayedCardGroup } from '../utils/viewHelpers';
 import { CardView } from './CardView';
 
 const MAX_STACK_PREVIEW = 3;
+const COLUMN_GAP_CQW = 2;
+/** Shown while the space can't be measured. */
+const DEFAULT_SIZE = { width: 0, height: 0 };
+
+/** Follows the size of the space that a stack lies in. */
+function useElementSize<T extends HTMLElement>() {
+  const ref = useRef<T | null>(null);
+  const [size, setSize] = useState(DEFAULT_SIZE);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setSize({ width: el.clientWidth, height: el.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, size] as const;
+}
+
+/** How many cards show at least their top edge in the space that a stack has. */
+function countFittingCards(size: { width: number; height: number }, peekCqw: number): number {
+  if (!size.width) return MAX_STACK_PREVIEW;
+  return Math.max(1, Math.floor(size.height / ((peekCqw / 100) * size.width)));
+}
 
 function getLastLogId(view: PlayerView): number {
   return view.log.length > 0 ? view.log[view.log.length - 1].id : 0;
@@ -193,6 +218,7 @@ const PlayedGroupStack: React.FC<{
   newCardIds: Set<string>;
   pulseEventBack: boolean;
   metrics: StackMetrics;
+  maxVisible?: number;
   fullWidth?: boolean;
   onOpen: (groupId: PlayedCardGroupId) => void;
 }> = ({
@@ -201,6 +227,7 @@ const PlayedGroupStack: React.FC<{
   newCardIds,
   pulseEventBack,
   metrics,
+  maxVisible = MAX_STACK_PREVIEW,
   fullWidth = false,
   onOpen,
 }) => {
@@ -209,8 +236,8 @@ const PlayedGroupStack: React.FC<{
     ? group.faceDownCount ?? group.cards.length
     : group.cards.length;
   const { width, height, peek, peekCqw } = metrics;
-  const visibleCards: CardDef[] = isEvents ? [] : group.cards.slice(-MAX_STACK_PREVIEW);
-  const visibleBackCount = isEvents ? Math.min(totalCount, MAX_STACK_PREVIEW) : 0;
+  const visibleCards: CardDef[] = isEvents ? [] : group.cards.slice(-maxVisible);
+  const visibleBackCount = isEvents ? Math.min(totalCount, maxVisible) : 0;
   const hiddenCount = isEvents
     ? totalCount - visibleBackCount
     : totalCount - visibleCards.length;
@@ -335,6 +362,43 @@ export const PlayedCorpPreludeStack: React.FC<{
   );
 };
 
+/** The cards with actions, in the space between the corporation and the edge of the table. */
+export const PlayedActionsColumn: React.FC<{
+  view: PlayerView;
+  inspectedPlayerId: string;
+  dimmed?: boolean;
+}> = ({ view, inspectedPlayerId, dimmed = false }) => {
+  const setExpandedPlayedGroup = useTabletopUiStore((s) => s.setExpandedPlayedGroup);
+  const { inspected, isViewingSelf } = resolveInspectedPlayer(view, inspectedPlayerId);
+  const { newCardIds, pulseEventBack } = usePlayedStackPulse(view, inspected);
+  const [ref, size] = useElementSize<HTMLDivElement>();
+  const group = getPlayedCardGroups(view, inspected, isViewingSelf).find((g) => g.id === 'tap');
+  const peekCqw = (CARD_ON_MAT_CQW.portraitEffectPeek / CARD_ON_MAT_CQW.portraitW) * 100;
+
+  return (
+    <div
+      ref={ref}
+      style={{ containerType: 'inline-size' }}
+      className="relative min-h-0 flex-1 overflow-hidden"
+    >
+      {group && (
+        <PlayedGroupStack
+          group={group}
+          inspected={inspected}
+          isViewingSelf={isViewingSelf}
+          newCardIds={newCardIds}
+          pulseEventBack={pulseEventBack}
+          maxVisible={countFittingCards(size, peekCqw)}
+          metrics={{ width: '100%', height: '140cqw', peek: `${peekCqw}cqw`, peekCqw }}
+          fullWidth
+          onOpen={(groupId) => setExpandedPlayedGroup({ playerId: inspected.id, groupId })}
+        />
+      )}
+      {dimmed && <div className="pointer-events-none absolute inset-0 z-20 bg-black/65" />}
+    </div>
+  );
+};
+
 export const PlayedCardsArea: React.FC<{
   view: PlayerView;
   inspectedPlayerId: string;
@@ -344,9 +408,20 @@ export const PlayedCardsArea: React.FC<{
   const setExpandedPlayedGroup = useTabletopUiStore((s) => s.setExpandedPlayedGroup);
   const { inspected, isViewingSelf } = resolveInspectedPlayer(view, inspectedPlayerId);
   const { newCardIds, pulseEventBack } = usePlayedStackPulse(view, inspected);
-  const groups = getPlayedCardGroups(view, inspected, isViewingSelf).filter(
+  const [ref, size] = useElementSize<HTMLDivElement>();
+  let groups = getPlayedCardGroups(view, inspected, isViewingSelf).filter(
     (g) => !excludeGroupIds.includes(g.id),
   );
+  // Both kinds of ongoing effect lie in one stack, so that every stack fits next to the others
+  const triggers = groups.find((g) => g.id === 'trigger');
+  const continuous = groups.find((g) => g.id === 'continuous');
+  if (triggers && continuous) {
+    groups = groups
+      .filter((g) => g !== continuous)
+      .map((g) => (g === triggers ? { ...g, cards: [...g.cards, ...continuous.cards] } : g));
+  }
+  const columns = Math.max(3, groups.length);
+  const widthCqw = (100 - (columns - 1) * COLUMN_GAP_CQW) / columns;
 
   return (
     <section
@@ -356,17 +431,17 @@ export const PlayedCardsArea: React.FC<{
       className="relative flex min-h-0 w-full flex-1 flex-col bg-zinc-950"
     >
       <div
+        ref={ref}
         data-testid="played-cards-scroll"
-        style={{ touchAction: 'pan-x' }}
-        className="thin-scroll flex min-h-0 flex-1 items-start gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain px-1.5 py-1.5"
+        style={{ gap: `${COLUMN_GAP_CQW}cqw` }}
+        className="flex min-h-0 flex-1 items-start overflow-hidden"
       >
         {groups.map((group) => {
-          const isEffectStack = group.id === 'tap' || group.id === 'trigger';
-          const peekCqw = group.landscape
-            ? CARD_ON_MAT_CQW.landscapePeek
-            : isEffectStack
-              ? CARD_ON_MAT_CQW.portraitEffectPeek
-              : CARD_ON_MAT_CQW.portraitPeek;
+          const isEffectStack = group.id === 'trigger' || group.id === 'continuous';
+          const peekCqw =
+            (widthCqw * (isEffectStack ? CARD_ON_MAT_CQW.portraitEffectPeek : CARD_ON_MAT_CQW.portraitPeek)) /
+            CARD_ON_MAT_CQW.portraitW;
+          const fitting = countFittingCards(size, peekCqw);
           return (
             <PlayedGroupStack
               key={group.id}
@@ -375,9 +450,10 @@ export const PlayedCardsArea: React.FC<{
               isViewingSelf={isViewingSelf}
               newCardIds={newCardIds}
               pulseEventBack={pulseEventBack}
+              maxVisible={group.id === 'events' ? Math.min(3, fitting) : fitting}
               metrics={{
-                width: `${group.landscape ? CARD_ON_MAT_CQW.landscapeW : CARD_ON_MAT_CQW.portraitW}cqw`,
-                height: `${group.landscape ? CARD_ON_MAT_CQW.landscapeH : CARD_ON_MAT_CQW.portraitH}cqw`,
+                width: `${widthCqw}cqw`,
+                height: `${widthCqw * 1.4}cqw`,
                 peek: `${peekCqw}cqw`,
                 peekCqw,
               }}
