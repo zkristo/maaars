@@ -37,7 +37,7 @@ import {
 import { collectActiveCardIds } from '../hooks/usePreloadActiveCardScans';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { BOARD_W } from '../utils/boardGeometry';
-import { getCardRedArrowPos } from '../utils/cardLayoutGeometry';
+import { CARD_EFFECT_AREA_END_PCT, getCardRedArrowPos } from '../utils/cardLayoutGeometry';
 import {
   CARD_LANDSCAPE_CUBE_CQW,
   CARD_ON_MAT_CQW,
@@ -1917,6 +1917,33 @@ describe('@maaars/web tabletop UI', () => {
       el.getAttribute('data-testid'),
     );
     expect(groupIds).toEqual(['played-group-effects', 'played-group-automated']);
+  });
+
+  it('covers each action or effect card right below its own effect area', () => {
+    const blueCards = Object.values(CARDS_BY_ID).filter((c) => c.type === 'active');
+    expect(blueCards.filter((c) => !CARD_EFFECT_AREA_END_PCT[c.id]).map((c) => c.id)).toEqual([]);
+
+    const state = createGame({
+      seed: 'ui-effect-peek',
+      players: [{ id: 'p1', name: 'Alice', color: 'blue' }],
+    });
+    state.phase = 'ACTION_PHASE';
+    state.players[0].tableau = ['business_network', 'psychrophiles', 'birds'];
+    const { container } = render(
+      <PlayedActionsColumn view={projectForPlayer(state, 'p1')} inspectedPlayerId="p1" />,
+    );
+    const top = (id: string) =>
+      parseFloat(
+        container
+          .querySelector<HTMLElement>(`[data-played-card-id="${id}"]`)!
+          .style.top.replace('calc(', ''),
+      );
+    // Tops are in percent of the card's width, and a card is 1.4 times as high as it is wide
+    expect(top('psychrophiles')).toBeCloseTo(CARD_EFFECT_AREA_END_PCT.business_network * 1.4, 1);
+    expect(top('birds') - top('psychrophiles')).toBeCloseTo(
+      CARD_EFFECT_AREA_END_PCT.psychrophiles * 1.4,
+      1,
+    );
   });
 
   it('shows as many cards of a stack as there is room for', () => {
