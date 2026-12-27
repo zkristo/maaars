@@ -38,6 +38,7 @@ import { collectActiveCardIds } from '../hooks/usePreloadActiveCardScans';
 import { useTabletopUiStore } from '../store/useTabletopUiStore';
 import { BOARD_W } from '../utils/boardGeometry';
 import { CARD_EFFECT_AREA_END_PCT, getCardRedArrowPos } from '../utils/cardLayoutGeometry';
+import { cardHasRepeatableAction } from '../utils/viewHelpers';
 import {
   CARD_LANDSCAPE_CUBE_CQW,
   CARD_ON_MAT_CQW,
@@ -1942,6 +1943,63 @@ describe('@maaars/web tabletop UI', () => {
     expect(top('psychrophiles')).toBeCloseTo(CARD_EFFECT_AREA_END_PCT.business_network * 1.4, 1);
     expect(top('birds') - top('psychrophiles')).toBeCloseTo(
       CARD_EFFECT_AREA_END_PCT.psychrophiles * 1.4,
+      1,
+    );
+  });
+
+  it('leaves only the tags of a covered prelude, and the effect of a corporation under action cards', () => {
+    const withLastingRules = Object.values(CARDS_BY_ID).filter(
+      (c) =>
+        c.type === 'corporation' &&
+        (cardHasRepeatableAction(c) || c.observers?.length || c.modifiers?.length),
+    );
+    expect(
+      withLastingRules.filter((c) => !CARD_EFFECT_AREA_END_PCT[c.id]).map((c) => c.id),
+    ).toEqual([]);
+
+    const state = createGame({
+      seed: 'ui-corp-cover',
+      players: [{ id: 'p1', name: 'Alice', color: 'blue' }],
+      options: { prelude: true },
+    });
+    state.phase = 'ACTION_PHASE';
+    state.players[0].corporationId = 'saturn_systems';
+    const renderTable = (tableau: string[]) => {
+      state.players[0].tableau = tableau;
+      const { container, unmount } = render(
+        <PlayerMatPager
+          view={projectForPlayer(state, 'p1')}
+          inspectedPlayerId="p1"
+          canAct
+          handOpen={false}
+          onChangeInspectedPlayerId={vi.fn()}
+          onCommand={vi.fn()}
+        />,
+      );
+      const slots = Array.from(
+        container.querySelectorAll<HTMLElement>(
+          '[data-testid="played-group-corp"] [data-played-card-id]',
+        ),
+      );
+      const result = {
+        ids: slots.map((el) => el.dataset.playedCardId),
+        corpTop: parseFloat(slots.at(-1)!.style.top.replace('calc(', '')),
+        stackHeight: parseFloat(
+          slots[0].parentElement!.style.height.replace('calc(', ''),
+        ),
+      };
+      unmount();
+      return result;
+    };
+
+    const alone = renderTable(['donation', 'loan']);
+    expect(alone.ids).toEqual(['donation', 'loan', 'saturn_systems']);
+    expect(alone.corpTop).toBeLessThan(26);
+    expect(alone.stackHeight - alone.corpTop).toBeCloseTo(100 / 1.4, 1);
+
+    const covered = renderTable(['donation', 'loan', 'birds']);
+    expect(covered.stackHeight - covered.corpTop).toBeCloseTo(
+      CARD_EFFECT_AREA_END_PCT.saturn_systems / 1.4,
       1,
     );
   });
