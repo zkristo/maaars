@@ -245,6 +245,7 @@ export const PlayerMatPager: React.FC<{
 
   const inspectedPlayer = view.players[activeIdx];
   const isGameOver = view.phase === 'GAME_OVER';
+  const cardsDimmed = Boolean(paymentSession || matChoiceSession || dimAll);
 
   return (
     <div
@@ -272,55 +273,118 @@ export const PlayerMatPager: React.FC<{
         {view.players.map((player) => (
           <div
             key={player.id}
-            className="flex h-full min-h-0 w-full shrink-0 gap-1.5 bg-zinc-950 px-1.5 pt-1"
+            className="flex h-full min-h-0 w-full shrink-0 flex-col bg-zinc-950"
           >
-            <div className="flex min-h-0 w-[26%] shrink-0 flex-col gap-1.5">
-              <div
-                data-testid="player-corp-prelude-dock"
-                style={{ containerType: 'inline-size' }}
-                className="relative w-full shrink-0"
-              >
-                <PlayedCorpPreludeStack
-                  view={view}
-                  inspectedPlayerId={player.id}
-                  dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
-                />
+            <div
+              data-testid="player-mat-row"
+              className={`flex w-full gap-1.5 px-1.5 pt-1 ${
+                isGameOver ? 'shrink-0' : 'min-h-0 flex-1'
+              }`}
+            >
+              <div className="flex min-h-0 w-[26%] shrink-0 flex-col gap-1.5">
+                {!isGameOver && (
+                  <>
+                    <div
+                      data-testid="player-corp-prelude-dock"
+                      style={{ containerType: 'inline-size' }}
+                      className="relative aspect-[7/5] w-full shrink-0"
+                    >
+                      <PlayedCorpPreludeStack
+                        view={view}
+                        inspectedPlayerId={player.id}
+                        dimmed={cardsDimmed}
+                      />
+                      {devSession && (
+                        <DevSpotButton
+                          spot="corporation"
+                          label="corporation"
+                          picked={false}
+                          onClick={() =>
+                            devSession.onTap({ kind: 'cards', place: 'table', type: 'corporation' })
+                          }
+                          className="inset-0"
+                        />
+                      )}
+                    </div>
+                    <div className="relative flex min-h-0 flex-1 flex-col">
+                      <PlayedActionsColumn
+                        view={view}
+                        inspectedPlayerId={player.id}
+                        dimmed={cardsDimmed}
+                      />
+                      {devSession && (
+                        <DevSpotButton
+                          spot="action-cards"
+                          label="action cards"
+                          picked={false}
+                          onClick={() =>
+                            devSession.onTap({ kind: 'cards', place: 'table', type: 'active' })
+                          }
+                          className="inset-x-0 bottom-1 top-0"
+                        />
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
-              <PlayedActionsColumn
-                view={view}
-                inspectedPlayerId={player.id}
-                dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
-              />
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5">
+                <div
+                  data-testid="player-mat-right-slot"
+                  className="relative aspect-[2062/1500] w-full shrink-0"
+                >
+                  <PlayerBoardMat
+                    view={view}
+                    inspectedPlayerId={player.id}
+                    canAct={canAct}
+                    paymentSession={player.id === view.viewerId ? paymentSession : null}
+                    matChoiceSession={player.id === view.viewerId ? matChoiceSession : null}
+                    isConversionSuppressed={isConversionSuppressed}
+                    devSession={devSession}
+                    onCommand={onCommand}
+                  />
+                  {dimAll && (
+                    <div
+                      data-testid="player-mat-dim-scrim"
+                      className="pointer-events-none absolute inset-0 z-20 bg-black/60"
+                    />
+                  )}
+                </div>
+                {!isGameOver && (
+                  <div className="relative flex min-h-0 flex-1 flex-col">
+                    <PlayedCardsArea
+                      view={view}
+                      inspectedPlayerId={player.id}
+                      dimmed={cardsDimmed}
+                    />
+                    {devSession && (
+                      <DevSpotButton
+                        spot="played-cards"
+                        label="played cards"
+                        picked={false}
+                        onClick={() =>
+                          devSession.onTap({ kind: 'cards', place: 'table', type: null })
+                        }
+                        className="inset-x-0 bottom-1 top-0"
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5">
-              <div
-                data-testid="player-mat-right-slot"
-                className="relative aspect-[2062/1500] w-full shrink-0"
-              >
-                <PlayerBoardMat
-                  view={view}
-                  inspectedPlayerId={player.id}
-                  canAct={canAct}
-                  paymentSession={player.id === view.viewerId ? paymentSession : null}
-                  matChoiceSession={player.id === view.viewerId ? matChoiceSession : null}
-                  isConversionSuppressed={isConversionSuppressed}
-                  devSession={devSession}
-                  onCommand={onCommand}
-                />
-                {dimAll && (
-                  <div
-                    data-testid="player-mat-dim-scrim"
-                    className="pointer-events-none absolute inset-0 z-20 bg-black/60"
+            {isGameOver && (
+              <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+                <ScoringCardsRow view={view} playerId={player.id} />
+                {devSession && (
+                  <DevSpotButton
+                    spot="played-cards"
+                    label="played cards"
+                    picked={false}
+                    onClick={() => devSession.onTap({ kind: 'cards', place: 'table', type: null })}
+                    className="inset-1"
                   />
                 )}
               </div>
-              <PlayedCardsArea
-                view={view}
-                inspectedPlayerId={player.id}
-                excludeGroupIds={['corp', 'tap']}
-                dimmed={Boolean(paymentSession || matChoiceSession || dimAll)}
-              />
-            </div>
+            )}
           </div>
         ))}
       </div>

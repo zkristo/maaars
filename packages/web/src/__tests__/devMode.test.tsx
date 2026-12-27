@@ -207,6 +207,14 @@ describe('dev mode', () => {
     fireEvent.click(screen.getByLabelText('Put a cube on Birds'));
     expect(screen.getByLabelText('Take a cube off Birds').nextElementSibling!.textContent).toBe('2');
 
+    // The action cards lie apart from the other cards and lead to the blue ones
+    pressBack();
+    tapSpot('action-cards');
+    expect(within(screen.getByTestId('dev-card-picker')).getByAltText('Birds')).toBeTruthy();
+    expect(
+      within(screen.getByTestId('dev-card-picker')).queryByAltText('Deep Well Heating'),
+    ).toBeNull();
+
     tap('dev-mode-btn');
     fireEvent.keyDown(window, { key: 'h' });
     expect(

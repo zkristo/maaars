@@ -157,17 +157,18 @@ export function getPlayedCardGroups(
   ];
 
   const tapCards: CardDef[] = [];
-  const triggerCards: CardDef[] = [];
-  const continuousCards: CardDef[] = [];
+  const effectCards: CardDef[] = [];
   const automatedCards: CardDef[] = [];
 
   for (const card of projectCards) {
     if (cardHasRepeatableAction(card)) {
       tapCards.push(card);
-    } else if ((card.observers?.length ?? 0) > 0) {
-      triggerCards.push(card);
-    } else if ((card.modifiers?.length ?? 0) > 0 || card.type === 'active') {
-      continuousCards.push(card);
+    } else if (
+      (card.observers?.length ?? 0) > 0 ||
+      (card.modifiers?.length ?? 0) > 0 ||
+      card.type === 'active'
+    ) {
+      effectCards.push(card);
     } else {
       automatedCards.push(card);
     }
@@ -176,8 +177,7 @@ export function getPlayedCardGroups(
   const allGroups: PlayedCardGroup[] = [
     { id: 'corp', label: 'Corp & Preludes', landscape: true, cards: corpAndPreludes },
     { id: 'tap', label: 'Tap Actions', landscape: false, cards: tapCards },
-    { id: 'trigger', label: 'Triggers', landscape: false, cards: triggerCards },
-    { id: 'continuous', label: 'Continuous', landscape: false, cards: continuousCards },
+    { id: 'effects', label: 'Effects', landscape: false, cards: effectCards },
     { id: 'automated', label: 'Automated', landscape: false, cards: automatedCards },
     {
       id: 'events',
